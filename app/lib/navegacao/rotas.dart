@@ -1,0 +1,101 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../telas/abas/tela_caminho.dart';
+import '../telas/abas/tela_carimbos.dart';
+import '../telas/abas/tela_mapa.dart';
+import '../telas/abas/tela_perfil.dart';
+import '../telas/entrada/tela_boas_vindas.dart';
+import '../telas/entrada/tela_cadastro.dart';
+import '../telas/entrada/tela_entrar.dart';
+import '../telas/sos/tela_sos.dart';
+import 'casca_com_abas.dart';
+
+/// Endereços das telas. Use sempre estas constantes em vez de texto solto.
+abstract final class Rotas {
+  // Entrada (antes de ter conta)
+  static const boasVindas = '/';
+  static const cadastro = '/cadastro';
+  static const entrar = '/entrar';
+
+  // Abas da caminhada
+  static const caminho = '/caminho';
+  static const mapa = '/mapa';
+  static const carimbos = '/carimbos';
+  static const perfil = '/perfil';
+
+  // Por cima de tudo, sem barra de abas
+  static const sos = '/sos';
+}
+
+/// Cria o roteador do app.
+///
+/// Por enquanto o app sempre abre na tela de boas-vindas. Quando o cadastro
+/// salvar o perfil, um `redirect` aqui manda quem já tem conta direto para
+/// [Rotas.caminho].
+GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
+  final chaveRaiz = GlobalKey<NavigatorState>(debugLabel: 'raiz');
+  return GoRouter(
+    navigatorKey: chaveRaiz,
+    initialLocation: localInicial,
+    routes: [
+      GoRoute(
+        path: Rotas.boasVindas,
+        builder: (context, state) => const TelaBoasVindas(),
+      ),
+      GoRoute(
+        path: Rotas.cadastro,
+        builder: (context, state) => const TelaCadastro(),
+      ),
+      GoRoute(
+        path: Rotas.entrar,
+        builder: (context, state) => const TelaEntrar(),
+      ),
+      // O SOS abre por cima das abas, em tela cheia.
+      GoRoute(
+        path: Rotas.sos,
+        parentNavigatorKey: chaveRaiz,
+        pageBuilder: (context, state) =>
+            const MaterialPage(fullscreenDialog: true, child: TelaSos()),
+      ),
+      // Cada aba guarda o próprio histórico (IndexedStack).
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, casca) => CascaComAbas(casca: casca),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Rotas.caminho,
+                builder: (context, state) => const TelaCaminho(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Rotas.mapa,
+                builder: (context, state) => const TelaMapa(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Rotas.carimbos,
+                builder: (context, state) => const TelaCarimbos(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Rotas.perfil,
+                builder: (context, state) => const TelaPerfil(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+}
