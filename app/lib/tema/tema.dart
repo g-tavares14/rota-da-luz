@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'borda_com_anel.dart';
 import 'cores.dart';
 import 'medidas.dart';
 import 'tipografia.dart';
 
+export 'borda_com_anel.dart';
 export 'cores.dart';
 export 'medidas.dart';
 export 'tipografia.dart';
@@ -106,14 +108,21 @@ abstract final class TemaRota {
         ),
         border: bordaCampo,
         enabledBorder: bordaCampo,
-        focusedBorder: bordaCampo.copyWith(
-          borderSide: BorderSide(color: p.link, width: MedidasRota.borda + 1),
+        // Foco: anel amarelo. Erro: anel laranja (vermelho é só do SOS).
+        focusedBorder: BordaComAnel(
+          borderSide: bordaCampo.borderSide,
+          borderRadius: bordaCampo.borderRadius,
+          corAnel: p.destaque,
         ),
-        errorBorder: bordaCampo.copyWith(
-          borderSide: BorderSide(color: p.sos, width: MedidasRota.borda),
+        errorBorder: BordaComAnel(
+          borderSide: bordaCampo.borderSide,
+          borderRadius: bordaCampo.borderRadius,
+          corAnel: p.alerta,
         ),
-        focusedErrorBorder: bordaCampo.copyWith(
-          borderSide: BorderSide(color: p.sos, width: MedidasRota.borda + 1),
+        focusedErrorBorder: BordaComAnel(
+          borderSide: bordaCampo.borderSide,
+          borderRadius: bordaCampo.borderRadius,
+          corAnel: p.alerta,
         ),
         labelStyle: texto.titleMedium,
         floatingLabelBehavior: FloatingLabelBehavior.never,

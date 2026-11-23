@@ -76,7 +76,7 @@ class TelaBoasVindas extends StatelessWidget {
               child: Column(
                 children: [
                   FilledButton.icon(
-                    onPressed: () => context.push(Rotas.cadastro),
+                    onPressed: () => context.push(Rotas.entrar),
                     iconAlignment: IconAlignment.end,
                     icon: const Icon(Icons.arrow_forward, size: 28),
                     label: const Text('Começar'),

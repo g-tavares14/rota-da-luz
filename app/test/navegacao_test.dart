@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/app.dart';
+import 'package:rota_da_luz/componentes/botao_voltar.dart';
 import 'package:rota_da_luz/navegacao/casca_com_abas.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/telas/abas/tela_caminho.dart';
 import 'package:rota_da_luz/telas/abas/tela_carimbos.dart';
 import 'package:rota_da_luz/telas/abas/tela_mapa.dart';
 import 'package:rota_da_luz/telas/abas/tela_perfil.dart';
-import 'package:rota_da_luz/telas/entrada/tela_cadastro.dart';
 import 'package:rota_da_luz/telas/entrada/tela_entrar.dart';
 import 'package:rota_da_luz/telas/sos/tela_sos.dart';
 
@@ -30,7 +30,7 @@ void main() {
     expect(find.byType(BarraDeAbas), findsNothing);
   });
 
-  testWidgets('Começar leva ao cadastro e Já tenho conta leva a Entrar', (
+  testWidgets('Começar e Já tenho conta levam à tela de entrar', (
     tester,
   ) async {
     usarTelaDeReferencia(tester);
@@ -39,9 +39,9 @@ void main() {
 
     await tester.tap(find.text('Começar'));
     await tester.pumpAndSettle();
-    expect(find.byType(TelaCadastro), findsOneWidget);
+    expect(find.byType(TelaEntrar), findsOneWidget);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byType(BotaoVoltar));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Já tenho conta'));
     await tester.pumpAndSettle();
@@ -85,17 +85,6 @@ void main() {
     await tester.tap(find.text('Fechar'));
     await tester.pumpAndSettle();
     expect(find.byType(TelaMapa), findsOneWidget);
-  });
-
-  testWidgets('o atalho provisório do cadastro leva às abas', (tester) async {
-    usarTelaDeReferencia(tester);
-    await tester.pumpWidget(const RotaDaLuzApp(localInicial: Rotas.cadastro));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Ir para o app'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TelaCaminho), findsOneWidget);
-    expect(find.byType(BarraDeAbas), findsOneWidget);
   });
 
   testWidgets('a paleta Noite também monta as telas', (tester) async {
