@@ -56,13 +56,17 @@ app/lib/
 | Endereço    | Tela                                   |
 | ----------- | -------------------------------------- |
 | `/`         | Boas-vindas                            |
-| `/cadastro` | Cadastro (em construção)               |
-| `/entrar`   | Entrar, para quem já tem conta (idem)  |
+| `/cadastro` | Cadastro, passo 1 de 3: seus dados     |
+| `/entrar`   | Entrar com celular ou e-mail           |
 | `/caminho`  | Aba Caminho                            |
 | `/mapa`     | Aba Mapa                               |
 | `/carimbos` | Aba Carimbos                           |
 | `/perfil`   | Aba Perfil                             |
 | `/sos`      | SOS, em tela cheia por cima das abas   |
 
-Cada aba guarda o próprio histórico. Enquanto o cadastro não existe, as telas
-de Cadastro e Entrar têm um botão provisório "Ir para o app".
+Cada aba guarda o próprio histórico. "Começar" e "Já tenho conta" levam à
+mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
+
+Provisório até as próximas entregas: "Receber código" vai direto para o
+cadastro (a tela do código ainda não existe) e "Continuar" no cadastro vai
+direto para o app (permissões e perfil salvo ainda não existem).
