@@ -7,7 +7,8 @@
 
 /* Lado amarelo */
 .capa {
-  flex: 1 1 420px;
+  flex: 1 1 min(420px, 100%);
+  min-width: 0;
   background: var(--amarelo-luz);
   border-right: var(--borda-grossa);
   padding: 48px clamp(20px, 4vw, 56px);
@@ -143,7 +144,8 @@
 
 /* Lado do formulário */
 .lado {
-  flex: 999 1 480px;
+  flex: 999 1 min(480px, 100%);
+  min-width: 0;
   background: var(--branco);
   padding: 48px clamp(16px, 4vw, 56px);
   display: flex;
@@ -153,6 +155,7 @@
 
 .formulario {
   width: 100%;
+  min-width: 0;
   max-width: 420px;
   display: flex;
   flex-direction: column;
@@ -188,6 +191,7 @@
   font-weight: 800;
 }
 .campo input {
+  min-width: 0;
   height: 56px;
   border: var(--borda-grossa);
   border-radius: var(--raio-campo);

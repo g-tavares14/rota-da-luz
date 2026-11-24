@@ -2,6 +2,8 @@ import { Route, Routes } from "react-router";
 import { CascaDoPainel } from "./componentes/CascaDoPainel";
 import { Rotas } from "./navegacao";
 import { EmBreve } from "./telas/EmBreve";
+import { TelaAvisos } from "./telas/avisos/TelaAvisos";
+import { TelaCertificados } from "./telas/certificados/TelaCertificados";
 import { TelaEntrar } from "./telas/entrar/TelaEntrar";
 import { TelaOcorrencia } from "./telas/ocorrencia/TelaOcorrencia";
 import { TelaPeregrinos } from "./telas/peregrinos/TelaPeregrinos";
@@ -17,11 +19,8 @@ export function App() {
         <Route path={Rotas.visaoGeral} element={<TelaVisaoGeral />} />
         <Route path={Rotas.ocorrencia} element={<TelaOcorrencia />} />
         <Route path={Rotas.peregrinos} element={<TelaPeregrinos />} />
-        <Route
-          path={Rotas.certificados}
-          element={<EmBreve titulo="Certificados" />}
-        />
-        <Route path={Rotas.avisos} element={<EmBreve titulo="Avisos" />} />
+        <Route path={Rotas.certificados} element={<TelaCertificados />} />
+        <Route path={Rotas.avisos} element={<TelaAvisos />} />
         <Route path={Rotas.pontos} element={<TelaPontos />} />
         <Route path="*" element={<EmBreve titulo="Página não encontrada" />} />
       </Route>
