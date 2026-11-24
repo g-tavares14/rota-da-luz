@@ -9,6 +9,9 @@ import '../telas/entrada/tela_boas_vindas.dart';
 import '../telas/entrada/tela_cadastro.dart';
 import '../telas/entrada/tela_codigo.dart';
 import '../telas/entrada/tela_entrar.dart';
+import '../telas/entrada/tela_largada.dart';
+import '../telas/entrada/tela_pacote.dart';
+import '../telas/entrada/tela_permissoes.dart';
 import '../telas/sos/tela_sos.dart';
 import 'casca_com_abas.dart';
 
@@ -18,6 +21,9 @@ abstract final class Rotas {
   static const boasVindas = '/';
   static const cadastro = '/cadastro';
   static const entrar = '/entrar';
+  static const permissoes = '/permissoes';
+  static const pacote = '/pacote';
+  static const largada = '/largada';
 
   /// Use [codigoPara] para montar o endereço com o destino.
   static const codigo = '/codigo';
@@ -70,6 +76,18 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
             porEmail: parametros['via'] == 'email',
           );
         },
+      ),
+      GoRoute(
+        path: Rotas.permissoes,
+        builder: (context, state) => const TelaPermissoes(),
+      ),
+      GoRoute(
+        path: Rotas.pacote,
+        builder: (context, state) => const TelaPacote(),
+      ),
+      GoRoute(
+        path: Rotas.largada,
+        builder: (context, state) => const TelaLargada(),
       ),
       // O SOS abre por cima das abas, em tela cheia.
       GoRoute(
