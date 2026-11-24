@@ -1,0 +1,244 @@
+.colunas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.lista {
+  flex: 3 1 560px;
+  min-width: 0;
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  overflow: hidden;
+}
+
+.rolagem {
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 16px;
+  text-align: left;
+}
+.tabela thead tr {
+  background: var(--papel);
+}
+.tabela th {
+  padding: 12px 14px;
+  border-bottom: var(--borda);
+  font-size: 15px;
+  font-weight: 800;
+}
+.tabela td {
+  padding: 10px 14px;
+}
+.tabela tbody tr + tr td {
+  border-top: 2px solid var(--cinza-menu);
+}
+.tabela tbody tr.escolhido td {
+  background: var(--amarelo-luz);
+  border-top: var(--borda);
+  border-bottom: var(--borda);
+}
+.tabela tbody tr.escolhido + tr td {
+  border-top: none;
+}
+
+.nomeDoPonto {
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+}
+.nomeDoPonto strong {
+  font-weight: 800;
+}
+.nomeDoPonto span {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--grafite);
+}
+.nomeDoPonto:hover strong {
+  text-decoration: underline;
+}
+.escolhido .nomeDoPonto span,
+.escolhido .apoio {
+  color: var(--tinta);
+}
+
+.area {
+  font-weight: 800;
+}
+
+.apoio {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--grafite);
+}
+
+.nota {
+  margin: 0;
+  border-top: var(--borda);
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--grafite);
+}
+
+/* Detalhe do ponto */
+.detalhe {
+  flex: 2 1 320px;
+  min-width: 0;
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.titulos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.titulos h2 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 800;
+}
+
+.sobretitulo {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.coordenadas {
+  font-weight: 700;
+  color: var(--tinta);
+}
+
+.desenho {
+  display: block;
+  height: auto;
+  font-family: var(--fonte);
+}
+
+.grupo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.grupo legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.grupo .apoio {
+  margin-top: 8px;
+}
+
+.areas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.opcaoDeArea {
+  height: 46px;
+  border: var(--borda);
+  border-radius: 12px;
+  background: var(--branco);
+  font-size: 16px;
+  font-weight: 800;
+}
+.opcaoDeArea:hover {
+  background: var(--papel);
+}
+.opcaoDeArea[aria-pressed="true"] {
+  background: var(--tinta);
+  color: var(--branco);
+}
+
+.bloco {
+  border-top: 2px solid var(--cinza-menu);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.linhaQr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.linhaQr strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.texto {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.botaoMenor {
+  min-height: 46px;
+  border-radius: 12px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+
+.salvar {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.botaoSalvar {
+  min-height: 52px;
+  border: 0;
+  padding: 0 20px;
+  font-size: 18px;
+}
+
+.cancelar {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--azul-rota);
+  text-decoration: underline;
+  font-size: 16px;
+  font-weight: 800;
+}
+.cancelar:hover {
+  color: var(--azul-escuro);
+}
