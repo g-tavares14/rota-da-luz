@@ -1,18 +1,22 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../dados/caminhada_exemplo.dart';
 import '../telas/abas/tela_caminho.dart';
 import '../telas/abas/tela_carimbos.dart';
 import '../telas/abas/tela_mapa.dart';
 import '../telas/abas/tela_perfil.dart';
+import '../telas/avisos/tela_avisos.dart';
 import '../telas/caminho/tela_etapa.dart';
 import '../telas/caminho/tela_etapas.dart';
 import '../telas/entrada/tela_boas_vindas.dart';
 import '../telas/entrada/tela_cadastro.dart';
 import '../telas/entrada/tela_codigo.dart';
 import '../telas/entrada/tela_entrar.dart';
+import '../telas/entrada/tela_largada.dart';
+import '../telas/entrada/tela_pacote.dart';
+import '../telas/entrada/tela_permissoes.dart';
 import '../telas/sos/tela_sos.dart';
-import '../dados/caminhada_exemplo.dart';
 import 'casca_com_abas.dart';
 
 /// Endereços das telas. Use sempre estas constantes em vez de texto solto.
@@ -21,6 +25,9 @@ abstract final class Rotas {
   static const boasVindas = '/';
   static const cadastro = '/cadastro';
   static const entrar = '/entrar';
+  static const permissoes = '/permissoes';
+  static const pacote = '/pacote';
+  static const largada = '/largada';
 
   /// Use [codigoPara] para montar o endereço com o destino.
   static const codigo = '/codigo';
@@ -38,6 +45,9 @@ abstract final class Rotas {
   static const mapa = '/mapa';
   static const carimbos = '/carimbos';
   static const perfil = '/perfil';
+
+  // Dentro da aba Caminho (a barra de abas continua embaixo)
+  static const avisos = '/caminho/avisos';
 
   // Por cima de tudo, sem barra de abas
   static const sos = '/sos';
@@ -76,6 +86,18 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
           );
         },
       ),
+      GoRoute(
+        path: Rotas.permissoes,
+        builder: (context, state) => const TelaPermissoes(),
+      ),
+      GoRoute(
+        path: Rotas.pacote,
+        builder: (context, state) => const TelaPacote(),
+      ),
+      GoRoute(
+        path: Rotas.largada,
+        builder: (context, state) => const TelaLargada(),
+      ),
       // O SOS abre por cima das abas, em tela cheia.
       GoRoute(
         path: Rotas.sos,
@@ -93,6 +115,10 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
                 path: Rotas.caminho,
                 builder: (context, state) => const TelaCaminho(),
                 routes: [
+                  GoRoute(
+                    path: 'avisos',
+                    builder: (context, state) => TelaAvisos(),
+                  ),
                   GoRoute(
                     path: 'etapas',
                     builder: (context, state) => const TelaEtapas(),

@@ -123,6 +123,9 @@ class CartaoProximoPonto extends StatelessWidget {
             BarraDeProgresso(
               valor: totalKm == 0 ? 0 : feitoKm / totalKm,
               altura: 18,
+              // Na Noite: amarelo sobre preto, com a borda cinza.
+              corPreenchimento: noite ? p.destaque : null,
+              corBorda: noite ? p.borda : null,
             ),
             Row(
               children: [

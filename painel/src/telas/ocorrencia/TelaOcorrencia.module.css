@@ -1,0 +1,411 @@
+.voltar {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* Cabeçalho vermelho */
+.topo {
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--vermelho-sos);
+  color: var(--branco);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.linhaTopo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.titulos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.titulos h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 800;
+}
+
+.sobretitulo {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ondeApertou {
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.responsavel {
+  border: 2px solid var(--branco);
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.ligacoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ligarPeregrina,
+.ligarEmergencia {
+  height: 52px;
+  border-radius: var(--raio-campo);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  font-size: 18px;
+  font-weight: 800;
+}
+.ligarPeregrina:focus-visible,
+.ligarEmergencia:focus-visible {
+  outline-color: var(--branco);
+}
+
+.ligarPeregrina {
+  background: var(--branco);
+  color: var(--tinta);
+  padding: 0 18px;
+}
+.ligarPeregrina:hover {
+  color: var(--tinta);
+  background: var(--papel);
+}
+
+.ligarEmergencia {
+  border: 2px solid var(--branco);
+  color: var(--branco);
+  padding: 0 16px;
+}
+.ligarEmergencia:hover {
+  color: var(--vermelho-sos);
+  background: var(--branco);
+}
+
+/* Colunas */
+.colunas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+.principal {
+  flex: 3 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.lateral {
+  flex: 2 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cartao {
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cartao h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.apoio {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--grafite);
+}
+
+.mapa {
+  display: block;
+  height: auto;
+  font-family: var(--fonte);
+}
+
+.coordenadas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.coordenadas .titulos {
+  gap: 2px;
+}
+
+.numeros {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.copiar {
+  border-radius: 12px;
+  padding: 0 14px;
+}
+
+.sinais {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sinais li {
+  height: 36px;
+  border: var(--borda);
+  border-radius: 18px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* Linha do tempo */
+.tempo {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tempo li {
+  display: flex;
+  gap: 12px;
+}
+
+.hora {
+  flex: none;
+  width: 50px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.agora {
+  font-family: var(--fonte);
+  font-weight: 800;
+}
+
+.trilho {
+  flex: none;
+  width: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ponto {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border-radius: 7px;
+  background: var(--tinta);
+}
+.pontoSos {
+  background: var(--vermelho-sos);
+}
+.pontoAgora {
+  border: 3px dashed var(--tinta);
+  background: var(--amarelo-luz);
+}
+
+.linha {
+  flex: 1;
+  width: 3px;
+  background: var(--tinta);
+}
+
+.passo {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.passo strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+.passo span {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--grafite);
+}
+.ultimoPasso {
+  padding-bottom: 0;
+}
+
+.encerrar {
+  margin-top: 4px;
+  border-top: 2px solid var(--cinza-menu);
+  padding-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.encerrar .botao {
+  border-radius: 12px;
+}
+.encerrar span {
+  flex: 1 1 220px;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--grafite);
+}
+
+/* Peregrina */
+.lateral .cartao:first-child {
+  gap: 14px;
+}
+
+.quem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.quem .titulos {
+  gap: 0;
+}
+.quem .apoio {
+  font-weight: 600;
+}
+
+.avatar {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border: var(--borda);
+  border-radius: 26px;
+  background: var(--amarelo-luz);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.dados {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  font-size: 16px;
+}
+.dados dt {
+  font-weight: 600;
+  color: var(--grafite);
+}
+.dados dd {
+  margin: 0;
+  font-weight: 800;
+}
+.parDeDados {
+  display: contents;
+}
+
+.contato {
+  border-top: 2px solid var(--cinza-menu);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.contato strong {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.sobretituloEscuro {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.telefoneContato {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.recebeu {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ligarContato {
+  margin-top: 8px;
+  border-radius: 12px;
+}
+
+.tituloComIcone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rotuloGrande {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.anotacao {
+  width: 100%;
+  border: var(--borda);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--branco);
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
+  resize: vertical;
+}
+
+.salvar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.salvar .botao {
+  border-radius: 12px;
+  padding: 0 18px;
+}

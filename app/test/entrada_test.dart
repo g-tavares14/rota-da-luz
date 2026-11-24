@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/opcao_em_cartao.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
-import 'package:rota_da_luz/telas/abas/tela_caminho.dart';
 import 'package:rota_da_luz/telas/entrada/tela_cadastro.dart';
 import 'package:rota_da_luz/telas/entrada/tela_codigo.dart';
+import 'package:rota_da_luz/telas/entrada/tela_permissoes.dart';
 
 void main() {
   Future<void> abrir(WidgetTester tester, String rota) async {
@@ -142,7 +142,7 @@ void main() {
       expect(opcao('opcao-de-bike').selecionada, isTrue);
     });
 
-    testWidgets('com tudo preenchido segue para o app', (tester) async {
+    testWidgets('com tudo preenchido segue para as permissões', (tester) async {
       await abrir(tester, Rotas.cadastro);
 
       final campos = {
@@ -160,7 +160,7 @@ void main() {
       expect(find.text('123.456.789-09'), findsOneWidget);
 
       await tocar(tester, find.text('Continuar'));
-      expect(find.byType(TelaCaminho), findsOneWidget);
+      expect(find.byType(TelaPermissoes), findsOneWidget);
     });
   });
 }
