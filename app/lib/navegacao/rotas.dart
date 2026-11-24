@@ -5,10 +5,13 @@ import '../telas/abas/tela_caminho.dart';
 import '../telas/abas/tela_carimbos.dart';
 import '../telas/abas/tela_mapa.dart';
 import '../telas/abas/tela_perfil.dart';
+import '../telas/caminho/tela_etapa.dart';
+import '../telas/caminho/tela_etapas.dart';
 import '../telas/entrada/tela_boas_vindas.dart';
 import '../telas/entrada/tela_cadastro.dart';
 import '../telas/entrada/tela_entrar.dart';
 import '../telas/sos/tela_sos.dart';
+import '../dados/caminhada_exemplo.dart';
 import 'casca_com_abas.dart';
 
 /// Endereços das telas. Use sempre estas constantes em vez de texto solto.
@@ -20,6 +23,8 @@ abstract final class Rotas {
 
   // Abas da caminhada
   static const caminho = '/caminho';
+  static const etapas = '/caminho/etapas';
+  static String etapa(int numero) => '/caminho/etapas/$numero';
   static const mapa = '/mapa';
   static const carimbos = '/carimbos';
   static const perfil = '/perfil';
@@ -67,6 +72,25 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
               GoRoute(
                 path: Rotas.caminho,
                 builder: (context, state) => const TelaCaminho(),
+                routes: [
+                  GoRoute(
+                    path: 'etapas',
+                    builder: (context, state) => const TelaEtapas(),
+                    routes: [
+                      GoRoute(
+                        path: ':numero',
+                        redirect: (context, state) =>
+                            _etapaPeloNumero(state) == null
+                            ? Rotas.etapas
+                            : null,
+                        builder: (context, state) => TelaEtapa(
+                          detalhe: detalheDeExemplo(_etapaPeloNumero(state)!),
+                          totalDeEtapas: etapasDeExemplo.length,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
@@ -98,4 +122,13 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
       ),
     ],
   );
+}
+
+/// Etapa do endereço `/caminho/etapas/:numero`, ou null se não existe.
+Etapa? _etapaPeloNumero(GoRouterState state) {
+  final numero = int.tryParse(state.pathParameters['numero'] ?? '');
+  for (final etapa in etapasDeExemplo) {
+    if (etapa.numero == numero) return etapa;
+  }
+  return null;
 }
