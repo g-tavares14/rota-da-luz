@@ -36,7 +36,8 @@ app/lib/
   tema/                    tokens de design: cores, fontes e medidas
   navegacao/               rotas (go_router) e barra de abas com o SOS
   componentes/             peças reutilizáveis
-  telas/                   telas, separadas por área (entrada, abas, sos)
+  dados/                   dados de exemplo das telas visuais
+  telas/                   telas, separadas por área (entrada, abas, carimbos, sos)
 ```
 
 ### Tema
@@ -53,16 +54,20 @@ app/lib/
 
 ### Navegação
 
-| Endereço    | Tela                                 |
-| ----------- | ------------------------------------ |
-| `/`         | Boas-vindas                          |
-| `/cadastro` | Cadastro, passo 1 de 3: seus dados   |
-| `/entrar`   | Entrar com celular ou e-mail         |
-| `/caminho`  | Aba Caminho                          |
-| `/mapa`     | Aba Mapa                             |
-| `/carimbos` | Aba Carimbos                         |
-| `/perfil`   | Aba Perfil                           |
-| `/sos`      | SOS, em tela cheia por cima das abas |
+| Endereço                | Tela                                               |
+| ----------------------- | -------------------------------------------------- |
+| `/`                     | Boas-vindas                                        |
+| `/cadastro`             | Cadastro, passo 1 de 3: seus dados                 |
+| `/entrar`               | Entrar com celular ou e-mail                       |
+| `/caminho`              | Aba Caminho                                        |
+| `/mapa`                 | Aba Mapa                                           |
+| `/carimbos`             | Aba Carimbos: o passaporte digital                 |
+| `/carimbos/certificado` | Certificado, dentro da aba Carimbos                |
+| `/perfil`               | Aba Perfil                                         |
+| `/sos`                  | SOS, em tela cheia por cima das abas               |
+| `/ler-qr`               | Ler QR do painel, em tela cheia                    |
+| `/carimbo/<cidade>`     | "Você ganhou o carimbo", ex.: `/carimbo/paraibuna` |
+| `/chegada`              | Chegada em Aparecida e liberação do certificado    |
 
 Cada aba guarda o próprio histórico. "Começar" e "Já tenho conta" levam à
 mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
@@ -70,6 +75,11 @@ mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
 Provisório até as próximas entregas: "Receber código" vai direto para o
 cadastro (a tela do código ainda não existe) e "Continuar" no cadastro vai
 direto para o app (permissões e perfil salvo ainda não existem).
+
+As telas de carimbos e certificado ainda são só visuais e usam o passaporte de
+exemplo de `app/lib/dados/passaporte_exemplo.dart` (4 de 9 carimbos). A câmera
+e o NFC, o envio para a associação, o PDF e o QR de verificação de verdade vêm
+nas próximas entregas.
 
 ## Painel web da associação
 

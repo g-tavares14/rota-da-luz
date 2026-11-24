@@ -2,24 +2,33 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tema/tema.dart';
 
-/// Caixa com contorno, ícone à esquerda e um texto que começa em negrito.
-/// Ex.: "Só este passo precisa de internet. Depois de entrar, ..."
+/// Caixa com contorno, ícone à esquerda e um texto que pode começar em
+/// negrito. Ex.: "Só este passo precisa de internet. Depois de entrar, ..."
 class CaixaDeAviso extends StatelessWidget {
   const CaixaDeAviso({
     super.key,
     required this.icone,
-    required this.destaque,
+    this.destaque,
     required this.texto,
+    this.textoEmNegrito = false,
   });
 
   final IconData icone;
-  final String destaque;
+
+  /// Começo do texto em negrito. Opcional.
+  final String? destaque;
   final String texto;
+
+  /// Deixa o texto todo em negrito, ex.: "Salvo no celular. Vai para a
+  /// associação quando houver sinal."
+  final bool textoEmNegrito;
 
   @override
   Widget build(BuildContext context) {
     final p = PaletaRota.of(context);
-    final estilo = Theme.of(context).textTheme.bodyLarge;
+    final estilo = Theme.of(context).textTheme.bodyLarge
+        ?.copyWith(fontWeight: textoEmNegrito ? TipografiaRota.negrito : null);
+    final destaque = this.destaque;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -39,13 +48,14 @@ class CaixaDeAviso extends StatelessWidget {
                 TextSpan(
                   style: estilo,
                   children: [
-                    TextSpan(
-                      text: destaque,
-                      style: const TextStyle(
-                        fontWeight: TipografiaRota.extraNegrito,
+                    if (destaque != null)
+                      TextSpan(
+                        text: '$destaque ',
+                        style: const TextStyle(
+                          fontWeight: TipografiaRota.extraNegrito,
+                        ),
                       ),
-                    ),
-                    TextSpan(text: ' $texto'),
+                    TextSpan(text: texto),
                   ],
                 ),
               ),
