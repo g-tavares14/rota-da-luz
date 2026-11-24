@@ -1,0 +1,43 @@
+.faixa {
+  border: var(--borda);
+  border-radius: 14px;
+  background: var(--vermelho-sos);
+  color: var(--branco);
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  text-decoration: none;
+}
+.faixa:hover {
+  color: var(--branco);
+  background: #a50d26;
+}
+
+.selo {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 15px;
+  background: var(--branco);
+  color: var(--vermelho-sos);
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.texto {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.abrir {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 800;
+}

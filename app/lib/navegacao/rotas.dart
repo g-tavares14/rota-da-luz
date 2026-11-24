@@ -9,6 +9,7 @@ import '../telas/caminho/tela_etapa.dart';
 import '../telas/caminho/tela_etapas.dart';
 import '../telas/entrada/tela_boas_vindas.dart';
 import '../telas/entrada/tela_cadastro.dart';
+import '../telas/entrada/tela_codigo.dart';
 import '../telas/entrada/tela_entrar.dart';
 import '../telas/sos/tela_sos.dart';
 import '../dados/caminhada_exemplo.dart';
@@ -20,6 +21,15 @@ abstract final class Rotas {
   static const boasVindas = '/';
   static const cadastro = '/cadastro';
   static const entrar = '/entrar';
+
+  /// Use [codigoPara] para montar o endereço com o destino.
+  static const codigo = '/codigo';
+
+  /// Tela do código, dizendo para onde ele foi (celular formatado ou e-mail).
+  static String codigoPara(String destino, {bool porEmail = false}) => Uri(
+    path: codigo,
+    queryParameters: {'para': destino, 'via': porEmail ? 'email' : 'sms'},
+  ).toString();
 
   // Abas da caminhada
   static const caminho = '/caminho';
@@ -55,6 +65,16 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
       GoRoute(
         path: Rotas.entrar,
         builder: (context, state) => const TelaEntrar(),
+      ),
+      GoRoute(
+        path: Rotas.codigo,
+        builder: (context, state) {
+          final parametros = state.uri.queryParameters;
+          return TelaCodigo(
+            destino: parametros['para'] ?? 'o seu celular',
+            porEmail: parametros['via'] == 'email',
+          );
+        },
       ),
       // O SOS abre por cima das abas, em tela cheia.
       GoRoute(

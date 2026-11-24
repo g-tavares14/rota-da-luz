@@ -1,0 +1,116 @@
+@import "./fontes.css";
+
+:root {
+  --tinta: #111111;
+  --branco: #ffffff;
+  --grafite: #3d3d3d;
+  --papel: #f4f2ec;
+  --amarelo-luz: #ffd000;
+  --azul-rota: #0047bb;
+  --azul-escuro: #002f7a;
+  --laranja: #ff7a00;
+  --vermelho-sos: #c8102e;
+  --cinza-menu: #c9c9c9;
+
+  --fonte:
+    "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --fonte-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+
+  --borda: 2px solid var(--tinta);
+  --borda-grossa: 3px solid var(--tinta);
+  --raio-cartao: 16px;
+  --raio-campo: 14px;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: var(--fonte);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--azul-rota);
+}
+a:hover {
+  color: var(--azul-escuro);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--azul-rota);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--fonte-mono);
+}
+
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Botões e links com cara de botão. Borda em vez de sombra. */
+.botao {
+  min-height: 48px;
+  border: var(--borda);
+  border-radius: var(--raio-campo);
+  background: var(--branco);
+  color: var(--tinta);
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  font-size: 17px;
+  font-weight: 800;
+}
+.botao:hover {
+  color: var(--tinta);
+  background: var(--papel);
+}
+
+.botao-primario {
+  background: var(--tinta);
+  color: var(--branco);
+}
+.botao-primario:hover {
+  color: var(--branco);
+  background: #333333;
+}
+
+.cartao {
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+}

@@ -5,6 +5,7 @@ import 'package:rota_da_luz/componentes/opcao_em_cartao.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/telas/abas/tela_caminho.dart';
 import 'package:rota_da_luz/telas/entrada/tela_cadastro.dart';
+import 'package:rota_da_luz/telas/entrada/tela_codigo.dart';
 
 void main() {
   Future<void> abrir(WidgetTester tester, String rota) async {
@@ -58,7 +59,7 @@ void main() {
       );
     });
 
-    testWidgets('formata o número e segue para o cadastro', (tester) async {
+    testWidgets('formata o número e segue para o código', (tester) async {
       await abrir(tester, Rotas.entrar);
 
       await tester.enterText(
@@ -69,7 +70,7 @@ void main() {
       expect(find.text('(12) 99123-4567'), findsOneWidget);
 
       await tocar(tester, find.text('Receber código por SMS'));
-      expect(find.byType(TelaCadastro), findsOneWidget);
+      expect(find.byType(TelaCodigo), findsOneWidget);
     });
 
     testWidgets('troca para e-mail e volta para celular', (tester) async {
