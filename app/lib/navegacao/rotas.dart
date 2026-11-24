@@ -5,6 +5,7 @@ import '../telas/abas/tela_caminho.dart';
 import '../telas/abas/tela_carimbos.dart';
 import '../telas/abas/tela_mapa.dart';
 import '../telas/abas/tela_perfil.dart';
+import '../telas/avisos/tela_avisos.dart';
 import '../telas/entrada/tela_boas_vindas.dart';
 import '../telas/entrada/tela_cadastro.dart';
 import '../telas/entrada/tela_codigo.dart';
@@ -33,6 +34,9 @@ abstract final class Rotas {
   static const mapa = '/mapa';
   static const carimbos = '/carimbos';
   static const perfil = '/perfil';
+
+  // Dentro da aba Caminho (a barra de abas continua embaixo)
+  static const avisos = '/caminho/avisos';
 
   // Por cima de tudo, sem barra de abas
   static const sos = '/sos';
@@ -87,6 +91,12 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
               GoRoute(
                 path: Rotas.caminho,
                 builder: (context, state) => const TelaCaminho(),
+                routes: [
+                  GoRoute(
+                    path: 'avisos',
+                    builder: (context, state) => TelaAvisos(),
+                  ),
+                ],
               ),
             ],
           ),
