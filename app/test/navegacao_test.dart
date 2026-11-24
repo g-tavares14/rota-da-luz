@@ -82,7 +82,7 @@ void main() {
     expect(find.byType(TelaSos), findsOneWidget);
     expect(find.byType(BarraDeAbas), findsNothing);
 
-    await tester.tap(find.text('Fechar'));
+    await tester.tap(find.bySemanticsLabel('Fechar'));
     await tester.pumpAndSettle();
     expect(find.byType(TelaMapa), findsOneWidget);
   });

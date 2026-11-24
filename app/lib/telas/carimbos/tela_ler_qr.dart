@@ -69,10 +69,7 @@ class _TelaLerQrState extends State<TelaLerQr> {
                           children: [
                             Row(
                               children: [
-                                const BotaoVoltar(
-                                  icone: Icons.close,
-                                  rotulo: 'Fechar',
-                                ),
+                                const BotaoVoltar.fechar(),
                                 const SizedBox(width: MedidasRota.espacoM),
                                 Expanded(
                                   child: Semantics(

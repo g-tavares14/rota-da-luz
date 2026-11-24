@@ -1,0 +1,43 @@
+.selo {
+  height: 32px;
+  border: 2px solid var(--tinta);
+  border-radius: 16px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 800;
+  background: var(--branco);
+  color: var(--tinta);
+}
+
+.sos {
+  border-color: var(--vermelho-sos);
+  background: var(--vermelho-sos);
+  color: var(--branco);
+}
+
+.alerta {
+  background: var(--laranja);
+}
+
+.semSinal {
+  border-style: dashed;
+  border-color: var(--grafite);
+}
+
+.ok {
+  border-color: var(--azul-rota);
+  color: var(--azul-rota);
+}
+
+.revisao {
+  background: var(--amarelo-luz);
+}
+
+.feito {
+  background: var(--tinta);
+  color: var(--branco);
+}

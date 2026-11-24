@@ -4,16 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import '../tema/tema.dart';
 
 /// Botão quadrado de voltar, com borda de 3 dp, como no design.
-///
-/// Com `icone: Icons.close` e `rotulo: 'Fechar'` vira o botão de fechar das
-/// telas em tela cheia (ex.: ler QR).
 class BotaoVoltar extends StatelessWidget {
-  const BotaoVoltar({
-    super.key,
-    this.aoTocar,
-    this.icone = Icons.chevron_left,
-    this.rotulo = 'Voltar',
-  });
+  const BotaoVoltar({super.key, this.aoTocar})
+    : icone = Icons.chevron_left,
+      rotulo = 'Voltar';
+
+  /// Mesmo botão com um X, para fechar telas que abrem por cima
+  /// (ex.: pedir ajuda).
+  const BotaoVoltar.fechar({super.key, this.aoTocar})
+    : icone = Icons.close,
+      rotulo = 'Fechar';
 
   /// Padrão: volta para a tela anterior.
   final VoidCallback? aoTocar;
