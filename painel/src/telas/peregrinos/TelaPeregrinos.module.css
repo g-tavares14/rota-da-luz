@@ -1,0 +1,199 @@
+.busca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.campoBusca,
+.campoEtapa {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.campoBusca {
+  flex: 3 1 300px;
+}
+.campoEtapa {
+  flex: 1 1 220px;
+}
+.campoBusca label,
+.campoEtapa label {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.comLupa {
+  position: relative;
+}
+.lupa {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+}
+
+.campoBusca input,
+.campoEtapa select {
+  width: 100%;
+  height: 50px;
+  border: var(--borda);
+  border-radius: 12px;
+  background: var(--branco);
+  font-size: 17px;
+}
+.campoBusca input {
+  padding: 0 14px 0 46px;
+  font-weight: 600;
+}
+.campoEtapa select {
+  padding: 0 12px;
+  font-weight: 700;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filtro {
+  height: 44px;
+  border: var(--borda);
+  border-radius: 22px;
+  background: var(--branco);
+  padding: 0 16px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.filtro:hover {
+  background: var(--papel);
+}
+.filtro[aria-pressed="true"] {
+  background: var(--tinta);
+  color: var(--branco);
+}
+
+.lista {
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  overflow: hidden;
+}
+
+.rolagem {
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 16px;
+  text-align: left;
+}
+.tabela thead tr {
+  background: var(--papel);
+}
+.tabela th {
+  padding: 12px 16px;
+  border-bottom: var(--borda);
+  font-size: 15px;
+  font-weight: 800;
+}
+.tabela td {
+  padding: 12px 16px;
+}
+.tabela tbody tr + tr td {
+  border-top: 2px solid var(--cinza-menu);
+}
+.tabela td > strong {
+  display: block;
+  font-weight: 800;
+}
+.tabela tr:target td {
+  background: #fff6cc;
+}
+
+.apoio {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--grafite);
+}
+
+.hora {
+  display: block;
+  font-weight: 700;
+}
+
+.carimbos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.carimbos strong {
+  font-weight: 800;
+}
+
+.barra {
+  width: 54px;
+  height: 10px;
+  border: var(--borda);
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+}
+.barra span {
+  background: var(--azul-rota);
+}
+
+.acao {
+  text-align: right;
+}
+.acao a {
+  font-weight: 800;
+}
+
+.vazio {
+  margin: 0;
+  padding: 24px 16px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.rodape {
+  border-top: var(--borda);
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.rodape > span {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--grafite);
+}
+
+.paginas {
+  display: flex;
+  gap: 8px;
+}
+
+.pagina {
+  height: 44px;
+  border: var(--borda);
+  border-radius: 12px;
+  background: var(--branco);
+  padding: 0 14px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.pagina:hover:not(:disabled) {
+  background: var(--papel);
+}
+.pagina:disabled {
+  border-color: var(--cinza-menu);
+  color: var(--grafite);
+  cursor: not-allowed;
+}

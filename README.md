@@ -53,16 +53,19 @@ app/lib/
 
 ### Navegação
 
-| Endereço    | Tela                                 |
-| ----------- | ------------------------------------ |
-| `/`         | Boas-vindas                          |
-| `/cadastro` | Cadastro, passo 1 de 3: seus dados   |
-| `/entrar`   | Entrar com celular ou e-mail         |
-| `/caminho`  | Aba Caminho                          |
-| `/mapa`     | Aba Mapa                             |
-| `/carimbos` | Aba Carimbos                         |
-| `/perfil`   | Aba Perfil                           |
-| `/sos`      | SOS, em tela cheia por cima das abas |
+| Endereço              | Tela                                  |
+| --------------------- | ------------------------------------- |
+| `/`                   | Boas-vindas                           |
+| `/cadastro`           | Cadastro, passo 1 de 3: seus dados    |
+| `/entrar`             | Entrar com celular ou e-mail          |
+| `/caminho`            | Aba Caminho                           |
+| `/mapa`               | Aba Mapa                              |
+| `/carimbos`           | Aba Carimbos                          |
+| `/perfil`             | Aba Perfil                            |
+| `/sos`                | Pedir ajuda: segurar o SOS por 3 s    |
+| `/sos/enviado`        | Alerta enviado (troca o SOS)          |
+| `/primeiros-socorros` | Primeiros socorros, sem internet      |
+| `/tudo-bem`           | "Tudo bem?" quando fica parado demais |
 
 Cada aba guarda o próprio histórico. "Começar" e "Já tenho conta" levam à
 mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
@@ -70,6 +73,12 @@ mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
 Provisório até as próximas entregas: "Receber código" vai direto para o
 cadastro (a tela do código ainda não existe) e "Continuar" no cadastro vai
 direto para o app (permissões e perfil salvo ainda não existem).
+
+SOS só visual por enquanto: segurar o botão abre "Alerta enviado", mas nada é
+enviado; os números 193, 192 e 190 mostram um aviso em vez de ligar; nome,
+contato e posição são os dados de exemplo do design
+(`app/lib/telas/sos/dados_de_exemplo.dart`). "Tudo bem?" ainda não abre
+sozinho: a detecção de parada entra depois.
 
 ## Painel web da associação
 
