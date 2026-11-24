@@ -2,63 +2,56 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tema/tema.dart';
 
-/// Ícone à esquerda e texto ao lado, alinhados pelo topo.
-/// Ex.: "📍 Sua posição vai para Marcos e para a associação."
+/// Ícone num círculo com contorno e um texto ao lado, para listas curtas
+/// do tipo "o que acontece agora". O texto aceita trechos em negrito.
 class LinhaComIcone extends StatelessWidget {
-  const LinhaComIcone({super.key, required this.icone, required this.texto});
-
-  final Widget icone;
-  final Widget texto;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(width: 32, child: Center(child: icone)),
-        const SizedBox(width: MedidasRota.espacoM - 4),
-        Expanded(child: texto),
-      ],
-    );
-  }
-}
-
-/// Bolinha com um número ou ícone dentro, ex.: os passos "1, 2, 3" dos
-/// primeiros socorros e o ✓ do alerta enviado.
-class Bolinha extends StatelessWidget {
-  const Bolinha({
+  const LinhaComIcone({
     super.key,
-    required this.fundo,
-    required this.cor,
-    this.texto,
-    this.icone,
-    this.tamanho = 28,
-  }) : assert(texto != null || icone != null);
+    required this.icone,
+    required this.texto,
+    this.cor,
+    this.quartosDeVolta = 0,
+  });
 
-  final Color fundo;
-  final Color cor;
-  final String? texto;
-  final IconData? icone;
-  final double tamanho;
+  final IconData icone;
+  final InlineSpan texto;
+
+  /// Cor do círculo e do ícone. Padrão: cor do texto. Ex.: azul para
+  /// carimbo, que é a cor dos carimbos no app.
+  final Color? cor;
+
+  /// Gira o ícone em quartos de volta, ex.: 1 deixa a bateria deitada.
+  final int quartosDeVolta;
 
   @override
   Widget build(BuildContext context) {
-    final texto = this.texto;
-    return Container(
-      width: tamanho,
-      height: tamanho,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: fundo, shape: BoxShape.circle),
-      child: texto != null
-          ? Text(
-              texto,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: cor,
-                fontWeight: TipografiaRota.extraNegrito,
-                height: 1,
-              ),
-            )
-          : Icon(icone, color: cor, size: tamanho * 0.64),
+    final p = PaletaRota.of(context);
+    final cor = this.cor ?? p.texto;
+
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: cor, width: MedidasRota.borda),
+          ),
+          child: RotatedBox(
+            quarterTurns: quartosDeVolta,
+            child: Icon(icone, color: cor, size: 24),
+          ),
+        ),
+        const SizedBox(width: MedidasRota.espacoM - 4),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              style: Theme.of(context).textTheme.bodyLarge,
+              children: [texto],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

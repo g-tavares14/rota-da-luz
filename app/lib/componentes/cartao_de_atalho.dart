@@ -2,30 +2,30 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tema/tema.dart';
 
-/// Cartão que leva a outra tela: ícone, título, uma linha de apoio e a
-/// seta. Ex.: "Primeiros socorros · Funciona sem internet".
+/// Cartão que abre outra tela: ícone, título, resumo e a seta ›.
+/// Ex.: "Contato de emergência · Marcos · (12) 99876-5432".
 class CartaoDeAtalho extends StatelessWidget {
   const CartaoDeAtalho({
     super.key,
     required this.icone,
     required this.titulo,
-    required this.subtitulo,
+    required this.resumo,
     required this.aoTocar,
   });
 
   final IconData icone;
   final String titulo;
-  final String subtitulo;
+  final String resumo;
   final VoidCallback aoTocar;
 
   @override
   Widget build(BuildContext context) {
     final p = PaletaRota.of(context);
-    final textos = Theme.of(context).textTheme;
+    final tema = Theme.of(context);
 
     return Semantics(
       button: true,
-      label: '$titulo. $subtitulo',
+      label: '$titulo. $resumo',
       excludeSemantics: true,
       child: Material(
         color: p.superficie,
@@ -38,28 +38,26 @@ class CartaoDeAtalho extends StatelessWidget {
           onTap: aoTocar,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              minHeight: MedidasRota.alvoMinimo,
+              minHeight: MedidasRota.alturaBotao,
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MedidasRota.espacoG - 6,
-                MedidasRota.espacoP + 2,
-                MedidasRota.espacoM - 4,
-                MedidasRota.espacoP + 2,
+              padding: const EdgeInsets.symmetric(
+                horizontal: MedidasRota.espacoM,
+                vertical: 10,
               ),
               child: Row(
                 children: [
                   Icon(icone, size: 28),
-                  const SizedBox(width: MedidasRota.espacoM + 4),
+                  const SizedBox(width: MedidasRota.espacoM),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(titulo, style: textos.titleMedium),
+                        Text(titulo, style: tema.textTheme.titleMedium),
                         Text(
-                          subtitulo,
-                          style: textos.titleSmall?.copyWith(
-                            fontWeight: TipografiaRota.semiNegrito,
+                          resumo,
+                          style: tema.textTheme.bodyMedium?.copyWith(
+                            color: p.texto,
                           ),
                         ),
                       ],

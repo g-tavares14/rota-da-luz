@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../componentes/botao_voltar.dart';
-import '../../componentes/linha_com_icone.dart';
+import '../../componentes/icone_e_texto.dart';
 import '../../componentes/numeros_de_emergencia.dart';
 import '../../componentes/secao_recolhivel.dart';
 import '../../tema/tema.dart';
@@ -101,7 +101,7 @@ class _Passos extends StatelessWidget {
 
     Widget passo(int numero, String texto, {bool destaque = false}) => Padding(
       padding: const EdgeInsets.only(bottom: MedidasRota.espacoM - 4),
-      child: LinhaComIcone(
+      child: IconeETexto(
         icone: Padding(
           padding: const EdgeInsets.only(top: 1),
           child: Bolinha(

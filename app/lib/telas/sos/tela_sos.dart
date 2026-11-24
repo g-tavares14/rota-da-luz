@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../componentes/botao_segurar.dart';
 import '../../componentes/botao_voltar.dart';
-import '../../componentes/linha_com_icone.dart';
+import '../../componentes/icone_e_texto.dart';
 import '../../componentes/numeros_de_emergencia.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
@@ -68,7 +68,7 @@ class TelaSos extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: MedidasRota.espacoG),
-                    LinhaComIcone(
+                    IconeETexto(
                       icone: const Icon(Icons.location_on_outlined),
                       texto: Text.rich(
                         TextSpan(
@@ -84,7 +84,7 @@ class TelaSos extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: MedidasRota.espacoM),
-                    LinhaComIcone(
+                    IconeETexto(
                       icone: const Icon(Icons.mail_outline),
                       texto: Text(
                         'Sem internet, vai por SMS. Sem sinal nenhum, sai '

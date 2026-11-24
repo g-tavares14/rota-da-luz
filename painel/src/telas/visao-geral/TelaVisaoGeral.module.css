@@ -1,0 +1,322 @@
+/* SOS em destaque */
+.sos {
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--vermelho-sos);
+  color: var(--branco);
+  padding: 16px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+}
+
+.seloSos {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  background: var(--branco);
+  color: var(--vermelho-sos);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.textoSos {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.textoSos strong {
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 800;
+}
+.textoSos span {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.abrirSos {
+  height: 52px;
+  border-radius: var(--raio-campo);
+  background: var(--branco);
+  color: var(--tinta);
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  font-size: 18px;
+  font-weight: 800;
+}
+.abrirSos:hover {
+  color: var(--tinta);
+  background: var(--papel);
+}
+.abrirSos:focus-visible {
+  outline-color: var(--branco);
+}
+
+/* Indicadores */
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 16px;
+}
+
+.indicador {
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  color: var(--tinta);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-decoration: none;
+}
+
+.destaque {
+  background: var(--amarelo-luz);
+}
+.destaque:hover {
+  color: var(--tinta);
+  background: #ffdb33;
+}
+
+.tituloIndicador {
+  font-size: 16px;
+  font-weight: 800;
+}
+.valor {
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 800;
+}
+.detalhe {
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--grafite);
+}
+.destaque .detalhe {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+/* Mapa e eventos */
+.meio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.cartaoMapa,
+.cartaoEventos,
+.cartaoEtapas {
+  min-width: 0;
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+}
+.cartaoMapa {
+  flex: 2 1 520px;
+  gap: 12px;
+}
+.cartaoEventos {
+  flex: 1 1 300px;
+  gap: 6px;
+}
+.cartaoEtapas {
+  gap: 14px;
+}
+
+.cartaoMapa h2,
+.cartaoEventos h2,
+.cartaoEtapas h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.cartaoEventos h2 {
+  margin-bottom: 6px;
+}
+
+.topoCartao {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.topoCartao span {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--grafite);
+}
+
+.mapa {
+  display: block;
+  height: auto;
+  font-family: var(--fonte);
+}
+
+.legenda {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.legenda li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eventos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.evento {
+  padding: 12px 0;
+  border-top: 2px solid var(--cinza-menu);
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: var(--tinta);
+  text-decoration: none;
+}
+.evento:hover {
+  color: var(--tinta);
+  background: var(--papel);
+}
+
+.hora {
+  flex: none;
+  width: 48px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.corpoEvento {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.corpoEvento strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.tipoEvento {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.detalheEvento {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--grafite);
+}
+
+/* Bolinha para SOS e chegada, quadrado com borda para alertas: forma e cor juntas. */
+.marcador {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.marcadorSos {
+  border-radius: 7px;
+  background: var(--vermelho-sos);
+}
+.marcadorChegada {
+  border-radius: 7px;
+  background: var(--tinta);
+}
+.marcadorAlerta,
+.marcadorRevisao {
+  border-radius: 3px;
+  border: 2px solid var(--tinta);
+}
+.marcadorAlerta {
+  background: var(--laranja);
+}
+.marcadorRevisao {
+  background: var(--amarelo-luz);
+}
+
+.verTodos {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 2px solid var(--cinza-menu);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* Peregrinos por etapa */
+.etapas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.etapas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.nomeEtapa {
+  flex: 0 1 270px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.linhaBarra {
+  flex: 1 1 260px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.barra {
+  height: 20px;
+  border-radius: 0 4px 4px 0;
+  background: var(--azul-rota);
+}
+
+.quantos {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.sosNaEtapa {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--vermelho-sos);
+}

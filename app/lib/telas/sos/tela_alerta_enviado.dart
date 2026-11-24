@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../componentes/cartao_de_atalho.dart';
-import '../../componentes/linha_com_icone.dart';
+import '../../componentes/icone_e_texto.dart';
 import '../../componentes/numeros_de_emergencia.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
@@ -65,7 +65,7 @@ class _TelaAlertaEnviadoState extends State<TelaAlertaEnviado> {
                     CartaoDeAtalho(
                       icone: Icons.home_outlined,
                       titulo: 'Apoio mais perto: ${ExemploSos.apoioMaisPerto}',
-                      subtitulo: ExemploSos.descricaoApoio,
+                      resumo: ExemploSos.descricaoApoio,
                       aoTocar: () => ScaffoldMessenger.of(context)
                         ..hideCurrentSnackBar()
                         ..showSnackBar(
@@ -80,7 +80,7 @@ class _TelaAlertaEnviadoState extends State<TelaAlertaEnviado> {
                     CartaoDeAtalho(
                       icone: Icons.medical_services_outlined,
                       titulo: 'Primeiros socorros',
-                      subtitulo: 'Funciona sem internet',
+                      resumo: 'Funciona sem internet',
                       aoTocar: () => context.push(Rotas.primeirosSocorros),
                     ),
                   ],
@@ -183,7 +183,7 @@ class _OQueFoiEnviado extends StatelessWidget {
     final estilo = Theme.of(context).textTheme.titleSmall
         ?.copyWith(fontSize: 17, fontWeight: TipografiaRota.semiNegrito);
 
-    Widget feito(String texto) => LinhaComIcone(
+    Widget feito(String texto) => IconeETexto(
       icone: Bolinha(fundo: p.texto, cor: p.fundo, icone: Icons.check),
       texto: Text(texto, style: estilo),
     );
@@ -201,7 +201,7 @@ class _OQueFoiEnviado extends StatelessWidget {
           const SizedBox(height: MedidasRota.espacoM - 4),
           feito('Associação avisada por SMS'),
           const SizedBox(height: MedidasRota.espacoM - 4),
-          LinhaComIcone(
+          IconeETexto(
             icone: const Icon(Icons.schedule, size: 30),
             texto: Text(
               'Posição ao vivo: liga quando houver internet',

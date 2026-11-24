@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../componentes/linha_com_icone.dart';
+import '../../componentes/icone_e_texto.dart';
 import '../../componentes/numeros_de_emergencia.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
