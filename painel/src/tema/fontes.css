@@ -1,0 +1,38 @@
+/* Atkinson Hyperlegible Next e Mono, embutidas para não depender da internet.
+   Licença OFL em ./fontes/OFL.txt. São os mesmos arquivos do app. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./fontes/AtkinsonHyperlegibleNext-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./fontes/AtkinsonHyperlegibleNext-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./fontes/AtkinsonHyperlegibleNext-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./fontes/AtkinsonHyperlegibleNext-ExtraBold.ttf") format("truetype");
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  src: url("./fontes/AtkinsonHyperlegibleMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  src: url("./fontes/AtkinsonHyperlegibleMono-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
