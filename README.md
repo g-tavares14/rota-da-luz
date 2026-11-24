@@ -36,7 +36,8 @@ app/lib/
   tema/                    tokens de design: cores, fontes e medidas
   navegacao/               rotas (go_router) e barra de abas com o SOS
   componentes/             peças reutilizáveis
-  telas/                   telas, separadas por área (entrada, abas, sos)
+  dados/                   dados de exemplo das telas visuais
+  telas/                   telas, separadas por área (entrada, abas, carimbos, sos)
 ```
 
 ### Tema
@@ -53,19 +54,23 @@ app/lib/
 
 ### Navegação
 
-| Endereço              | Tela                                  |
-| --------------------- | ------------------------------------- |
-| `/`                   | Boas-vindas                           |
-| `/cadastro`           | Cadastro, passo 1 de 3: seus dados    |
-| `/entrar`             | Entrar com celular ou e-mail          |
-| `/caminho`            | Aba Caminho                           |
-| `/mapa`               | Aba Mapa                              |
-| `/carimbos`           | Aba Carimbos                          |
-| `/perfil`             | Aba Perfil                            |
-| `/sos`                | Pedir ajuda: segurar o SOS por 3 s    |
-| `/sos/enviado`        | Alerta enviado (troca o SOS)          |
-| `/primeiros-socorros` | Primeiros socorros, sem internet      |
-| `/tudo-bem`           | "Tudo bem?" quando fica parado demais |
+| Endereço                | Tela                                               |
+| ----------------------- | -------------------------------------------------- |
+| `/`                     | Boas-vindas                                        |
+| `/cadastro`             | Cadastro, passo 1 de 3: seus dados                 |
+| `/entrar`               | Entrar com celular ou e-mail                       |
+| `/caminho`              | Aba Caminho                                        |
+| `/mapa`                 | Aba Mapa                                           |
+| `/carimbos`             | Aba Carimbos: o passaporte digital                 |
+| `/perfil`               | Aba Perfil                                         |
+| `/sos`                  | Pedir ajuda: segurar o SOS por 3 s                 |
+| `/sos/enviado`          | Alerta enviado (troca o SOS)                       |
+| `/primeiros-socorros`   | Primeiros socorros, sem internet                   |
+| `/tudo-bem`             | "Tudo bem?" quando fica parado demais              |
+| `/carimbos/certificado` | Certificado, dentro da aba Carimbos                |
+| `/ler-qr`               | Ler QR do painel, em tela cheia                    |
+| `/carimbo/<cidade>`     | "Você ganhou o carimbo", ex.: `/carimbo/paraibuna` |
+| `/chegada`              | Chegada em Aparecida e liberação do certificado    |
 
 Cada aba guarda o próprio histórico. "Começar" e "Já tenho conta" levam à
 mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
@@ -79,6 +84,11 @@ enviado; os números 193, 192 e 190 mostram um aviso em vez de ligar; nome,
 contato e posição são os dados de exemplo do design
 (`app/lib/telas/sos/dados_de_exemplo.dart`). "Tudo bem?" ainda não abre
 sozinho: a detecção de parada entra depois.
+
+As telas de carimbos e certificado ainda são só visuais e usam o passaporte de
+exemplo de `app/lib/dados/passaporte_exemplo.dart` (4 de 9 carimbos). A câmera
+e o NFC, o envio para a associação, o PDF e o QR de verificação de verdade vêm
+nas próximas entregas.
 
 ## Painel web da associação
 
