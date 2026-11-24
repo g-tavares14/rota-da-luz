@@ -9,7 +9,10 @@ import '../telas/entrada/tela_boas_vindas.dart';
 import '../telas/entrada/tela_cadastro.dart';
 import '../telas/entrada/tela_codigo.dart';
 import '../telas/entrada/tela_entrar.dart';
+import '../telas/sos/tela_alerta_enviado.dart';
+import '../telas/sos/tela_primeiros_socorros.dart';
 import '../telas/sos/tela_sos.dart';
+import '../telas/sos/tela_tudo_bem.dart';
 import 'casca_com_abas.dart';
 
 /// Endereços das telas. Use sempre estas constantes em vez de texto solto.
@@ -36,6 +39,9 @@ abstract final class Rotas {
 
   // Por cima de tudo, sem barra de abas
   static const sos = '/sos';
+  static const alertaEnviado = '/sos/enviado';
+  static const primeirosSocorros = '/primeiros-socorros';
+  static const tudoBem = '/tudo-bem';
 }
 
 /// Cria o roteador do app.
@@ -77,6 +83,24 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
         parentNavigatorKey: chaveRaiz,
         pageBuilder: (context, state) =>
             const MaterialPage(fullscreenDialog: true, child: TelaSos()),
+      ),
+      // Troca o SOS depois de segurar o botão. Só sai por "Cancelar alerta".
+      GoRoute(
+        path: Rotas.alertaEnviado,
+        parentNavigatorKey: chaveRaiz,
+        builder: (context, state) => const TelaAlertaEnviado(),
+      ),
+      GoRoute(
+        path: Rotas.primeirosSocorros,
+        parentNavigatorKey: chaveRaiz,
+        builder: (context, state) => const TelaPrimeirosSocorros(),
+      ),
+      // Pergunta de segurança quando o peregrino fica parado muito tempo.
+      GoRoute(
+        path: Rotas.tudoBem,
+        parentNavigatorKey: chaveRaiz,
+        pageBuilder: (context, state) =>
+            const MaterialPage(fullscreenDialog: true, child: TelaTudoBem()),
       ),
       // Cada aba guarda o próprio histórico (IndexedStack).
       StatefulShellRoute.indexedStack(
