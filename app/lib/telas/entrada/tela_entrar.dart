@@ -55,9 +55,13 @@ class _TelaEntrarState extends State<TelaEntrar> {
 
   void _receberCodigo() {
     if (!(_formulario.currentState?.validate() ?? false)) return;
-    // Provisório: a tela do código vem na próxima entrega. Até lá, este
-    // botão leva direto para o cadastro.
-    context.push(Rotas.cadastro);
+    // Provisório: nada é enviado ainda; a tela do código só mostra para
+    // onde ele iria.
+    context.push(
+      _usarEmail
+          ? Rotas.codigoPara(_email.text.trim(), porEmail: true)
+          : Rotas.codigoPara(_celular.text),
+    );
   }
 
   void _trocarModo() {
