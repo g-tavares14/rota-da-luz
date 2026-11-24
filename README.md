@@ -8,12 +8,12 @@ automaticamente em cada cidade para o certificado no fim.
 
 ## Pastas
 
-| Pasta  | O que tem                                   |
-| ------ | ------------------------------------------- |
-| `app/` | App do peregrino em Flutter (Android e iOS) |
+| Pasta     | O que tem                                     |
+| --------- | --------------------------------------------- |
+| `app/`    | App do peregrino em Flutter (Android e iOS)   |
+| `painel/` | Painel web da associação (React + TypeScript) |
 
-A API (Go + PostgreSQL/PostGIS) e o painel web da associação entram depois, em
-pastas irmãs.
+A API (Go + PostgreSQL/PostGIS) entra depois, numa pasta irmã.
 
 ## Rodar o app
 
@@ -53,16 +53,16 @@ app/lib/
 
 ### Navegação
 
-| Endereço    | Tela                                   |
-| ----------- | -------------------------------------- |
-| `/`         | Boas-vindas                            |
-| `/cadastro` | Cadastro, passo 1 de 3: seus dados     |
-| `/entrar`   | Entrar com celular ou e-mail           |
-| `/caminho`  | Aba Caminho                            |
-| `/mapa`     | Aba Mapa                               |
-| `/carimbos` | Aba Carimbos                           |
-| `/perfil`   | Aba Perfil                             |
-| `/sos`      | SOS, em tela cheia por cima das abas   |
+| Endereço    | Tela                                 |
+| ----------- | ------------------------------------ |
+| `/`         | Boas-vindas                          |
+| `/cadastro` | Cadastro, passo 1 de 3: seus dados   |
+| `/entrar`   | Entrar com celular ou e-mail         |
+| `/caminho`  | Aba Caminho                          |
+| `/mapa`     | Aba Mapa                             |
+| `/carimbos` | Aba Carimbos                         |
+| `/perfil`   | Aba Perfil                           |
+| `/sos`      | SOS, em tela cheia por cima das abas |
 
 Cada aba guarda o próprio histórico. "Começar" e "Já tenho conta" levam à
 mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
@@ -70,3 +70,40 @@ mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
 Provisório até as próximas entregas: "Receber código" vai direto para o
 cadastro (a tela do código ainda não existe) e "Continuar" no cadastro vai
 direto para o app (permissões e perfil salvo ainda não existem).
+
+## Painel web da associação
+
+Fica em `painel/`, separado do app: React 19 + TypeScript, Vite e React
+Router. Por enquanto é só visual, com dados de exemplo em
+`painel/src/dados/exemplo.ts`; não fala com nenhuma API.
+
+```sh
+cd painel
+npm install
+npm run dev          # abre em http://localhost:5173
+npm test             # testes (Vitest + Testing Library)
+npm run tipos        # checagem de tipos
+npm run formatar     # Prettier
+```
+
+Para comparar com o canvas de design: `npm run build && npm run capturas` tira
+uma captura de cada página a 1280 px (precisa do Playwright com o Chromium) em
+`painel/capturas/`.
+
+| Endereço        | Página                            |
+| --------------- | --------------------------------- |
+| `/entrar`       | Entrar no painel                  |
+| `/`             | Visão geral                       |
+| `/ocorrencias`  | Ocorrência SOS aberta             |
+| `/peregrinos`   | Peregrinos                        |
+| `/certificados` | Certificados (revisão antifraude) |
+| `/avisos`       | Avisos                            |
+| `/pontos`       | Pontos de carimbo                 |
+
+- Mesma paleta Sol e mesmas fontes do app (copiadas em
+  `painel/src/tema/fontes/`, licença OFL). Cores como variáveis CSS em
+  `painel/src/tema/base.css`; os testes de `cores.test.ts` conferem o
+  contraste AAA.
+- Vermelho só para SOS. Enquanto houver uma ocorrência aberta, a faixa
+  vermelha aparece no topo de todas as páginas.
+- Cada página tem o próprio `.module.css` ao lado do `.tsx`.

@@ -1,0 +1,35 @@
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.titulos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.titulo {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 800;
+}
+
+.linha {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--grafite);
+}
+
+.texto {
+  margin: 4px 0 0;
+  max-width: 760px;
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--grafite);
+}
