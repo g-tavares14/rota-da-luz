@@ -80,9 +80,8 @@ class _TelaCadastroState extends State<TelaCadastro> {
 
   void _continuar() {
     if (!(_formulario.currentState?.validate() ?? false)) return;
-    // Provisório: as permissões (passo 2) e o perfil salvo vêm em outra
-    // entrega. Até lá, segue direto para o app.
-    context.go(Rotas.caminho);
+    // Provisório: o perfil ainda não é salvo (vem em outra entrega).
+    context.push(Rotas.permissoes);
   }
 
   @override
