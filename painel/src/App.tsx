@@ -3,6 +3,8 @@ import { CascaDoPainel } from "./componentes/CascaDoPainel";
 import { Rotas } from "./navegacao";
 import { EmBreve } from "./telas/EmBreve";
 import { TelaEntrar } from "./telas/entrar/TelaEntrar";
+import { TelaOcorrencia } from "./telas/ocorrencia/TelaOcorrencia";
+import { TelaVisaoGeral } from "./telas/visao-geral/TelaVisaoGeral";
 
 /** Rotas do painel. Sem login de verdade ainda: qualquer endereço abre direto. */
 export function App() {
@@ -10,14 +12,8 @@ export function App() {
     <Routes>
       <Route path={Rotas.entrar} element={<TelaEntrar />} />
       <Route element={<CascaDoPainel />}>
-        <Route
-          path={Rotas.visaoGeral}
-          element={<EmBreve titulo="Visão geral" />}
-        />
-        <Route
-          path={Rotas.ocorrencia}
-          element={<EmBreve titulo="Ocorrência" />}
-        />
+        <Route path={Rotas.visaoGeral} element={<TelaVisaoGeral />} />
+        <Route path={Rotas.ocorrencia} element={<TelaOcorrencia />} />
         <Route
           path={Rotas.peregrinos}
           element={<EmBreve titulo="Peregrinos" />}
