@@ -1,0 +1,345 @@
+.colunas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.formulario {
+  flex: 3 1 460px;
+  min-width: 0;
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.formulario h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.grupo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.grupo legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tipo {
+  height: 44px;
+  border: var(--borda);
+  border-radius: 22px;
+  background: var(--branco);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.tipo:hover {
+  background: var(--papel);
+}
+.tipo[aria-pressed="true"] {
+  background: var(--tinta);
+  color: var(--branco);
+}
+
+.etapa {
+  height: 44px;
+  border: var(--borda);
+  border-radius: 22px;
+  background: var(--branco);
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.etapa:has(input:checked) {
+  background: var(--amarelo-luz);
+}
+.etapa:has(input:focus-visible) {
+  outline: 3px solid var(--azul-rota);
+  outline-offset: 2px;
+}
+.etapa input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--tinta);
+}
+
+.contagem {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--grafite);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.campo label {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.titulo {
+  height: 52px;
+  border: var(--borda);
+  border-radius: 12px;
+  padding: 0 14px;
+  background: var(--branco);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.rotuloComContador {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.rotuloComContador span {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--grafite);
+}
+
+.mensagem {
+  width: 100%;
+  border: var(--borda);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--branco);
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 600;
+  resize: vertical;
+}
+
+.apoio {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--grafite);
+}
+.apoio:empty {
+  display: none;
+}
+
+.validade {
+  max-width: 320px;
+}
+.validade select {
+  height: 52px;
+  border: var(--borda);
+  border-radius: 12px;
+  padding: 0 12px;
+  background: var(--branco);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.sms {
+  border: var(--borda);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.sms input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 1px 0 0;
+  accent-color: var(--tinta);
+}
+.sms > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sms strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+.sms > span > span {
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.erro {
+  margin: 0;
+  border: var(--borda);
+  border-radius: 12px;
+  background: var(--laranja);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.grande {
+  min-height: 52px;
+  padding: 0 20px;
+  font-size: 18px;
+}
+.acoes .botao-primario {
+  border: 0;
+  padding: 0 22px;
+}
+
+/* Lateral */
+.lateral {
+  flex: 2 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cartao {
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cartao h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.fundoDaPrevia {
+  border-radius: 14px;
+  background: var(--papel);
+  padding: 14px;
+}
+
+/* Cartão como no app: borda de 3 px. */
+.previa {
+  border: var(--borda-grossa);
+  border-radius: 18px;
+  background: var(--branco);
+  padding: 12px 14px;
+  display: flex;
+  gap: 10px;
+}
+
+.iconeDaPrevia {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: var(--borda);
+  border-radius: 10px;
+  background: var(--branco);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.risco {
+  background: var(--laranja);
+}
+
+.textoDaPrevia {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.textoDaPrevia strong {
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 800;
+}
+.textoDaPrevia span {
+  font-size: 16px;
+  line-height: 1.35;
+}
+.textoDaPrevia .assinatura {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ativos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ativos li {
+  padding: 12px 0;
+  border-top: 2px solid var(--cinza-menu);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.ativo {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ativo strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+.ativo span {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--grafite);
+}
+
+.encerrar {
+  min-height: 44px;
+  border-radius: 12px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+
+.rodape {
+  border-top: 2px solid var(--cinza-menu);
+  padding-top: 12px;
+}

@@ -9,6 +9,10 @@ import '../telas/abas/tela_perfil.dart';
 import '../telas/avisos/tela_avisos.dart';
 import '../telas/caminho/tela_etapa.dart';
 import '../telas/caminho/tela_etapas.dart';
+import '../telas/carimbos/tela_carimbo_recebido.dart';
+import '../telas/carimbos/tela_certificado.dart';
+import '../telas/carimbos/tela_chegada.dart';
+import '../telas/carimbos/tela_ler_qr.dart';
 import '../telas/entrada/tela_boas_vindas.dart';
 import '../telas/entrada/tela_cadastro.dart';
 import '../telas/entrada/tela_codigo.dart';
@@ -52,8 +56,20 @@ abstract final class Rotas {
   // Dentro da aba Caminho (a barra de abas continua embaixo)
   static const avisos = '/caminho/avisos';
 
+  // Dentro da aba Carimbos (com a barra de abas)
+  static const certificado = '/carimbos/certificado';
+
   // Por cima de tudo, sem barra de abas
   static const sos = '/sos';
+  static const lerQr = '/ler-qr';
+  static const chegada = '/chegada';
+
+  /// "Você ganhou o carimbo". Use [carimboDe] para montar o endereço.
+  static const carimboRecebido = '/carimbo/:cidade';
+
+  /// Ex.: `/carimbo/paraibuna` ou `/carimbo/taubate?por=qr`.
+  static String carimboDe(String cidade, {bool peloQr = false}) =>
+      '/carimbo/$cidade${peloQr ? '?por=qr' : ''}';
   static const alertaEnviado = '/sos/enviado';
   static const primeirosSocorros = '/primeiros-socorros';
   static const tudoBem = '/tudo-bem';
@@ -110,6 +126,26 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
         parentNavigatorKey: chaveRaiz,
         pageBuilder: (context, state) =>
             const MaterialPage(fullscreenDialog: true, child: TelaSos()),
+      ),
+      // A câmera do QR também abre em tela cheia, por cima das abas.
+      GoRoute(
+        path: Rotas.lerQr,
+        parentNavigatorKey: chaveRaiz,
+        pageBuilder: (context, state) =>
+            const MaterialPage(fullscreenDialog: true, child: TelaLerQr()),
+      ),
+      GoRoute(
+        path: Rotas.carimboRecebido,
+        parentNavigatorKey: chaveRaiz,
+        builder: (context, state) => TelaCarimboRecebido(
+          idDaCidade: state.pathParameters['cidade']!,
+          peloQr: state.uri.queryParameters['por'] == 'qr',
+        ),
+      ),
+      GoRoute(
+        path: Rotas.chegada,
+        parentNavigatorKey: chaveRaiz,
+        builder: (context, state) => const TelaChegada(),
       ),
       // Troca o SOS depois de segurar o botão. Só sai por "Cancelar alerta".
       GoRoute(
@@ -177,6 +213,12 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
               GoRoute(
                 path: Rotas.carimbos,
                 builder: (context, state) => const TelaCarimbos(),
+                routes: [
+                  GoRoute(
+                    path: 'certificado',
+                    builder: (context, state) => const TelaCertificado(),
+                  ),
+                ],
               ),
             ],
           ),
