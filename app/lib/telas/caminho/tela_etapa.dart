@@ -1,11 +1,14 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../componentes/atalho_de_teste.dart';
 import '../../componentes/aviso_de_alerta.dart';
 import '../../componentes/botao_voltar.dart';
 import '../../componentes/distancia.dart';
 import '../../componentes/icone_de_ponto.dart';
 import '../../componentes/texto_de_trecho.dart';
 import '../../dados/caminhada_exemplo.dart';
+import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
 
 /// Detalhe de uma etapa: distância, tempo, subida, altimetria e o que tem
@@ -98,6 +101,15 @@ class TelaEtapa extends StatelessWidget {
             if (aviso != null) ...[
               const SizedBox(height: MedidasRota.espacoM),
               AvisoDeAlerta(texto: aviso, icone: Icons.wb_sunny_outlined),
+            ],
+            // A chegada abre sozinha ao entrar em Aparecida (geofence, numa
+            // próxima entrega). Até lá, no app de teste dá para simular.
+            if (etapa.numero == totalDeEtapas) ...[
+              const SizedBox(height: MedidasRota.espacoG),
+              AtalhoDeTeste(
+                rotulo: 'simular chegada a ${etapa.destino}',
+                aoTocar: () => context.go(Rotas.chegada),
+              ),
             ],
           ],
         ),

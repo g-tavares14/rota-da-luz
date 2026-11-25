@@ -10,6 +10,7 @@ import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/telas/abas/tela_caminho.dart';
 import 'package:rota_da_luz/telas/abas/tela_mapa.dart';
 import 'package:rota_da_luz/telas/caminho/tela_etapa.dart';
+import 'package:rota_da_luz/telas/carimbos/tela_chegada.dart';
 import 'package:rota_da_luz/telas/caminho/tela_etapas.dart';
 
 void main() {
@@ -173,6 +174,20 @@ void main() {
       expect(find.text('Travessia de rodovia'), findsOneWidget);
       expect(find.text('Pouso e carimbo'), findsOneWidget);
       expect(find.textContaining('Pouca sombra'), findsOneWidget);
+    });
+
+    testWidgets('na última etapa, o atalho de teste abre a chegada', (
+      tester,
+    ) async {
+      await abrir(tester, Rotas.etapa(7), tamanho: alta);
+
+      await tocar(tester, find.text('Teste: simular chegada a Aparecida'));
+      expect(find.byType(TelaChegada), findsOneWidget);
+    });
+
+    testWidgets('etapas do meio não têm o atalho de chegada', (tester) async {
+      await abrir(tester, Rotas.etapa(4), tamanho: alta);
+      expect(find.textContaining('simular chegada'), findsNothing);
     });
 
     testWidgets('monta também na paleta Noite', (tester) async {
