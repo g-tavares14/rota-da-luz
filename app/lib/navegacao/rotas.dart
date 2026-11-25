@@ -20,6 +20,7 @@ import '../telas/entrada/tela_entrar.dart';
 import '../telas/entrada/tela_largada.dart';
 import '../telas/entrada/tela_pacote.dart';
 import '../telas/entrada/tela_permissoes.dart';
+import '../telas/mapa/tela_fora_da_rota.dart';
 import '../telas/sos/tela_alerta_enviado.dart';
 import '../telas/sos/tela_primeiros_socorros.dart';
 import '../telas/sos/tela_sos.dart';
@@ -50,6 +51,7 @@ abstract final class Rotas {
   static const etapas = '/caminho/etapas';
   static String etapa(int numero) => '/caminho/etapas/$numero';
   static const mapa = '/mapa';
+  static const foraDaRota = '/mapa/fora-da-rota';
   static const carimbos = '/carimbos';
   static const perfil = '/perfil';
 
@@ -205,6 +207,13 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
               GoRoute(
                 path: Rotas.mapa,
                 builder: (context, state) => const TelaMapa(),
+                routes: [
+                  // Abre sozinho quando a geofence avisar que saiu da rota.
+                  GoRoute(
+                    path: 'fora-da-rota',
+                    builder: (context, state) => const TelaForaDaRota(),
+                  ),
+                ],
               ),
             ],
           ),
