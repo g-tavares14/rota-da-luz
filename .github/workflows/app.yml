@@ -2,9 +2,6 @@ name: App (Flutter)
 
 on:
   pull_request:
-    paths:
-      - "app/**"
-      - ".github/workflows/app.yml"
   push:
     branches: [main]
     paths:
@@ -12,19 +9,19 @@ on:
       - ".github/workflows/app.yml"
 
 jobs:
-  analisar-e-testar:
+  app:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: "3.50.1"
           channel: stable
           cache: true
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - name: Formatação
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Análise

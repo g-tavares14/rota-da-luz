@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../componentes/caixa_de_aviso.dart';
 import '../../componentes/cabecalho_de_etapa.dart';
+import '../../componentes/caixa_de_aviso.dart';
 import '../../componentes/campo_de_texto.dart';
 import '../../componentes/formatadores.dart';
 import '../../componentes/layout_de_formulario.dart';

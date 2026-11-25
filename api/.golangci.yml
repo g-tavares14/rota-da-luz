@@ -1,0 +1,32 @@
+version: "2"
+
+# Análise estática da API. Roda no CI (.github/workflows/api.yml) e localmente com:
+#   golangci-lint run ./...
+linters:
+  # "standard" já liga errcheck, govet, ineffassign, staticcheck e unused.
+  default: standard
+  enable:
+    - bodyclose # corpo de resposta HTTP sem Close
+    - errorlint # comparação de erros sem errors.Is/As
+    - gosec # problemas de segurança (SQL montado à mão, permissões, etc.)
+    - noctx # requisições HTTP sem context
+    - revive # estilo e boas práticas de Go
+    - rowserrcheck # rows.Err() esquecido depois de iterar
+    - sqlclosecheck # rows/statements sem Close
+    - unconvert # conversões de tipo desnecessárias
+  exclusions:
+    presets:
+      - common-false-positives
+      - std-error-handling
+    rules:
+      # Nos testes, segurança e erros ignorados de propósito não importam.
+      - path: _test\.go
+        linters:
+          - errcheck
+          - gosec
+          - noctx
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

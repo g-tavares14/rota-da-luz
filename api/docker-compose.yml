@@ -1,0 +1,42 @@
+# Serviços de apoio para rodar a API no computador.
+# Só para desenvolvimento local: usuário e senha abaixo não são segredos.
+name: rota-da-luz
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    # A imagem oficial do PostGIS só sai para amd64. Em Mac com Apple Silicon
+    # o Docker roda ela emulada (Rosetta); funciona, só um pouco mais lento.
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: rotadaluz
+      POSTGRES_PASSWORD: rotadaluz
+      POSTGRES_DB: rotadaluz
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Pelo TCP (-h 127.0.0.1): na primeira subida o PostGIS roda um servidor
+      # temporário só no socket local enquanto instala as extensões; pelo socket
+      # o banco pareceria pronto antes da hora.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rotadaluz -d rotadaluz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Caixa de e-mail falsa: guarda os e-mails que a API envia.
+  # Veja em http://localhost:8025
+  mail:
+    image: axllent/mailpit
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # tela web
+    volumes:
+      - mail-data:/data
+
+volumes:
+  db-data:
+  mail-data:

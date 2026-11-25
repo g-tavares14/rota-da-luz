@@ -12,8 +12,7 @@ automaticamente em cada cidade para o certificado no fim.
 | --------- | --------------------------------------------- |
 | `app/`    | App do peregrino em Flutter (Android e iOS)   |
 | `painel/` | Painel web da associação (React + TypeScript) |
-
-A API (Go + PostgreSQL/PostGIS) entra depois, numa pasta irmã.
+| `api/`    | API em Go com PostgreSQL/PostGIS              |
 
 ## Rodar o app
 
