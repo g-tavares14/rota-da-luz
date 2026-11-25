@@ -1,0 +1,392 @@
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aba {
+  height: 46px;
+  border: var(--borda);
+  border-radius: 23px;
+  background: var(--branco);
+  padding: 0 18px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.aba:hover {
+  background: var(--papel);
+}
+.aba[aria-selected="true"] {
+  background: var(--tinta);
+  color: var(--branco);
+}
+
+.aviso {
+  margin: 0;
+  border: var(--borda);
+  border-radius: 12px;
+  background: var(--branco);
+  padding: 10px 14px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.aviso:empty {
+  display: none;
+}
+
+.vazio {
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  padding: 24px 22px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.colunas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+/* Lista de casos */
+.casos {
+  flex: 1 1 280px;
+  min-width: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.caso {
+  width: 100%;
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  padding: 15px 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+.caso:hover {
+  background: var(--papel);
+}
+.caso[aria-current="true"] {
+  border: var(--borda-grossa);
+  padding: 14px 16px;
+  background: var(--amarelo-luz);
+}
+.caso strong {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.chegada {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--grafite);
+}
+.caso[aria-current="true"] .chegada {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.alerta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.marcador {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: var(--borda);
+  border-radius: 3px;
+  background: var(--laranja);
+}
+
+/* Detalhe do caso */
+.detalhe {
+  flex: 3 1 520px;
+  min-width: 0;
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--branco);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.titulos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.titulos h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 800;
+}
+.titulos span {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--grafite);
+}
+
+.emRevisao {
+  height: 34px;
+  border: var(--borda);
+  border-radius: 17px;
+  background: var(--amarelo-luz);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bloco h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.trilha {
+  display: flex;
+  gap: 3px;
+  height: 28px;
+}
+.trilha > span:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.trilha > span:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.registrado {
+  background: var(--azul-rota);
+}
+
+.buraco {
+  border: var(--borda-grossa);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--laranja) 0 6px,
+    var(--branco) 6px 11px
+  );
+}
+
+.numerosDasEtapas {
+  display: flex;
+  gap: 3px;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.legenda > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.amostra {
+  flex: none;
+  width: 18px;
+  height: 14px;
+  border-radius: 3px;
+}
+.amostra.buraco {
+  border-width: 2px;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--laranja) 0 4px,
+    var(--branco) 4px 7px
+  );
+}
+
+.rolagem {
+  overflow-x: auto;
+  border: var(--borda);
+  border-radius: 12px;
+}
+
+.tabela {
+  width: 100%;
+  min-width: 540px;
+  border-collapse: collapse;
+  font-size: 16px;
+  text-align: left;
+}
+.tabela thead tr {
+  background: var(--papel);
+}
+.tabela th {
+  padding: 10px 14px;
+  border-bottom: var(--borda);
+  font-size: 15px;
+  font-weight: 800;
+}
+.tabela td {
+  padding: 10px 14px;
+}
+.tabela tbody tr + tr td {
+  border-top: 2px solid var(--cinza-menu);
+}
+
+.nomeDoSinal {
+  font-weight: 700;
+}
+
+.oQueVimos {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ok {
+  height: 30px;
+  border: var(--borda);
+  border-radius: 15px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 800;
+}
+.atencao {
+  background: var(--laranja);
+}
+
+.naoSeAplica {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--grafite);
+}
+
+.explicacao {
+  border-radius: 14px;
+  background: var(--papel);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.explicacao strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+.explicacao p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.decisao {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.grande {
+  min-height: 52px;
+  padding: 0 18px;
+  font-size: 18px;
+}
+.decisao .botao-primario {
+  border: 0;
+  padding: 0 20px;
+}
+
+/* No design, recusar usa o vermelho só no contorno e no texto. */
+.recusar {
+  border-color: var(--vermelho-sos);
+  color: var(--vermelho-sos);
+}
+.recusar:hover {
+  color: var(--vermelho-sos);
+}
+
+.motivo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.motivo label {
+  font-size: 16px;
+  font-weight: 800;
+}
+.motivo textarea {
+  width: 100%;
+  border: var(--borda);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--branco);
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
+  resize: vertical;
+}
+.motivo textarea[aria-invalid="true"] {
+  border-color: var(--vermelho-sos);
+  border-width: 3px;
+}
+
+.apoio {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--grafite);
+}
+
+.principio {
+  margin: 0;
+  border-top: 2px solid var(--cinza-menu);
+  padding-top: 14px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 700;
+}

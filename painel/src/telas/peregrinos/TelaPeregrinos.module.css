@@ -81,6 +81,8 @@
 }
 
 .rolagem {
+  /* position: o rótulo oculto da coluna "Ações" fica preso aqui dentro e não alarga a página. */
+  position: relative;
   overflow-x: auto;
 }
 

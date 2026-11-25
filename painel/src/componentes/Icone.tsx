@@ -89,6 +89,13 @@ const tracos = {
       <path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" />
     </>
   ),
+  raio: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
+  desvio: (
+    <>
+      <path d="M6 20V10a4 4 0 0 1 4-4h8" />
+      <path d="M15 3l3 3-3 3" />
+    </>
+  ),
   telefone: (
     <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
   ),
