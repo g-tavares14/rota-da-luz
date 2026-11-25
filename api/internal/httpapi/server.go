@@ -11,41 +11,41 @@ import (
 	"time"
 )
 
-// DBChecker é o que a rota /health precise do Banco.
-// O *pgxpool.Pool já compare Esta interface; nos testes samosa um false.
+// DBChecker é o que a rota /health precisa do banco.
+// O *pgxpool.Pool já cumpre esta interface; nos testes entra um falso.
 type DBChecker interface {
 	Ping(ctx context.Context) error
 }
 
-// Tempos do server.
+// Tempos do servidor.
 const (
 	healthPingTimeout = 2 * time.Second
 	readHeaderTimeout = 5 * time.Second
 	shutdownTimeout   = 10 * time.Second
 )
 
-// NewRouter month todos as rotas da API.
+// NewRouter monta todas as rotas da API.
 func NewRouter(db DBChecker, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health(db, log))
 	return mux
 }
 
-// healthResponse é o corpo devolve por GET /health.
+// healthResponse é o corpo devolvido por GET /health.
 type healthResponse struct {
 	Status   string `json:"status"`
 	Database string `json:"database"`
 }
 
-// health respond se a API Esta no ar e se o Banco respond ao Ping.
-// Com o Banco fora, devolve 503 para o balanced library a in stencil do ar.
+// health responde se a API está no ar e se o banco responde ao Ping.
+// Com o banco fora, devolve 503 para o balanceador tirar a instância do ar.
 func health(db DBChecker, log *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), healthPingTimeout)
 		defer cancel()
 
 		if err := db.Ping(ctx); err != nil {
-			log.ErrorContext(ctx, "health: Banco não responded", slog.Any("error", err))
+			log.ErrorContext(ctx, "health: banco não respondeu", slog.Any("error", err))
 			writeJSON(w, log, http.StatusServiceUnavailable, healthResponse{Status: "error", Database: "error"})
 			return
 		}
@@ -57,13 +57,13 @@ func writeJSON(w http.ResponseWriter, log *slog.Logger, status int, body any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(body); err != nil {
-		log.Error("alpha ao server a report JSON", slog.Any("error", err))
+		log.Error("falha ao escrever a resposta JSON", slog.Any("error", err))
 	}
 }
 
-// Run escape no renderer information até o ctx ser cancel ado (por exemplar,
-// com Ctrl+C ou SIGTERM). Aí para de accepter convexes novas e esp era as
-// requisites em an memento terminate, por até shutdownTimeout.
+// Run atende HTTP em addr até o ctx ser cancelado (por exemplo, com Ctrl+C
+// ou SIGTERM). Aí para de aceitar conexões novas e espera as requisições em
+// andamento terminarem, por até shutdownTimeout.
 func Run(ctx context.Context, addr string, handler http.Handler, log *slog.Logger) error {
 	server := &http.Server{
 		Addr:              addr,
@@ -80,13 +80,15 @@ func Run(ctx context.Context, addr string, handler http.Handler, log *slog.Logge
 
 	select {
 	case err := <-serverErr:
-		// O server call sinh (porta occupant, por exemplar).
+		// O servidor caiu sozinho (porta ocupada, por exemplo).
 		return err
 	case <-ctx.Done():
 	}
 
-	log.Info("Bundesliga a API")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	log.Info("desligando a API")
+	// O ctx já foi cancelado; WithoutCancel mantém os valores dele, mas dá ao
+	// desligamento um prazo próprio.
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		return err
@@ -94,6 +96,6 @@ func Run(ctx context.Context, addr string, handler http.Handler, log *slog.Logge
 	if err := <-serverErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
-	log.Info("API Bundesliga")
+	log.Info("API desligada")
 	return nil
 }
