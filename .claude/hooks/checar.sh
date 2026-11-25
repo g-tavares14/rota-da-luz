@@ -16,26 +16,26 @@ cd "$raiz" || exit 0
 
 # O Claude Code manda um JSON no stdin; à mão, não há stdin.
 entrada=""
-[ -t 0 ] || entrada="$(cat)"
+[[ -t 0 ]] || entrada="$(cat)"
 segunda_tentativa=false
 case "$entrada" in *'"stop_hook_active":true'* | *'"stop_hook_active": true'*) segunda_tentativa=true ;; esac
 
 base="$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)"
 mudou="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)"
-[ -z "$mudou" ] && exit 0
+[[ -z "$mudou" ]] && exit 0
 
 # Impressão digital do estado atual, para não checar de novo o que já passou.
 estado_dir="$(git rev-parse --git-dir)/checagem"
 mkdir -p "$estado_dir"
 digital="$( {
   git diff "$base"
-  git ls-files --others --exclude-standard -z | xargs -0 shasum 2>/dev/null
-} | shasum | cut -d' ' -f1)"
-[ "$(cat "$estado_dir/ok" 2>/dev/null)" = "$digital" ] && exit 0
+  git ls-files --others --exclude-standard -z | xargs -0 shasum -a 256 2>/dev/null
+} | shasum -a 256 | cut -d' ' -f1)"
+[[ "$(cat "$estado_dir/ok" 2>/dev/null)" = "$digital" ]] && exit 0
 
 # Se o Claude já foi barrado e não mudou nada desde então, deixa encerrar
 # (ele deve explicar ao usuário o que ficou pendente) em vez de travar em loop.
-if $segunda_tentativa && [ "$(cat "$estado_dir/falhou" 2>/dev/null)" = "$digital" ]; then
+if $segunda_tentativa && [[ "$(cat "$estado_dir/falhou" 2>/dev/null)" = "$digital" ]]; then
   exit 0
 fi
 
@@ -62,7 +62,7 @@ if grep -q '^api/' <<<"$mudou" && precisa go "brew install go" && precisa golang
 fi
 
 if grep -q '^painel/' <<<"$mudou" && precisa npm "brew install node"; then
-  if [ ! -d painel/node_modules ] || [ painel/package-lock.json -nt painel/node_modules ]; then
+  if [[ ! -d painel/node_modules ]] || [[ painel/package-lock.json -nt painel/node_modules ]]; then
     rodar "npm ci" painel npm ci --ignore-scripts --no-audit --no-fund
   fi
   rodar "Prettier" painel npm run --silent checar-formato
@@ -78,7 +78,7 @@ if grep -q '^app/' <<<"$mudou" && precisa flutter "brew install --cask flutter";
   rodar "Testes do app" app flutter test
 fi
 
-if [ -n "$falhas" ]; then
+if [[ -n "$falhas" ]]; then
   echo "$digital" >"$estado_dir/falhou"
   {
     echo "As checagens do projeto falharam nas partes alteradas. Corrija antes de encerrar."
