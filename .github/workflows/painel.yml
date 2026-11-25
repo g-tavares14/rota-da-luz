@@ -24,12 +24,14 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: painel/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Formatação
         run: npm run checar-formato
       - name: Tipos
         run: npm run tipos
+      - name: Análise (oxlint)
+        run: npm run lint
       - name: Testes
         run: npm test
       - name: Build
-        run: npx vite build
+        run: npm run build

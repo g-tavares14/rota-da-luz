@@ -1,0 +1,5 @@
+# Configuração local com valores próprios de cada um
+.env
+
+# Binário gerado por go build
+/api

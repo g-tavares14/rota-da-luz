@@ -29,8 +29,9 @@ const marcador: Record<TipoDeEvento, string> = {
 
 export function TelaVisaoGeral() {
   const totalNaRota = etapas.reduce((soma, e) => soma + e.peregrinos, 0);
-  const maisCheia = etapas.reduce((a, b) =>
-    b.peregrinos > a.peregrinos ? b : a,
+  const maisCheia = etapas.reduce(
+    (a, b) => (b.peregrinos > a.peregrinos ? b : a),
+    etapas[0],
   );
 
   return (

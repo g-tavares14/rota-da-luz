@@ -1,0 +1,38 @@
+# Atualizações automáticas de dependências (gratuito também em repo privado).
+# Os alertas de segurança chegam a qualquer momento; as atualizações de versão
+# abrem PRs uma vez por semana, agrupadas para não lotar a lista de PRs.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /api
+    schedule:
+      interval: weekly
+    groups:
+      go:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /painel
+    schedule:
+      interval: weekly
+    groups:
+      painel:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: pub
+    directory: /app
+    schedule:
+      interval: weekly
+    groups:
+      app:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
