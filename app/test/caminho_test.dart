@@ -10,8 +10,8 @@ import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/telas/abas/tela_caminho.dart';
 import 'package:rota_da_luz/telas/abas/tela_mapa.dart';
 import 'package:rota_da_luz/telas/caminho/tela_etapa.dart';
-import 'package:rota_da_luz/telas/carimbos/tela_chegada.dart';
 import 'package:rota_da_luz/telas/caminho/tela_etapas.dart';
+import 'package:rota_da_luz/telas/carimbos/tela_chegada.dart';
 
 void main() {
   Future<void> abrir(

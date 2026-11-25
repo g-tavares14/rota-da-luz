@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -247,7 +249,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        MaterialApp(home: TelaTudoBem(prazo: const Duration(seconds: 2))),
+        const MaterialApp(home: TelaTudoBem(prazo: Duration(seconds: 2))),
       );
       await tester.pump(const Duration(seconds: 5));
       expect(find.text('00:00'), findsOneWidget);
@@ -255,7 +257,7 @@ void main() {
 
     testWidgets('Estou bem fecha e confirma', (tester) async {
       await abrir(tester, Rotas.mapa);
-      tester.element(find.byType(TelaMapa)).push(Rotas.tudoBem);
+      unawaited(tester.element(find.byType(TelaMapa)).push(Rotas.tudoBem));
       await tester.pumpAndSettle();
       expect(find.byType(TelaTudoBem), findsOneWidget);
 

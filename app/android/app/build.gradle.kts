@@ -34,6 +34,10 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // Ofusca e encolhe o código no release (o Flutter já faz isso por
+            // padrão; aqui fica explícito).
+            isMinifyEnabled = true
+            isShrinkResources = true
         }
     }
 }

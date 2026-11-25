@@ -2,9 +2,6 @@ name: Painel web
 
 on:
   pull_request:
-    paths:
-      - "painel/**"
-      - ".github/workflows/painel.yml"
   push:
     branches: [main]
     paths:
@@ -12,24 +9,26 @@ on:
       - ".github/workflows/painel.yml"
 
 jobs:
-  analisar-e-testar:
+  painel:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: painel
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: painel/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Formatação
         run: npm run checar-formato
       - name: Tipos
         run: npm run tipos
+      - name: Análise (oxlint)
+        run: npm run lint
       - name: Testes
         run: npm test
       - name: Build
-        run: npx vite build
+        run: npm run build
