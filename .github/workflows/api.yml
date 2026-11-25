@@ -2,9 +2,6 @@ name: API (Go)
 
 on:
   pull_request:
-    paths:
-      - "api/**"
-      - ".github/workflows/api.yml"
   push:
     branches: [main]
     paths:
@@ -12,7 +9,7 @@ on:
       - ".github/workflows/api.yml"
 
 jobs:
-  analisar-e-testar:
+  api:
     runs-on: ubuntu-latest
     defaults:
       run:

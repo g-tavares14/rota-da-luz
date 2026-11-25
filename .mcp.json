@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sonarqube": {
+      "command": "sh",
+      "args": [".claude/sonarqube-mcp.sh"]
+    }
+  }
+}

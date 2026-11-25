@@ -2,9 +2,6 @@ name: Painel web
 
 on:
   pull_request:
-    paths:
-      - "painel/**"
-      - ".github/workflows/painel.yml"
   push:
     branches: [main]
     paths:
@@ -12,7 +9,7 @@ on:
       - ".github/workflows/painel.yml"
 
 jobs:
-  analisar-e-testar:
+  painel:
     runs-on: ubuntu-latest
     defaults:
       run:

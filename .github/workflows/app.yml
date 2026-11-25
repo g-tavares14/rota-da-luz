@@ -2,9 +2,6 @@ name: App (Flutter)
 
 on:
   pull_request:
-    paths:
-      - "app/**"
-      - ".github/workflows/app.yml"
   push:
     branches: [main]
     paths:
@@ -12,7 +9,7 @@ on:
       - ".github/workflows/app.yml"
 
 jobs:
-  analisar-e-testar:
+  app:
     runs-on: ubuntu-latest
     defaults:
       run:
