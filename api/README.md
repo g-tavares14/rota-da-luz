@@ -1,12 +1,14 @@
 # API da Rota da Luz
 
 API em Go para o app do peregrino e o painel da associação, com PostgreSQL +
-PostGIS. Por enquanto só tem o esqueleto: configuração, conexão com o banco e
-a rota de saúde. A verificação por código (SMS/e-mail) entra na próxima
-entrega.
+PostGIS. Por enquanto tem a rota de saúde e o pedido do código de entrada
+por SMS ou e-mail ([especificação](../docs/verificacao-por-codigo/README.md)).
+A confirmação do código e a sessão entram nas próximas entregas.
 
-Usa só a biblioteca padrão para HTTP (`net/http`), `pgx` v5 para o banco e
-`log/slog` com logs em JSON.
+Usa só a biblioteca padrão para HTTP (`net/http`), `pgx` v5 para o banco,
+[goose](https://github.com/pressly/goose) para as migrações,
+[go-mail](https://github.com/wneessen/go-mail) para os e-mails e `log/slog`
+com logs em JSON.
 
 Nomes no código (pacotes, tipos, funções, variáveis, arquivos, rotas, campos
 do JSON e variáveis de ambiente) ficam em inglês. Comentários, mensagens de
@@ -28,7 +30,18 @@ Em outro terminal:
 
 ```sh
 curl localhost:8080/health           # {"status":"ok","database":"ok"}
+
+# pede um código por SMS (ou "channel":"email" com um e-mail)
+curl -X POST localhost:8080/v1/verifications \
+  -d '{"channel":"sms","destination":"(12) 99123-4567","purpose":"app_login"}'
 ```
+
+Nada sai para a internet: o e-mail cai no Mailpit (http://localhost:8025) e o
+SMS é falso. Ele aparece no log da API e, com `SMS_PROVIDER=mailpit` (o
+padrão), também no Mailpit, endereçado a `sms-5512991234567@sms.local`.
+
+A API aplica as migrações do banco sozinha ao subir (veja
+[migrations/README.md](migrations/README.md)).
 
 Ctrl+C desliga a API com calma: ela para de aceitar conexões e espera as
 requisições em andamento terminarem. `docker compose down` para os serviços
@@ -42,40 +55,95 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 
 ## Variáveis de ambiente
 
-| Variável       | Padrão        | O que é                                    |
-| -------------- | ------------- | ------------------------------------------ |
-| `APP_ENV`      | `development` | `development` ou `production`              |
-| `PORT`         | `8080`        | porta HTTP da API                          |
-| `DATABASE_URL` | (obrigatória) | conexão com o PostgreSQL, `postgres://...` |
+| Variável        | Padrão                                       | O que é                                                    |
+| --------------- | -------------------------------------------- | ---------------------------------------------------------- |
+| `APP_ENV`       | `development`                                | `development` ou `production`                              |
+| `PORT`          | `8080`                                       | porta HTTP da API                                          |
+| `DATABASE_URL`  | (obrigatória)                                | conexão com o PostgreSQL, `postgres://...`                 |
+| `SMS_PROVIDER`  | `mailpit`                                    | SMS falso: `mailpit` (log + Mailpit) ou `console` (só log) |
+| `SMTP_HOST`     | `localhost`                                  | servidor SMTP dos e-mails                                  |
+| `SMTP_PORT`     | `1025`                                       | porta do SMTP                                              |
+| `SMTP_USERNAME` | vazio                                        | login do SMTP (vazio: sem login, como no Mailpit)          |
+| `SMTP_PASSWORD` | vazio                                        | senha do SMTP (segredo)                                    |
+| `EMAIL_FROM`    | `Rota da Luz <nao-responda@rotadaluz.local>` | remetente dos e-mails                                      |
+| `CODE_SECRET`   | sorteada ao subir                            | chave do HMAC dos códigos (segredo)                        |
+
+Em `production` a API não sobe com o SMS falso nem sem uma `CODE_SECRET` de
+pelo menos 32 bytes, e exige TLS no SMTP. Ainda não existe provedor de SMS de
+verdade (a Zenvia entra depois), então por enquanto ela só roda em
+`development`.
 
 ## Testes e checagens
 
 ```sh
 go test ./...                        # testes (não precisam do banco)
+TEST_DATABASE_URL=$DATABASE_URL go test ./internal/postgres/   # testes do repositório no banco
 go vet ./...                         # análise estática
 gofmt -l .                           # lista arquivos fora do formato
 ```
 
 ## Rotas
 
-| Método e endereço | O que faz                                                             |
-| ----------------- | --------------------------------------------------------------------- |
-| `GET /health`     | 200 `{"status":"ok","database":"ok"}`, ou 503 se o banco não responde |
+| Método e endereço        | O que faz                                                             |
+| ------------------------ | --------------------------------------------------------------------- |
+| `GET /health`            | 200 `{"status":"ok","database":"ok"}`, ou 503 se o banco não responde |
+| `POST /v1/verifications` | pede (ou reenvia) um código por SMS ou e-mail                         |
+
+### `POST /v1/verifications`
+
+```json
+{ "channel": "sms", "destination": "(12) 99123-4567", "purpose": "app_login" }
+```
+
+`channel` é `sms` ou `email`; `purpose` é `app_login` (app do peregrino) ou
+`panel_login` (segundo passo do painel). Resposta `201`:
+
+```json
+{
+  "id": "0b8e7c1e-4d3a-4f6b-9a2c-1d2e3f4a5b6c",
+  "channel": "sms",
+  "masked_destination": "(12) 9****-4567",
+  "expires_at": "2027-03-10T09:10:00Z",
+  "resend_at": "2027-03-10T09:01:00Z"
+}
+```
+
+Erros vêm como `{"error": "...", "message": "..."}`, com `message` pronta
+para a tela:
+
+| HTTP | `error`             | Quando                                                    |
+| ---- | ------------------- | --------------------------------------------------------- |
+| 400  | `invalid_request`   | JSON quebrado, canal ou finalidade desconhecidos          |
+| 422  | `invalid_phone`     | celular inválido                                          |
+| 422  | `invalid_area_code` | DDD que não existe                                        |
+| 422  | `invalid_email`     | e-mail inválido                                           |
+| 429  | `resend_too_soon`   | menos de 60 s desde o último código (vem com `resend_at`) |
+| 429  | `too_many_codes`    | passou do limite por hora ou por dia (vem com `retry_at`) |
+| 503  | `send_failed`       | o SMTP ou o provedor de SMS não aceitou                   |
+
+Os 429 trazem também o cabeçalho `Retry-After`, em segundos.
 
 ## Como a API está organizada
 
 ```
 api/
-  cmd/api/main.go          ponto de entrada: lê a config, conecta no banco e sobe o HTTP
+  cmd/api/main.go          ponto de entrada: config, banco, migrações, enviadores e HTTP
   internal/
     config/                lê as variáveis de ambiente
-    postgres/              pool de conexões pgx e Ping inicial
+    verification/          regras do código: destino, sorteio, HMAC, limites e envio
+    postgres/              pool pgx, migrações e a tabela verifications
+    email/                 envio por SMTP (go-mail)
+    sms/                   SMS falsos: no log e no Mailpit
     httpapi/               rotas e servidor (desligamento gracioso)
-  migrations/              migrações SQL do banco (ainda vazia)
+  migrations/              migrações SQL do banco (goose), embutidas no binário
   docker-compose.yml       PostgreSQL/PostGIS e Mailpit para desenvolvimento
   .env.example             modelo das variáveis de ambiente
 ```
 
-O pacote se chama `httpapi` para não colidir com o `net/http`. A rota
-`/health` recebe o banco pela interface `DBChecker`, assim os testes usam um
-banco falso.
+O pacote se chama `httpapi` para não colidir com o `net/http`. As rotas
+recebem o banco e o serviço por interfaces (`DBChecker`, `CodeRequester`), e
+o `verification.Service` recebe o repositório e os enviadores do mesmo jeito,
+assim os testes usam falsos sem rede nem banco.
+
+Uma tarefa dentro da API apaga a cada hora as verificações com mais de 24
+horas (LGPD).
