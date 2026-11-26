@@ -3,9 +3,51 @@
 Especificação do comportamento antes da implementação. Os diagramas UML
 estão em [diagramas.md](diagramas.md).
 
-**Estado:** proposta para revisão. Nada aqui está implementado ainda; a tela
-"Digite o código" do app (`app/lib/telas/entrada/tela_codigo.dart`) é só
-visual.
+**Estado:** o pedido do código (seções 2, 3.1 a 3.5, 3.7 e 4) está
+implementado na API (`api/internal/verification`). Faltam a confirmação (3.3,
+3.6 e `POST .../confirmacao`), a sessão e a ligação com o app; a tela "Digite
+o código" (`app/lib/telas/entrada/tela_codigo.dart`) ainda é só visual.
+
+**Nomes na API:** este documento foi escrito com nomes em português, mas na
+`api/` rotas, campos do JSON, valores e variáveis de ambiente ficam em inglês
+(regra do `CLAUDE.md`). A correspondência:
+
+| Aqui                                       | Na API                                                          |
+| ------------------------------------------ | --------------------------------------------------------------- |
+| `POST /v1/verificacoes`                    | `POST /v1/verifications`                                        |
+| `canal`, `destino`, `finalidade`           | `channel`, `destination`, `purpose`                             |
+| `entrar_app`, `entrar_painel`              | `app_login`, `panel_login`                                      |
+| `destino_mascarado`, `expira_em`           | `masked_destination`, `expires_at`                              |
+| `reenviar_em`, `tentar_de_novo_em`         | `resend_at`, `retry_at`                                         |
+| `erro`, `mensagem`                         | `error`, `message` (a mensagem continua em português)           |
+| `celular_invalido`, `ddd_invalido`         | `invalid_phone`, `invalid_area_code`                            |
+| `email_invalido`                           | `invalid_email`                                                 |
+| `aguarde_reenvio`, `limite_de_envios`      | `resend_too_soon`, `too_many_codes`                             |
+| `falha_no_envio`                           | `send_failed`                                                   |
+| estados `enviando`, `enviada`, `falhou`... | `sending`, `sent`, `failed`, `confirmed`, `blocked`, `replaced` |
+| `SMS_PROVEDOR`, `AMBIENTE=producao`        | `SMS_PROVIDER`, `APP_ENV=production`                            |
+| `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA` | `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`                   |
+| `EMAIL_REMETENTE`, `CODIGO_CHAVE`          | `EMAIL_FROM`, `CODE_SECRET`                                     |
+
+Decisões tomadas na implementação:
+
+- O SMS falso também vai para o Mailpit (`SMS_PROVIDER=mailpit`, o padrão no
+  computador); `console` deixa só no log.
+- A espera de 60 s conta a partir do último código que **não falhou**: depois
+  de uma falha de envio a pessoa pode tentar de novo na hora (o pedido que
+  falhou ainda conta no limite por hora e por dia).
+- Os limites são conferidos numa transação com trava por destino e por IP,
+  assim pedidos ao mesmo tempo não passam juntos do limite.
+- A limpeza (3.7) roda dentro da API a cada hora.
+- O IP vem só da conexão; `X-Forwarded-For` não é usado até a API ficar atrás
+  de um proxy conhecido. Em IPv6 o limite conta a rede /64 do cliente, porque
+  trocar de endereço dentro dela é trivial.
+- A rota só aceita `Content-Type: application/json` (senão, `415`). Assim uma
+  página de outro site não consegue fazer o pedido do navegador dos visitantes
+  sem o preflight de CORS, o que espalharia os pedidos por muitos IPs.
+- O relógio dos limites é lido depois das travas (`clock_timestamp()`), não
+  no começo da transação.
+- Em `development`, sem `CODE_SECRET`, a API sorteia uma chave ao subir.
 
 ## Resumo das decisões
 

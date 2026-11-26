@@ -25,9 +25,10 @@ const (
 )
 
 // NewRouter monta todas as rotas da API.
-func NewRouter(db DBChecker, log *slog.Logger) http.Handler {
+func NewRouter(db DBChecker, codes CodeRequester, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health(db, log))
+	mux.HandleFunc("POST /v1/verifications", requestCode(codes, log))
 	return mux
 }
 

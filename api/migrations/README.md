@@ -1,4 +1,17 @@
 # Migrações do banco
 
-Ainda vazia. As primeiras migrações (tabelas de peregrino e de códigos de
-acesso) entram junto com a verificação por código, na próxima entrega.
+Arquivos SQL no formato do [goose](https://github.com/pressly/goose): cada um
+tem uma parte `-- +goose Up` e uma `-- +goose Down`, e o número na frente do
+nome dá a ordem (`00001_`, `00002_`...).
+
+A API aplica as migrações que faltam ao subir (`internal/postgres/migrate.go`),
+com uma trava no PostgreSQL para duas instâncias não migrarem ao mesmo tempo.
+Os arquivos vão embutidos no binário (`embed.go`), então não precisa copiar a
+pasta para o servidor.
+
+Para criar uma migração nova, copie o formato da última e aumente o número.
+Nunca edite uma migração que já foi para a `main`: crie outra.
+
+| Migração                         | O que faz                         |
+| -------------------------------- | --------------------------------- |
+| `00001_create_verifications.sql` | tabela dos códigos por SMS/e-mail |

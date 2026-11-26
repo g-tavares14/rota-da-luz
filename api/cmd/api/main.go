@@ -1,7 +1,7 @@
 // Comando api sobe a API da Rota da Luz.
 //
-// Lê a configuração do ambiente (veja .env.example), conecta no PostgreSQL e
-// atende HTTP até receber Ctrl+C ou SIGTERM.
+// Lê a configuração do ambiente (veja .env.example), conecta no PostgreSQL,
+// aplica as migrações e atende HTTP até receber Ctrl+C ou SIGTERM.
 package main
 
 import (
@@ -10,11 +10,20 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/g-tavares14/rota-da-luz/api/internal/config"
+	"github.com/g-tavares14/rota-da-luz/api/internal/email"
 	"github.com/g-tavares14/rota-da-luz/api/internal/httpapi"
 	"github.com/g-tavares14/rota-da-luz/api/internal/postgres"
+	"github.com/g-tavares14/rota-da-luz/api/internal/sms"
+	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
+	"github.com/g-tavares14/rota-da-luz/api/migrations"
 )
+
+// cleanupInterval é de quanto em quanto tempo as verificações velhas são
+// apagadas. Com a retenção de 24 h, nada fica mais de 25 h no banco.
+const cleanupInterval = time.Hour
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -34,6 +43,9 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	log = log.With(slog.String("env", cfg.Env))
+	if cfg.RandomCodeSecret {
+		log.Warn("CODE_SECRET vazia: usando uma chave sorteada agora; os códigos pedidos antes de reiniciar a API não valem mais")
+	}
 
 	db, err := postgres.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -42,6 +54,65 @@ func run(log *slog.Logger) error {
 	defer db.Close()
 	log.Info("conectado ao banco")
 
-	router := httpapi.NewRouter(db, log)
+	if err := postgres.Migrate(ctx, db, migrations.FS, log); err != nil {
+		return err
+	}
+
+	mailer, err := email.NewSMTP(email.SMTPConfig{
+		Host:       cfg.SMTPHost,
+		Port:       cfg.SMTPPort,
+		Username:   cfg.SMTPUsername,
+		Password:   cfg.SMTPPassword,
+		From:       cfg.EmailFrom,
+		RequireTLS: cfg.Env == config.EnvProduction,
+	})
+	if err != nil {
+		return err
+	}
+
+	repo := postgres.NewVerifications(db)
+	codes := verification.NewService(
+		repo,
+		newSMSSender(cfg, log, mailer),
+		mailer,
+		verification.NewHasher([]byte(cfg.CodeSecret)),
+		log,
+	)
+	log.Info("enviadores prontos", slog.String("sms", cfg.SMSProvider), slog.String("smtp", cfg.SMTPHost))
+
+	go cleanupLoop(ctx, repo, log)
+
+	router := httpapi.NewRouter(db, codes, log)
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
+}
+
+// newSMSSender escolhe o enviador de SMS. A config já recusou valores
+// desconhecidos e os falsos em produção.
+func newSMSSender(cfg config.Config, log *slog.Logger, mailer *email.SMTP) verification.SMSSender {
+	if cfg.SMSProvider == config.SMSMailpit {
+		return sms.NewMailpit(log, mailer)
+	}
+	return sms.NewConsole(log)
+}
+
+// cleanupLoop apaga as verificações velhas ao subir e depois a cada
+// cleanupInterval, até o ctx ser cancelado.
+func cleanupLoop(ctx context.Context, repo *postgres.Verifications, log *slog.Logger) {
+	ticker := time.NewTicker(cleanupInterval)
+	defer ticker.Stop()
+	for {
+		deleted, err := repo.DeleteOld(ctx)
+		switch {
+		case err != nil && ctx.Err() == nil:
+			log.ErrorContext(ctx, "falha na limpeza das verificações", slog.Any("error", err))
+		case deleted > 0:
+			log.InfoContext(ctx, "verificações antigas apagadas", slog.Int64("count", deleted))
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }
