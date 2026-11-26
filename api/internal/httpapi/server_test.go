@@ -44,7 +44,7 @@ func TestHealth(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			router := NewRouter(c.db, discardLog)
+			router := NewRouter(c.db, nil, discardLog)
 			rec := httptest.NewRecorder()
 
 			router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
@@ -67,7 +67,7 @@ func TestHealth(t *testing.T) {
 }
 
 func TestHealthOnlyAcceptsGET(t *testing.T) {
-	router := NewRouter(fakeDB{}, discardLog)
+	router := NewRouter(fakeDB{}, nil, discardLog)
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/health", nil))
