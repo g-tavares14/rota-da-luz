@@ -1,0 +1,93 @@
+package verification
+
+import "time"
+
+// Limits são os prazos e limites de envio (seções 3.2 a 3.4).
+type Limits struct {
+	// Validity é quanto tempo o código vale.
+	Validity time.Duration
+	// ResendWait é a espera para pedir outro código para o mesmo destino.
+	ResendWait time.Duration
+	// Quantos códigos cada destino pode pedir por hora e por dia.
+	PerDestinationHour int
+	PerDestinationDay  int
+	// Quantos códigos cada IP pode pedir por hora.
+	PerIPHour int
+}
+
+// DefaultLimits são os valores da especificação.
+var DefaultLimits = Limits{
+	Validity:           10 * time.Minute,
+	ResendWait:         60 * time.Second,
+	PerDestinationHour: 5,
+	PerDestinationDay:  10,
+	PerIPHour:          20,
+}
+
+// Retention é quanto tempo as verificações ficam no banco antes da limpeza
+// (seção 3.7). Precisa ser pelo menos a janela do limite por dia.
+const Retention = 24 * time.Hour
+
+// History é o que o banco sabe dos pedidos recentes, lido dentro da mesma
+// transação que grava o pedido novo.
+type History struct {
+	// Now é o relógio do banco.
+	Now time.Time
+	// DestinationRequests são as datas dos pedidos para o destino nas
+	// últimas 24 horas, do mais novo para o mais antigo. Pedidos que
+	// falharam contam também.
+	DestinationRequests []time.Time
+	// LastSentAt é a data do último pedido para o destino que não falhou
+	// (zero se não houver).
+	LastSentAt time.Time
+	// IPRequests são as datas dos pedidos do IP na última hora, do mais
+	// novo para o mais antigo.
+	IPRequests []time.Time
+}
+
+// Check decide se um pedido novo pode ser enviado. Devolve
+// *TooManyCodesError ou *ResendTooSoonError quando não pode.
+func (l Limits) Check(h History) error {
+	retryAt := latest(
+		limitFreesAt(h.DestinationRequests, h.Now, time.Hour, l.PerDestinationHour),
+		limitFreesAt(h.DestinationRequests, h.Now, 24*time.Hour, l.PerDestinationDay),
+		limitFreesAt(h.IPRequests, h.Now, time.Hour, l.PerIPHour),
+	)
+	if !retryAt.IsZero() {
+		return &TooManyCodesError{RetryAt: retryAt, Wait: retryAt.Sub(h.Now)}
+	}
+
+	if !h.LastSentAt.IsZero() {
+		resendAt := h.LastSentAt.Add(l.ResendWait)
+		if h.Now.Before(resendAt) {
+			return &ResendTooSoonError{ResendAt: resendAt, Wait: resendAt.Sub(h.Now)}
+		}
+	}
+	return nil
+}
+
+// limitFreesAt devolve quando o limite de max pedidos na janela volta a ter
+// vaga, ou zero se já tem. requests vem do mais novo para o mais antigo.
+func limitFreesAt(requests []time.Time, now time.Time, window time.Duration, maxRequests int) time.Time {
+	inWindow := 0
+	for _, t := range requests {
+		if now.Sub(t) < window {
+			inWindow++
+		}
+	}
+	if inWindow < maxRequests {
+		return time.Time{}
+	}
+	// Abre vaga quando o max-ésimo pedido mais novo sair da janela.
+	return requests[maxRequests-1].Add(window)
+}
+
+func latest(times ...time.Time) time.Time {
+	var last time.Time
+	for _, t := range times {
+		if t.After(last) {
+			last = t
+		}
+	}
+	return last
+}
