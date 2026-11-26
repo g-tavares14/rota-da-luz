@@ -191,6 +191,38 @@ func TestRequestCodeRejectsHugeBody(t *testing.T) {
 	}
 }
 
+func TestRequestCodeRequiresJSON(t *testing.T) {
+	const body = `{"channel":"sms","destination":"12991234567","purpose":"app_login"}`
+	cases := []struct {
+		contentType string
+		wantStatus  int
+	}{
+		{"application/json", http.StatusCreated},
+		{"application/json; charset=utf-8", http.StatusCreated},
+		{"text/plain", http.StatusUnsupportedMediaType},
+		{"application/x-www-form-urlencoded", http.StatusUnsupportedMediaType},
+		{"", http.StatusUnsupportedMediaType},
+	}
+	for _, c := range cases {
+		t.Run(c.contentType, func(t *testing.T) {
+			codes := &fakeCodes{}
+			rec := postVerificationWith(t, codes, body, c.contentType, "203.0.113.7:51234")
+
+			if rec.Code != c.wantStatus {
+				t.Fatalf("status = %d, esperado %d", rec.Code, c.wantStatus)
+			}
+			if c.wantStatus == http.StatusUnsupportedMediaType {
+				if got := decode[errorResponse](t, rec); got.Error != "unsupported_media_type" {
+					t.Errorf("erro = %q", got.Error)
+				}
+				if codes.got != (verification.Request{}) {
+					t.Error("chamou o serviço com um pedido que não é JSON")
+				}
+			}
+		})
+	}
+}
+
 func TestRequestCodeGroupsIPv6ByNetwork(t *testing.T) {
 	cases := map[string]string{
 		"203.0.113.7:51234":                   "203.0.113.7",

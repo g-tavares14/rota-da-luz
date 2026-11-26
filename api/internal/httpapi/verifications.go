@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"mime"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -52,6 +53,7 @@ type errorResponse struct {
 // Mensagens de erro (seções 2.3 e 5 da especificação).
 const (
 	msgInvalidRequest  = "Não entendemos o pedido. Atualize o app e tente de novo."
+	msgNotJSON         = "O pedido precisa ser JSON (Content-Type: application/json)."
 	msgInvalidPhone    = "Confira o número: o DDD e mais 9 números, começando com 9."
 	msgInvalidAreaCode = "Este DDD não existe. Confira os 2 primeiros números."
 	msgInvalidEmail    = "Confira o e-mail, ex.: nome@email.com"
@@ -63,6 +65,15 @@ const (
 // requestCode atende POST /v1/verifications: pede (ou reenvia) um código.
 func requestCode(codes CodeRequester, log *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Só JSON. Com text/plain ou formulário, uma página de outro site
+		// conseguiria fazer este POST do navegador dos visitantes sem o
+		// preflight de CORS, de milhares de IPs, passando por cima do limite
+		// por IP.
+		if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
+			writeJSON(w, log, http.StatusUnsupportedMediaType, errorResponse{Error: "unsupported_media_type", Message: msgNotJSON})
+			return
+		}
+
 		var body requestCodeBody
 		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBody)
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {

@@ -42,6 +42,9 @@ Decisões tomadas na implementação:
 - O IP vem só da conexão; `X-Forwarded-For` não é usado até a API ficar atrás
   de um proxy conhecido. Em IPv6 o limite conta a rede /64 do cliente, porque
   trocar de endereço dentro dela é trivial.
+- A rota só aceita `Content-Type: application/json` (senão, `415`). Assim uma
+  página de outro site não consegue fazer o pedido do navegador dos visitantes
+  sem o preflight de CORS, o que espalharia os pedidos por muitos IPs.
 - O relógio dos limites é lido depois das travas (`clock_timestamp()`), não
   no começo da transação.
 - Em `development`, sem `CODE_SECRET`, a API sorteia uma chave ao subir.

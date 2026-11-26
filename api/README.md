@@ -32,7 +32,7 @@ Em outro terminal:
 curl localhost:8080/health           # {"status":"ok","database":"ok"}
 
 # pede um código por SMS (ou "channel":"email" com um e-mail)
-curl -X POST localhost:8080/v1/verifications \
+curl -X POST localhost:8080/v1/verifications -H 'Content-Type: application/json' \
   -d '{"channel":"sms","destination":"(12) 99123-4567","purpose":"app_login"}'
 ```
 
@@ -111,15 +111,16 @@ gofmt -l .                           # lista arquivos fora do formato
 Erros vêm como `{"error": "...", "message": "..."}`, com `message` pronta
 para a tela:
 
-| HTTP | `error`             | Quando                                                    |
-| ---- | ------------------- | --------------------------------------------------------- |
-| 400  | `invalid_request`   | JSON quebrado, canal ou finalidade desconhecidos          |
-| 422  | `invalid_phone`     | celular inválido                                          |
-| 422  | `invalid_area_code` | DDD que não existe                                        |
-| 422  | `invalid_email`     | e-mail inválido                                           |
-| 429  | `resend_too_soon`   | menos de 60 s desde o último código (vem com `resend_at`) |
-| 429  | `too_many_codes`    | passou do limite por hora ou por dia (vem com `retry_at`) |
-| 503  | `send_failed`       | o SMTP ou o provedor de SMS não aceitou                   |
+| HTTP | `error`                  | Quando                                                    |
+| ---- | ------------------------ | --------------------------------------------------------- |
+| 400  | `invalid_request`        | JSON quebrado, canal ou finalidade desconhecidos          |
+| 415  | `unsupported_media_type` | o corpo não veio como `application/json`                  |
+| 422  | `invalid_phone`          | celular inválido                                          |
+| 422  | `invalid_area_code`      | DDD que não existe                                        |
+| 422  | `invalid_email`          | e-mail inválido                                           |
+| 429  | `resend_too_soon`        | menos de 60 s desde o último código (vem com `resend_at`) |
+| 429  | `too_many_codes`         | passou do limite por hora ou por dia (vem com `retry_at`) |
+| 503  | `send_failed`            | o SMTP ou o provedor de SMS não aceitou                   |
 
 Os 429 trazem também o cabeçalho `Retry-After`, em segundos. O limite por IP
 conta o IPv6 pela rede /64 do cliente, não por endereço.
