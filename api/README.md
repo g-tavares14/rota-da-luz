@@ -121,7 +121,8 @@ para a tela:
 | 429  | `too_many_codes`    | passou do limite por hora ou por dia (vem com `retry_at`) |
 | 503  | `send_failed`       | o SMTP ou o provedor de SMS não aceitou                   |
 
-Os 429 trazem também o cabeçalho `Retry-After`, em segundos.
+Os 429 trazem também o cabeçalho `Retry-After`, em segundos. O limite por IP
+conta o IPv6 pela rede /64 do cliente, não por endereço.
 
 ## Como a API está organizada
 

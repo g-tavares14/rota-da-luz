@@ -135,7 +135,14 @@ func writeRequestCodeError(w http.ResponseWriter, r *http.Request, log *slog.Log
 	}
 }
 
-// clientIP devolve o IP de quem fez o pedido, para o limite por IP.
+// ipv6ClientBits é o tamanho da rede IPv6 que conta como um cliente só.
+// Provedores e servidores entregam um /64 inteiro para cada cliente, e
+// trocar de endereço dentro dele é trivial.
+const ipv6ClientBits = 64
+
+// clientIP devolve o IP de quem fez o pedido, para o limite por IP. Em IPv6
+// devolve o começo do /64 (2001:db8:1:2::), assim o limite vale para a rede
+// do cliente e não para cada endereço.
 //
 // Usa só o endereço da conexão. Cabeçalhos como X-Forwarded-For não entram:
 // qualquer um pode inventá-los e fugir do limite. Quando a API ficar atrás
@@ -145,7 +152,13 @@ func clientIP(r *http.Request) netip.Addr {
 	if err != nil {
 		return netip.IPv6Unspecified()
 	}
-	return addrPort.Addr().Unmap()
+	addr := addrPort.Addr().Unmap().WithZone("")
+	if addr.Is6() {
+		if network, err := addr.Prefix(ipv6ClientBits); err == nil {
+			return network.Addr()
+		}
+	}
+	return addr
 }
 
 func setRetryAfter(w http.ResponseWriter, wait time.Duration) {

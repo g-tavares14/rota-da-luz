@@ -30,9 +30,15 @@ func (f *fakeCodes) RequestCode(_ context.Context, req verification.Request) (ve
 
 func postVerification(t *testing.T, codes CodeRequester, body string) *httptest.ResponseRecorder {
 	t.Helper()
+	return postVerificationWith(t, codes, body, "application/json", "203.0.113.7:51234")
+}
+
+func postVerificationWith(t *testing.T, codes CodeRequester, body, contentType, remoteAddr string) *httptest.ResponseRecorder {
+	t.Helper()
 	router := NewRouter(fakeDB{}, codes, discardLog)
 	req := httptest.NewRequest(http.MethodPost, "/v1/verifications", strings.NewReader(body))
-	req.RemoteAddr = "203.0.113.7:51234"
+	req.Header.Set("Content-Type", contentType)
+	req.RemoteAddr = remoteAddr
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 	return rec
@@ -182,6 +188,26 @@ func TestRequestCodeRejectsHugeBody(t *testing.T) {
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, esperado 400", rec.Code)
+	}
+}
+
+func TestRequestCodeGroupsIPv6ByNetwork(t *testing.T) {
+	cases := map[string]string{
+		"203.0.113.7:51234":                   "203.0.113.7",
+		"[::ffff:203.0.113.7]:51234":          "203.0.113.7",
+		"[2001:db8:1:2:aaaa:bbbb:cccc:1]:443": "2001:db8:1:2::",
+		"[2001:db8:1:2::ffff]:443":            "2001:db8:1:2::",
+		"[fe80::1%en0]:443":                   "fe80::",
+		"sem-porta":                           "::",
+	}
+	for remote, want := range cases {
+		t.Run(remote, func(t *testing.T) {
+			codes := &fakeCodes{}
+			postVerificationWith(t, codes, `{"channel":"sms","destination":"1","purpose":"app_login"}`, "application/json", remote)
+			if got := codes.got.IP.String(); got != want {
+				t.Errorf("IP = %s, esperado %s", got, want)
+			}
+		})
 	}
 }
 

@@ -40,7 +40,8 @@ Decisões tomadas na implementação:
   assim pedidos ao mesmo tempo não passam juntos do limite.
 - A limpeza (3.7) roda dentro da API a cada hora.
 - O IP vem só da conexão; `X-Forwarded-For` não é usado até a API ficar atrás
-  de um proxy conhecido.
+  de um proxy conhecido. Em IPv6 o limite conta a rede /64 do cliente, porque
+  trocar de endereço dentro dela é trivial.
 - O relógio dos limites é lido depois das travas (`clock_timestamp()`), não
   no começo da transação.
 - Em `development`, sem `CODE_SECRET`, a API sorteia uma chave ao subir.
