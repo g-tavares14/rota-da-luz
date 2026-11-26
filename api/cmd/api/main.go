@@ -1,7 +1,7 @@
 // Comando api sobe a API da Rota da Luz.
 //
-// Lê a configuração do ambiente (veja .env.example), conecta no PostgreSQL e
-// atende HTTP até receber Ctrl+C ou SIGTERM.
+// Lê a configuração do ambiente (veja .env.example), conecta no PostgreSQL,
+// aplica as migrações e atende HTTP até receber Ctrl+C ou SIGTERM.
 package main
 
 import (
@@ -14,6 +14,7 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/config"
 	"github.com/g-tavares14/rota-da-luz/api/internal/httpapi"
 	"github.com/g-tavares14/rota-da-luz/api/internal/postgres"
+	"github.com/g-tavares14/rota-da-luz/api/migrations"
 )
 
 func main() {
@@ -41,6 +42,10 @@ func run(log *slog.Logger) error {
 	}
 	defer db.Close()
 	log.Info("conectado ao banco")
+
+	if err := postgres.Migrate(ctx, db, migrations.FS, log); err != nil {
+		return err
+	}
 
 	router := httpapi.NewRouter(db, log)
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
