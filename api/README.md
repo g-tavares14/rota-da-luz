@@ -2,7 +2,8 @@
 
 API em Go para o app do peregrino e o painel da associação, com PostgreSQL +
 PostGIS. Por enquanto tem a rota de saúde, o pedido do código de entrada
-por SMS ou e-mail e a confirmação dele, que abre a sessão do app
+por SMS ou e-mail, a confirmação dele, que abre a sessão do app, e a
+primeira rota protegida, `GET /v1/me`
 ([verificação](../docs/verificacao-por-codigo/README.md),
 [sessão](../docs/sessao/README.md)). A renovação da sessão, a saída e o login
 do painel entram nas próximas entregas.
@@ -95,6 +96,7 @@ gofmt -l .                           # lista arquivos fora do formato
 | `GET /health`                              | 200 `{"status":"ok","database":"ok"}`, ou 503 se o banco não responde |
 | `POST /v1/verifications`                   | pede (ou reenvia) um código por SMS ou e-mail                         |
 | `POST /v1/verifications/{id}/confirmation` | confere o código do app e abre a sessão                               |
+| `GET /v1/me`                               | devolve a conta dona do token de acesso (rota protegida)              |
 
 ### `POST /v1/verifications`
 
@@ -167,6 +169,40 @@ SHA-256 dos tokens e nunca os escreve no log. Cada conta tem até 5 sessões; a
 | 410  | `code_used`              | o código já abriu uma sessão                                |
 | 404  | `verification_not_found` | id que não existe, de outra finalidade ou cujo envio falhou |
 
+### Rotas protegidas do app
+
+Pedem o token de acesso no cabeçalho `Authorization: Bearer rdl_at_...`. Sem
+ele, ou com um token vencido, revogado, de outro tipo (o de renovação, por
+exemplo) ou desconhecido, a resposta é sempre a mesma: `401`, com o
+cabeçalho `WWW-Authenticate: Bearer` e
+
+```json
+{ "error": "unauthorized", "message": "Entre de novo para continuar." }
+```
+
+Ao receber esse `401`, o app renova a sessão uma vez e repete o pedido. Se o
+banco não responde, a API devolve `500 internal_error`, e não `401`, para o
+app não sair da conta por uma falha do servidor.
+
+### `GET /v1/me`
+
+Resposta `200`, com `Cache-Control: no-store`:
+
+```json
+{
+  "account": {
+    "id": "5f1c...",
+    "phone": "+5512991234567",
+    "email": null,
+    "profile_complete": false
+  }
+}
+```
+
+A conta nasce do destino que recebeu o código, então vem com `phone` (em
+E.164) ou com `email`, e o outro é `null`. O perfil do cadastro entra nesta
+resposta quando existir.
+
 ## Como a API está organizada
 
 ```
@@ -186,7 +222,8 @@ api/
 ```
 
 O pacote se chama `httpapi` para não colidir com o `net/http`. As rotas
-recebem o banco e o serviço por interfaces (`DBChecker`, `Codes`), e
+recebem o banco e o serviço por interfaces (`DBChecker`, `Codes`,
+`AppSessions`), e
 o `verification.Service` recebe o repositório e os enviadores do mesmo jeito,
 assim os testes usam falsos sem rede nem banco.
 
