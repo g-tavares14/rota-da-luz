@@ -70,3 +70,26 @@ func TestTruncateUserAgent(t *testing.T) {
 		t.Errorf("User-Agent com %d bytes, esperado %d", len(s.UserAgent), maxUserAgent)
 	}
 }
+
+func TestValidAccessToken(t *testing.T) {
+	_, tokens := NewAppSession(netip.MustParseAddr("203.0.113.7"), "teste", DefaultAppPolicy)
+	for _, tc := range []struct {
+		name  string
+		token string
+		want  bool
+	}{
+		{"acesso", tokens.Access, true},
+		{"renovação", tokens.Refresh, false},
+		{"painel", "rdl_ps_" + strings.TrimPrefix(tokens.Access, PrefixAccess), false},
+		{"sem prefixo", strings.TrimPrefix(tokens.Access, PrefixAccess), false},
+		{"curto", tokens.Access[:len(tokens.Access)-1], false},
+		{"comprido", tokens.Access + "A", false},
+		{"fora do base64url", tokens.Access[:len(tokens.Access)-1] + "/", false},
+		{"com =", tokens.Access[:len(tokens.Access)-1] + "=", false},
+		{"vazio", "", false},
+	} {
+		if got := ValidAccessToken(tc.token); got != tc.want {
+			t.Errorf("%s: ValidAccessToken = %v, esperado %v", tc.name, got, tc.want)
+		}
+	}
+}

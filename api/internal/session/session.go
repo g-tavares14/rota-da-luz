@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"net/netip"
 	"strings"
 	"time"
@@ -114,6 +115,42 @@ type Issued struct {
 	Tokens
 	Expiry
 	Account Account
+}
+
+// ErrNotFound é um token de acesso que não abre nenhuma sessão: vencido,
+// revogado, de outro tipo ou desconhecido. As rotas protegidas respondem
+// sempre o mesmo 401, sem dizer qual dos casos foi.
+var ErrNotFound = errors.New("session: sessão não encontrada")
+
+// Current é a sessão do app achada pelo token de acesso, com a conta dona.
+type Current struct {
+	ID      uuid.UUID
+	Account AccountDetails
+}
+
+// AccountDetails é a conta do app como GET /v1/me devolve. Phone ou Email
+// fica vazio: a conta nasce de um destino só (seção 2).
+type AccountDetails struct {
+	ID              uuid.UUID
+	Phone           string
+	Email           string
+	ProfileComplete bool
+}
+
+// tokenChars é o tamanho de um token depois do prefixo: 32 bytes em
+// base64url sem "=" dão 43 caracteres.
+var tokenChars = base64.RawURLEncoding.EncodedLen(tokenBytes)
+
+// ValidAccessToken diz se token tem o formato de um token de acesso do app.
+// Serve para recusar sem ir ao banco um token de renovação, um do painel ou
+// lixo. Não diz se a sessão existe.
+func ValidAccessToken(token string) bool {
+	rest, ok := strings.CutPrefix(token, PrefixAccess)
+	if !ok || len(rest) != tokenChars {
+		return false
+	}
+	_, err := base64.RawURLEncoding.Strict().DecodeString(rest)
+	return err == nil
 }
 
 // Hash devolve o SHA-256 do token. O token tem 256 bits aleatórios, então
