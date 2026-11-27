@@ -2,7 +2,7 @@
 
 Histórico das principais decisões do Rota da Luz, no formato ADR
 (Architecture Decision Record). Cada arquivo diz o que foi decidido, por quê,
-onde vale e como conferir. O Copilot lê este registro ao revisar os PRs
+onde vale e como conferir. Quem revisa um PR usa este registro
 ([decisão 0001](0001-registro-de-decisoes.md)).
 
 ## Índice
@@ -32,7 +32,7 @@ onde vale e como conferir. O Copilot lê este registro ao revisar os PRs
 
 1. Copie o [modelo](modelo.md) para `NNNN-assunto.md`, com o próximo número.
 2. Preencha os campos e as quatro seções. Em "Como conferir", escreva o que
-   um revisor (pessoa ou o Copilot) deve olhar num PR para
+   quem revisa deve olhar num PR para
    saber se a decisão foi seguida.
 3. Acrescente a linha no índice acima.
 4. Abra o PR. Como toda decisão, ele espera a revisão do Guilherme.
