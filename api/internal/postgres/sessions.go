@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -60,6 +61,140 @@ func (r *Sessions) AppSessionByAccessHash(ctx context.Context, accessHash []byte
 		current.Account.Email = *email
 	}
 	return current, nil
+}
+
+// RefreshApp implementa session.Repository: numa transação só, trava a
+// sessão do app pelo hash do token de renovação atual ou anterior, chama
+// decide e grava a troca ou a revogação (seção 3.2 da especificação da
+// sessão).
+//
+// O FOR UPDATE faz duas renovações ao mesmo tempo esperarem uma pela outra.
+// A segunda relê a linha já trocada: o token dela virou o anterior, e
+// decide vê a folga, então só um par fica valendo.
+func (r *Sessions) RefreshApp(
+	ctx context.Context,
+	refreshHash []byte,
+	decide func(s session.Stored, now time.Time) (session.RefreshAction, error),
+	next session.Rotation,
+) (session.Account, session.Expiry, error) {
+	var account session.Account
+	var expiry session.Expiry
+	var outcome error
+
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		stored, acc, err := lockAppSessionByRefresh(ctx, tx, refreshHash)
+		if errors.Is(err, pgx.ErrNoRows) {
+			outcome = session.ErrInvalidRefreshToken
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		// O relógio é lido depois da trava, como na confirmação do código.
+		var now time.Time
+		if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now); err != nil {
+			return fmt.Errorf("relógio do banco: %w", err)
+		}
+
+		action, decideErr := decide(stored, now)
+		switch action {
+		case session.RefreshRotate, session.RefreshRetry:
+			expiry, err = rotateAppSession(ctx, tx, stored.ID, next, action == session.RefreshRotate, now)
+			if err != nil {
+				return err
+			}
+			account = acc
+		case session.RefreshRevoke:
+			if err := revokeSession(ctx, tx, stored.ID, session.RevokedRefreshReuse, now); err != nil {
+				return err
+			}
+		}
+		outcome = decideErr
+		return nil
+	})
+	if err != nil {
+		return session.Account{}, session.Expiry{}, fmt.Errorf("postgres: renovar sessão: %w", err)
+	}
+	if outcome != nil {
+		return session.Account{}, session.Expiry{}, outcome
+	}
+	return account, expiry, nil
+}
+
+// lockAppSessionByRefresh lê com FOR UPDATE a sessão do app que tem o hash
+// como token de renovação atual ou anterior, com a conta dona. Os dois são
+// únicos no banco (veja a migração 00002).
+func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte) (session.Stored, session.Account, error) {
+	var stored session.Stored
+	var account session.Account
+	var sessionID, accountID string
+	var rotatedAt *time.Time
+	err := tx.QueryRow(ctx, `
+		SELECT s.id::text, s.revoked_at IS NOT NULL, s.expires_at, s.refresh_expires_at,
+		       s.rotated_at, s.refresh_hash <> $1, a.id::text, a.profile_complete
+		FROM sessions s
+		JOIN accounts a ON a.id = s.account_id
+		WHERE s.audience = 'app' AND (s.refresh_hash = $1 OR s.previous_refresh_hash = $1)
+		FOR UPDATE OF s`,
+		refreshHash,
+	).Scan(&sessionID, &stored.Revoked, &stored.ExpiresAt, &stored.RefreshExpiresAt,
+		&rotatedAt, &stored.Previous, &accountID, &account.ProfileComplete)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return stored, account, err
+	}
+	if err != nil {
+		return stored, account, fmt.Errorf("ler sessão: %w", err)
+	}
+
+	if stored.ID, err = uuid.Parse(sessionID); err != nil {
+		return stored, account, fmt.Errorf("id da sessão: %w", err)
+	}
+	if account.ID, err = uuid.Parse(accountID); err != nil {
+		return stored, account, fmt.Errorf("id da conta: %w", err)
+	}
+	if rotatedAt != nil {
+		stored.RotatedAt = *rotatedAt
+	}
+	return stored, account, nil
+}
+
+// rotateAppSession grava o par novo. Na troca normal (rotate), o token de
+// renovação atual vira o anterior e rotated_at marca a hora; no pedido
+// repetido dentro da folga, o anterior e rotated_at ficam como estão. O
+// token de renovação ganha mais 90 dias sem uso, sem passar do prazo
+// máximo da sessão.
+func rotateAppSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, next session.Rotation, rotate bool, now time.Time) (session.Expiry, error) {
+	var expiry session.Expiry
+	err := tx.QueryRow(ctx, `
+		UPDATE sessions SET
+			previous_refresh_hash = CASE WHEN $4 THEN refresh_hash ELSE previous_refresh_hash END,
+			rotated_at = CASE WHEN $4 THEN $5::timestamptz ELSE rotated_at END,
+			token_hash = $2,
+			token_expires_at = LEAST($5::timestamptz + make_interval(secs => $6), expires_at),
+			refresh_hash = $3,
+			refresh_expires_at = LEAST($5::timestamptz + make_interval(secs => $7), expires_at),
+			last_used_at = $5
+		WHERE id = $1::uuid
+		RETURNING token_expires_at, refresh_expires_at`,
+		id.String(), next.AccessHash, next.RefreshHash, rotate, now,
+		next.Policy.AccessTTL.Seconds(), next.Policy.RefreshIdle.Seconds(),
+	).Scan(&expiry.AccessExpiresAt, &expiry.RefreshExpiresAt)
+	if err != nil {
+		return expiry, fmt.Errorf("trocar tokens: %w", err)
+	}
+	return expiry, nil
+}
+
+// revokeSession derruba a sessão com o motivo.
+func revokeSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, reason session.RevokedReason, now time.Time) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE sessions SET revoked_at = $2, revoked_reason = $3
+		WHERE id = $1::uuid AND revoked_at IS NULL`,
+		id.String(), now, reason)
+	if err != nil {
+		return fmt.Errorf("revogar sessão: %w", err)
+	}
+	return nil
 }
 
 // DeleteOld apaga as sessões vencidas ou revogadas há mais de
