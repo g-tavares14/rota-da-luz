@@ -3,6 +3,7 @@
 Especificação do comportamento antes da implementação. Continua a
 [verificação por código](../verificacao-por-codigo/README.md): lá o código é
 pedido e conferido; aqui fica o que acontece depois que ele está certo.
+Os diagramas UML estão em [diagramas.md](diagramas.md).
 
 **Estado:** nada implementado ainda.
 
