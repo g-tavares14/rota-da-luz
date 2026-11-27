@@ -21,8 +21,9 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/migrations"
 )
 
-// cleanupInterval é de quanto em quanto tempo as verificações velhas são
-// apagadas. Com a retenção de 24 h, nada fica mais de 25 h no banco.
+// cleanupInterval é de quanto em quanto tempo as verificações e as sessões
+// velhas são apagadas. Com a retenção de 24 h das verificações, nada fica
+// mais de 25 h no banco.
 const cleanupInterval = time.Hour
 
 func main() {
@@ -80,7 +81,10 @@ func run(log *slog.Logger) error {
 	)
 	log.Info("enviadores prontos", slog.String("sms", cfg.SMSProvider), slog.String("smtp", cfg.SMTPHost))
 
-	go cleanupLoop(ctx, repo, log)
+	go cleanupLoop(ctx, log, map[string]cleaner{
+		"verificações": repo,
+		"sessões":      postgres.NewSessions(db),
+	})
 
 	router := httpapi.NewRouter(db, codes, log)
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
@@ -95,18 +99,25 @@ func newSMSSender(cfg config.Config, log *slog.Logger, mailer *email.SMTP) verif
 	return sms.NewConsole(log)
 }
 
-// cleanupLoop apaga as verificações velhas ao subir e depois a cada
+// cleaner apaga os dados velhos de uma tabela (LGPD).
+type cleaner interface {
+	DeleteOld(ctx context.Context) (int64, error)
+}
+
+// cleanupLoop roda a limpeza de cada tabela ao subir e depois a cada
 // cleanupInterval, até o ctx ser cancelado.
-func cleanupLoop(ctx context.Context, repo *postgres.Verifications, log *slog.Logger) {
+func cleanupLoop(ctx context.Context, log *slog.Logger, cleaners map[string]cleaner) {
 	ticker := time.NewTicker(cleanupInterval)
 	defer ticker.Stop()
 	for {
-		deleted, err := repo.DeleteOld(ctx)
-		switch {
-		case err != nil && ctx.Err() == nil:
-			log.ErrorContext(ctx, "falha na limpeza das verificações", slog.Any("error", err))
-		case deleted > 0:
-			log.InfoContext(ctx, "verificações antigas apagadas", slog.Int64("count", deleted))
+		for name, c := range cleaners {
+			deleted, err := c.DeleteOld(ctx)
+			switch {
+			case err != nil && ctx.Err() == nil:
+				log.ErrorContext(ctx, "falha na limpeza", slog.String("table", name), slog.Any("error", err))
+			case deleted > 0:
+				log.InfoContext(ctx, "dados antigos apagados", slog.String("table", name), slog.Int64("count", deleted))
+			}
 		}
 
 		select {

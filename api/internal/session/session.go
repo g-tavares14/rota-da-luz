@@ -50,6 +50,10 @@ var DefaultAppPolicy = Policy{
 	MaxPerAccount: 5,
 }
 
+// Retention é quanto tempo uma sessão vencida ou revogada fica no banco
+// antes da limpeza (seção 6).
+const Retention = 30 * 24 * time.Hour
+
 // RevokedReason é por que uma sessão foi derrubada (seção 5).
 type RevokedReason string
 
