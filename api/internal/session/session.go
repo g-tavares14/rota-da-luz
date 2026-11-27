@@ -41,6 +41,10 @@ type Policy struct {
 	// MaxPerAccount é quantas sessões ativas uma conta pode ter. A mais
 	// nova derruba a usada há mais tempo.
 	MaxPerAccount int
+	// RefreshGrace é por quanto tempo o token de renovação anterior ainda
+	// vale depois de uma troca, para o app que não recebeu a resposta
+	// (seção 3.2).
+	RefreshGrace time.Duration
 }
 
 // DefaultAppPolicy são os valores da especificação.
@@ -49,6 +53,7 @@ var DefaultAppPolicy = Policy{
 	RefreshIdle:   90 * 24 * time.Hour,
 	MaxAge:        365 * 24 * time.Hour,
 	MaxPerAccount: 5,
+	RefreshGrace:  2 * time.Minute,
 }
 
 // Retention é quanto tempo uma sessão vencida ou revogada fica no banco
@@ -61,6 +66,7 @@ type RevokedReason string
 // Motivos de revogação usados até agora.
 const (
 	RevokedTooManySessions RevokedReason = "too_many_sessions"
+	RevokedRefreshReuse    RevokedReason = "refresh_reuse"
 )
 
 // Tokens é o par de tokens em texto. Só o app vê: a API guarda os hashes e
@@ -84,10 +90,7 @@ type NewApp struct {
 // NewAppSession sorteia os tokens de uma sessão nova do app. Devolve a
 // sessão para gravar e os tokens para entregar ao app.
 func NewAppSession(ip netip.Addr, userAgent string, policy Policy) (NewApp, Tokens) {
-	tokens := Tokens{
-		Access:  newToken(PrefixAccess),
-		Refresh: newToken(PrefixRefresh),
-	}
+	tokens := newTokens()
 	return NewApp{
 		ID:          uuid.NewV4(),
 		AccessHash:  Hash(tokens.Access),
@@ -145,7 +148,17 @@ var tokenChars = base64.RawURLEncoding.EncodedLen(tokenBytes)
 // Serve para recusar sem ir ao banco um token de renovação, um do painel ou
 // lixo. Não diz se a sessão existe.
 func ValidAccessToken(token string) bool {
-	rest, ok := strings.CutPrefix(token, PrefixAccess)
+	return validToken(token, PrefixAccess)
+}
+
+// ValidRefreshToken diz se token tem o formato de um token de renovação do
+// app. Como ValidAccessToken, recusa sem ir ao banco o que nem tem o formato.
+func ValidRefreshToken(token string) bool {
+	return validToken(token, PrefixRefresh)
+}
+
+func validToken(token, prefix string) bool {
+	rest, ok := strings.CutPrefix(token, prefix)
 	if !ok || len(rest) != tokenChars {
 		return false
 	}
@@ -158,6 +171,14 @@ func ValidAccessToken(token string) bool {
 func Hash(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]
+}
+
+// newTokens sorteia um par novo de tokens do app.
+func newTokens() Tokens {
+	return Tokens{
+		Access:  newToken(PrefixAccess),
+		Refresh: newToken(PrefixRefresh),
+	}
 }
 
 func newToken(prefix string) string {
