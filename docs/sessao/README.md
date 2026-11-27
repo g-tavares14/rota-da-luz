@@ -5,10 +5,11 @@ Especificação do comportamento antes da implementação. Continua a
 pedido e conferido; aqui fica o que acontece depois que ele está certo.
 Os diagramas UML estão em [diagramas.md](diagramas.md).
 
-**Estado:** implementados na API a conta do app (seção 2) e a abertura da
+**Estado:** implementados na API a conta do app (seção 2), a abertura da
 sessão do app na confirmação do código (3.1, 3.5 e `POST
-/v1/verifications/{id}/confirmation`), com a limpeza das sessões. Faltam a
-renovação, a saída, as rotas protegidas, o login do painel e a parte do app.
+/v1/verifications/{id}/confirmation`), com a limpeza das sessões, e as rotas
+protegidas do app, com `GET /v1/me` (seção 7). Faltam a renovação, a saída, o
+login do painel e a parte do app.
 
 **Nomes:** rotas, campos do JSON, valores, tabelas e variáveis de ambiente
 aparecem já em inglês, como ficam na `api/` (regra do `CLAUDE.md`). O texto e
@@ -337,6 +338,24 @@ Confirma o código do app (seção 3.6 da verificação) e abre a sessão.
 Os erros do código (incorreto, expirado, bloqueado, substituído, usado, não
 encontrado) são os da seção 5 da verificação.
 
+### `GET /v1/me`
+
+Com `Authorization: Bearer rdl_at_...`. `200`, com `Cache-Control: no-store`:
+
+```json
+{
+  "account": {
+    "id": "5f1c...",
+    "phone": "+5512991234567",
+    "email": null,
+    "profile_complete": false
+  }
+}
+```
+
+`phone` (E.164) ou `email` vem `null`, conforme o destino que criou a conta.
+O perfil do cadastro entra ao lado de `account` quando existir.
+
 ### `POST /v1/sessions/refresh`
 
 ```json
@@ -387,7 +406,14 @@ Com o cookie. `204` e o cookie apagado.
 
 - Do app: `Authorization: Bearer rdl_at_...`. Sem ele, ou com um token
   vencido, revogado ou desconhecido: `401 unauthorized`, sempre a mesma
-  resposta, e o cabeçalho `WWW-Authenticate: Bearer`.
+  resposta, e o cabeçalho `WWW-Authenticate: Bearer`. Um token sem o formato
+  de `rdl_at_` é recusado sem ir ao banco. Se o banco não responde, a API
+  devolve `500 internal_error`, e não `401`: só uma resposta dizendo que a
+  sessão acabou tira o peregrino da conta (seção 3.4).
+- Conferir o token de acesso só lê o banco. O `last_used_at` da sessão do app
+  muda na confirmação e na renovação, que o app faz a cada hora enquanto está
+  em uso; é o bastante para escolher a sessão usada há mais tempo (seção 3.5)
+  sem gravar a cada pedido.
 - Do painel: o cookie. Sem ele ou inválido: `401 unauthorized`, e o painel
   volta para `/entrar`.
 - Um token do app não abre rota do painel, e o cookie do painel não abre rota
