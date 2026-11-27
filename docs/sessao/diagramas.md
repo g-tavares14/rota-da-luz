@@ -75,17 +75,17 @@ sequenceDiagram
     H-->>App: 401 session_revoked / session_expired
   else é o token atual
     S->>S: sorteia novo par
-    S->>DB: previous_refresh_hash = hash, rotated_at = now()<br/>novos token_hash e refresh_hash
+    S->>DB: previous_refresh_hash = hash, rotated_at = now()<br/>novos token_hash e refresh_hash, access_used_at = nulo
     S->>DB: COMMIT
     H-->>App: 200 com o par novo
-  else é o anterior e rotated_at > now() - 2 min
-    Note over S: a resposta da troca anterior se perdeu
+  else é o anterior e (access_used_at é nulo ou rotated_at > now() - 2 min)
+    Note over S: a resposta da troca anterior se perdeu,<br/>talvez horas antes (sem sinal)
     S->>S: sorteia novo par
-    S->>DB: troca de novo (o anterior continua o mesmo)
+    S->>DB: troca de novo (o anterior continua o mesmo)<br/>access_used_at = nulo
     S->>DB: COMMIT
     H-->>App: 200 com o par novo
-  else é o anterior, depois dos 2 min
-    Note over S: alguém tem uma cópia
+  else é o anterior, depois dos 2 min, com o par novo já usado
+    Note over S: o app recebeu a troca:<br/>alguém tem uma cópia
     S->>DB: revoked_at = now(), revoked_reason = refresh_reuse
     S->>DB: COMMIT
     H-->>App: 401 session_revoked
@@ -220,6 +220,7 @@ erDiagram
     uuid panel_user_id FK "só painel"
     bytea token_hash UK "SHA-256 do acesso ou do cookie"
     timestamptz token_expires_at
+    timestamptz access_used_at "só app; primeiro uso do acesso atual"
     bytea refresh_hash UK "só app"
     timestamptz refresh_expires_at "só app"
     bytea previous_refresh_hash "só app"

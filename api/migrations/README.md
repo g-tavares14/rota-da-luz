@@ -12,7 +12,8 @@ pasta para o servidor.
 Para criar uma migração nova, copie o formato da última e aumente o número.
 Nunca edite uma migração que já foi para a `main`: crie outra.
 
-| Migração                             | O que faz                         |
-| ------------------------------------ | --------------------------------- |
-| `00001_create_verifications.sql`     | tabela dos códigos por SMS/e-mail |
-| `00002_create_accounts_sessions.sql` | contas do app e sessões           |
+| Migração                                | O que faz                         |
+| --------------------------------------- | --------------------------------- |
+| `00001_create_verifications.sql`        | tabela dos códigos por SMS/e-mail |
+| `00002_create_accounts_sessions.sql`    | contas do app e sessões           |
+| `00003_add_sessions_access_used_at.sql` | primeiro uso do token de acesso   |

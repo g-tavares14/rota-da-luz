@@ -10,10 +10,12 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 )
 
-// AppSessions é o que as rotas protegidas do app precisam do banco.
-// O *postgres.Sessions cumpre esta interface; nos testes entra um falso.
+// AppSessions é o que as rotas das sessões do app precisam: conferir o
+// token de acesso e renovar. O *session.Service cumpre esta interface; nos
+// testes entra um falso.
 type AppSessions interface {
 	AppSessionByAccessHash(ctx context.Context, accessHash []byte) (session.Current, error)
+	Refresh(ctx context.Context, refreshToken string) (session.Issued, error)
 }
 
 // msgUnauthorized é a mensagem do 401 das rotas protegidas (seção 7 da

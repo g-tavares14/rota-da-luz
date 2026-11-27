@@ -8,8 +8,9 @@ Os diagramas UML estão em [diagramas.md](diagramas.md).
 **Estado:** implementados na API a conta do app (seção 2), a abertura da
 sessão do app na confirmação do código (3.1, 3.5 e `POST
 /v1/verifications/{id}/confirmation`), com a limpeza das sessões, e as rotas
-protegidas do app, com `GET /v1/me` (seção 7). Faltam a renovação, a saída, o
-login do painel e a parte do app.
+protegidas do app, com `GET /v1/me` (seção 7), e a renovação com troca
+(3.2 e `POST /v1/sessions/refresh`). Faltam a saída, o login do painel e a
+parte do app.
 
 **Nomes:** rotas, campos do JSON, valores, tabelas e variáveis de ambiente
 aparecem já em inglês, como ficam na `api/` (regra do `CLAUDE.md`). O texto e
@@ -23,7 +24,7 @@ as mensagens de tela ficam em português.
 | Armazenamento            | só o SHA-256 do token; nunca o token em texto                                                 |
 | App: token de acesso     | 1 hora, no cabeçalho `Authorization: Bearer`                                                  |
 | App: token de renovação  | 90 dias sem uso, 1 ano no máximo; troca a cada renovação                                      |
-| App: renovação repetida  | o token anterior vale por mais 2 min (rede ruim); depois disso, reuso derruba a sessão        |
+| App: renovação repetida  | o anterior renova até o par novo ser usado e nos 2 min da troca; depois disso, reuso derruba  |
 | App: onde guardar        | Keychain (iOS) e Keystore (Android), pelo `flutter_secure_storage`                            |
 | Painel: sessão           | um cookie `HttpOnly`, `Secure`, `SameSite=Strict`; 8 h sem uso, 12 h no máximo                |
 | Painel: senha            | Argon2id; depois dela, código por SMS para o celular cadastrado                               |
@@ -101,12 +102,18 @@ disputam a mesma sessão e o roubo aparece:
 
 - Chegou o token de renovação **atual**: gera o par novo, guarda o hash do
   atual como **anterior** com a hora da troca.
-- Chegou o token **anterior**, até **2 minutos** depois da troca: gera outro
-  par e não derruba nada. É o caso comum de rede ruim: o app pediu, a resposta
-  se perdeu no caminho e ele pediu de novo com o token antigo.
-- Chegou o token anterior **depois dos 2 minutos**: alguém está usando uma
-  cópia. A sessão é **revogada** (`refresh_reuse`) e as duas pontas precisam
-  entrar de novo (`401 session_revoked`).
+- Chegou o token **anterior** e o par novo **nunca foi usado** (nenhum
+  pedido com o token de acesso dele): gera outro par e não derruba nada, não
+  importa quanto tempo passou. É o caso comum de rede ruim: o app pediu, a
+  resposta se perdeu no caminho e ele pediu de novo com o token antigo, talvez
+  horas depois, quando o sinal voltou.
+- Chegou o token anterior até **2 minutos** depois da troca, mesmo com o par
+  novo já usado: também gera outro par. Cobre dois pedidos do app que se
+  cruzam.
+- Chegou o token anterior **depois dos 2 minutos** e o par novo **já foi
+  usado**: o app recebeu a troca, então alguém está usando uma cópia. A sessão
+  é **revogada** (`refresh_reuse`) e as duas pontas precisam entrar de novo
+  (`401 session_revoked`).
 - Chegou um token que não é o atual nem o anterior de nenhuma sessão (mais
   velho, inventado ou de uma sessão apagada): `401 invalid_refresh_token`. O
   banco guarda só o anterior, então um token de duas trocas atrás cai aqui.
@@ -115,9 +122,16 @@ A troca acontece numa transação com `SELECT ... FOR UPDATE` na linha da
 sessão, como na confirmação do código: duas renovações ao mesmo tempo não
 geram dois pares válidos.
 
-Os 2 minutos são uma troca consciente: quem roubar o token anterior e usar
-nesse intervalo consegue um par. Sem essa folga, um peregrino com sinal fraco
-seria tirado da conta no meio da rota, o que é pior.
+O primeiro pedido com cada token de acesso grava `access_used_at` na sessão,
+e cada par novo volta o campo a nulo. É a prova de que o app recebeu o par:
+logo depois de uma renovação o app manda o pedido que estava esperando com o
+token de acesso novo (seção 3.4).
+
+Isso é uma troca consciente: quem roubar o token anterior e usar antes de o
+app usar o par novo (ou nos 2 minutos) consegue um par, e o app do peregrino
+recebe `401 invalid_refresh_token` na renovação seguinte. Sem essa regra, um
+peregrino que perdeu a resposta da renovação e ficou sem sinal seria tirado da
+conta no meio da rota, o que é pior, e contraria a regra da seção 3.4.
 
 ### 3.3 Onde o app guarda
 
@@ -137,6 +151,9 @@ conta**. Só uma resposta da API dizendo que a sessão acabou faz isso.
   importa. Quando a rede volta, renova antes do primeiro pedido.
 - Com rede, renova sozinho quando faltam menos de 5 minutos para o acesso
   vencer.
+- O app grava o par novo no `flutter_secure_storage` **antes** de usar o
+  token de acesso dele. Se usasse antes e o app fechasse no meio, ficaria só
+  com o token anterior e o par novo já marcado como usado.
 - Recebeu `401 unauthorized` num pedido: renova **uma vez** e repete o
   pedido. Se vários pedidos recebem `401` ao mesmo tempo, só uma renovação sai
   e os outros esperam por ela.
@@ -268,13 +285,13 @@ responde `204`. É o botão "Sair do painel" que já está na casca do painel.
 Gravados: `active` e `revoked` (com o motivo). "Vencida" não é gravado: é
 `active` com algum prazo no passado, como o "expirado" da verificação.
 
-| Motivo da revogação | Quando                                                 |
-| ------------------- | ------------------------------------------------------ |
-| `logout`            | a pessoa saiu (app ou painel)                          |
-| `refresh_reuse`     | token de renovação anterior usado depois dos 2 minutos |
-| `too_many_sessions` | a conta abriu a 6ª sessão do app                       |
-| `user_disabled`     | o usuário do painel foi desativado                     |
-| `account_deleted`   | a conta do peregrino foi apagada (LGPD)                |
+| Motivo da revogação | Quando                                                                          |
+| ------------------- | ------------------------------------------------------------------------------- |
+| `logout`            | a pessoa saiu (app ou painel)                                                   |
+| `refresh_reuse`     | token de renovação anterior usado depois dos 2 minutos, com o par novo já usado |
+| `too_many_sessions` | a conta abriu a 6ª sessão do app                                                |
+| `user_disabled`     | o usuário do painel foi desativado                                              |
+| `account_deleted`   | a conta do peregrino foi apagada (LGPD)                                         |
 
 Todos os prazos são medidos pelo relógio do PostgreSQL (`now()`), como na
 verificação.
@@ -292,7 +309,8 @@ dono:
 - `sessions`: `id`, `audience` (`app` ou `panel`), `account_id` ou
   `panel_user_id` (`CHECK`: exatamente um, de acordo com `audience`),
   `token_hash` (acesso do app ou cookie do painel, único),
-  `token_expires_at`, `refresh_hash` (único, só app), `refresh_expires_at`,
+  `token_expires_at`, `access_used_at` (primeiro uso do token de acesso
+  atual, só app), `refresh_hash` (único, só app), `refresh_expires_at`,
   `previous_refresh_hash`, `rotated_at`, `expires_at` (o prazo máximo),
   `last_used_at`, `created_at`, `ip`, `user_agent`, `revoked_at`,
   `revoked_reason`.
@@ -410,10 +428,12 @@ Com o cookie. `204` e o cookie apagado.
   de `rdl_at_` é recusado sem ir ao banco. Se o banco não responde, a API
   devolve `500 internal_error`, e não `401`: só uma resposta dizendo que a
   sessão acabou tira o peregrino da conta (seção 3.4).
-- Conferir o token de acesso só lê o banco. O `last_used_at` da sessão do app
-  muda na confirmação e na renovação, que o app faz a cada hora enquanto está
-  em uso; é o bastante para escolher a sessão usada há mais tempo (seção 3.5)
-  sem gravar a cada pedido.
+- Conferir o token de acesso só lê o banco, fora o primeiro pedido com cada
+  token, que grava `access_used_at` (seção 3.2): uma escrita por hora de uso,
+  no máximo. O `last_used_at` da sessão do app muda na confirmação e na
+  renovação, que o app faz a cada hora enquanto está em uso; é o bastante
+  para escolher a sessão usada há mais tempo (seção 3.5) sem gravar a cada
+  pedido.
 - Do painel: o cookie. Sem ele ou inválido: `401 unauthorized`, e o painel
   volta para `/entrar`.
 - Um token do app não abre rota do painel, e o cookie do painel não abre rota
