@@ -160,11 +160,15 @@ def escrever_resumo(texto: str) -> None:
 
 def ler_resultado(saida: str) -> dict | None:
     """Pega o último bloco ```json da resposta e confere os campos."""
-    blocos = re.findall(r"```json\s*\n(.*?)\n\s*```", saida, re.DOTALL)
-    if not blocos:
+    inicio = saida.rfind("```json")
+    if inicio < 0:
+        return None
+    inicio += len("```json")
+    fim = saida.find("```", inicio)
+    if fim < 0:
         return None
     try:
-        resultado = json.loads(blocos[-1])
+        resultado = json.loads(saida[inicio:fim])
     except json.JSONDecodeError:
         return None
     if not isinstance(resultado, dict) or not isinstance(resultado.get("violacoes"), list):
