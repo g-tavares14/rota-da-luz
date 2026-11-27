@@ -6,7 +6,9 @@ linters:
   # "standard" já liga errcheck, govet, ineffassign, staticcheck e unused.
   default: standard
   enable:
+    - asciicheck # nomes com acento ou letras fora do ASCII (decisão 0004: nomes em inglês)
     - bodyclose # corpo de resposta HTTP sem Close
+    - depguard # bibliotecas que as decisões do projeto descartaram (docs/decisoes/)
     - errorlint # comparação de erros sem errors.Is/As
     - gosec # problemas de segurança (SQL montado à mão, permissões, etc.)
     - noctx # requisições HTTP sem context
@@ -14,6 +16,30 @@ linters:
     - rowserrcheck # rows.Err() esquecido depois de iterar
     - sqlclosecheck # rows/statements sem Close
     - unconvert # conversões de tipo desnecessárias
+  settings:
+    depguard:
+      rules:
+        # Cada pacote barrado aqui aponta para a decisão que o descartou. Para
+        # mudar de ideia, primeiro mude a decisão em docs/decisoes/.
+        decisoes:
+          list-mode: lax
+          files:
+            - $all
+          deny:
+            - pkg: github.com/golang-jwt/jwt
+              desc: "tokens são opacos, não JWT (docs/decisoes/0012-tokens-opacos.md)"
+            - pkg: github.com/dgrijalva/jwt-go
+              desc: "tokens são opacos, não JWT (docs/decisoes/0012-tokens-opacos.md)"
+            - pkg: github.com/lestrrat-go/jwx
+              desc: "tokens são opacos, não JWT (docs/decisoes/0012-tokens-opacos.md)"
+            - pkg: github.com/go-jose/go-jose
+              desc: "tokens são opacos, não JWT (docs/decisoes/0012-tokens-opacos.md)"
+            - pkg: golang.org/x/crypto/bcrypt
+              desc: "senha do painel com Argon2id; código com HMAC-SHA256 (docs/decisoes/0010 e 0014)"
+            - pkg: github.com/twilio/twilio-go/rest/verify
+              desc: "o código é gerado e conferido pela API, sem Twilio Verify (docs/decisoes/0011-envio-de-codigos.md)"
+            - pkg: math/rand
+              desc: "códigos e tokens só com crypto/rand (docs/decisoes/0010 e 0012)"
   exclusions:
     presets:
       - common-false-positives
