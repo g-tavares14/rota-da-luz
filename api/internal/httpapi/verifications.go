@@ -13,13 +13,15 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
 )
 
-// CodeRequester é o que a rota de verificações precisa do serviço.
+// Codes é o que as rotas de verificações precisam do serviço.
 // O *verification.Service cumpre esta interface; nos testes entra um falso.
-type CodeRequester interface {
+type Codes interface {
 	RequestCode(ctx context.Context, req verification.Request) (verification.Sent, error)
+	ConfirmAppLogin(ctx context.Context, req verification.ConfirmRequest) (session.Issued, error)
 }
 
 // maxRequestBody limita o corpo dos pedidos JSON.
@@ -44,10 +46,11 @@ type requestCodeResponse struct {
 // errorResponse é o corpo de todas as respostas de erro. Message vem pronta
 // para a tela.
 type errorResponse struct {
-	Error    string     `json:"error"`
-	Message  string     `json:"message"`
-	ResendAt *time.Time `json:"resend_at,omitempty"`
-	RetryAt  *time.Time `json:"retry_at,omitempty"`
+	Error             string     `json:"error"`
+	Message           string     `json:"message"`
+	ResendAt          *time.Time `json:"resend_at,omitempty"`
+	RetryAt           *time.Time `json:"retry_at,omitempty"`
+	AttemptsRemaining *int       `json:"attempts_remaining,omitempty"`
 }
 
 // Mensagens de erro (seções 2.3 e 5 da especificação).
@@ -63,21 +66,10 @@ const (
 )
 
 // requestCode atende POST /v1/verifications: pede (ou reenvia) um código.
-func requestCode(codes CodeRequester, log *slog.Logger) http.HandlerFunc {
+func requestCode(codes Codes, log *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// Só JSON. Com text/plain ou formulário, uma página de outro site
-		// conseguiria fazer este POST do navegador dos visitantes sem o
-		// preflight de CORS, de milhares de IPs, passando por cima do limite
-		// por IP.
-		if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
-			writeJSON(w, log, http.StatusUnsupportedMediaType, errorResponse{Error: "unsupported_media_type", Message: msgNotJSON})
-			return
-		}
-
 		var body requestCodeBody
-		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBody)
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			writeJSON(w, log, http.StatusBadRequest, errorResponse{Error: "invalid_request", Message: msgInvalidRequest})
+		if !decodeJSONBody(w, r, log, &body) {
 			return
 		}
 
@@ -101,6 +93,24 @@ func requestCode(codes CodeRequester, log *slog.Logger) http.HandlerFunc {
 			ResendAt:          sent.ResendAt.UTC(),
 		})
 	}
+}
+
+// decodeJSONBody lê o corpo JSON do pedido em dst. Se não der, responde o
+// erro e devolve false.
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, log *slog.Logger, dst any) bool {
+	// Só JSON. Com text/plain ou formulário, uma página de outro site
+	// conseguiria fazer o POST do navegador dos visitantes sem o preflight
+	// de CORS, de milhares de IPs, passando por cima do limite por IP.
+	if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
+		writeJSON(w, log, http.StatusUnsupportedMediaType, errorResponse{Error: "unsupported_media_type", Message: msgNotJSON})
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBody)
+	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
+		writeJSON(w, log, http.StatusBadRequest, errorResponse{Error: "invalid_request", Message: msgInvalidRequest})
+		return false
+	}
+	return true
 }
 
 // writeRequestCodeError traduz os erros do serviço para HTTP.
