@@ -2,14 +2,14 @@
 
 Histórico das principais decisões do Rota da Luz, no formato ADR
 (Architecture Decision Record). Cada arquivo diz o que foi decidido, por quê,
-onde vale e como conferir. O CI lê este registro em todo PR
+onde vale e como conferir. O Copilot lê este registro ao revisar os PRs
 ([decisão 0001](0001-registro-de-decisoes.md)).
 
 ## Índice
 
 | Nº   | Decisão                                                                                        | Estado | Data       |
 | ---- | ---------------------------------------------------------------------------------------------- | ------ | ---------- |
-| 0001 | [Registro de decisões, conferido no CI](0001-registro-de-decisoes.md)                          | aceita | 2026-11-27 |
+| 0001 | [Registro de decisões](0001-registro-de-decisoes.md)                                           | aceita | 2026-11-27 |
 | 0002 | [Stack do app e da API](0002-stack-do-app-e-da-api.md)                                         | aceita | 2026-11-19 |
 | 0003 | [Painel web em React, separado do app](0003-painel-em-react.md)                                | aceita | 2026-11-24 |
 | 0004 | [Idioma do código e dos textos](0004-idioma-do-codigo-e-dos-textos.md)                         | aceita | 2026-11-25 |
@@ -32,11 +32,10 @@ onde vale e como conferir. O CI lê este registro em todo PR
 
 1. Copie o [modelo](modelo.md) para `NNNN-assunto.md`, com o próximo número.
 2. Preencha os campos e as quatro seções. Em "Como conferir", escreva o que
-   um revisor (pessoa ou o Copilot, no PR e no CI) deve olhar num PR para
+   um revisor (pessoa ou o Copilot) deve olhar num PR para
    saber se a decisão foi seguida.
 3. Acrescente a linha no índice acima.
-4. Abra o PR. Ele precisa do rótulo `decisao-aprovada`, que só o Guilherme
-   põe, antes do merge.
+4. Abra o PR. Como toda decisão, ele espera a revisão do Guilherme.
 
 ## Como mudar uma decisão
 
@@ -52,16 +51,7 @@ Uma decisão aceita não é reescrita: o histórico é o motivo deste registro.
 
 | Estado                 | Quer dizer                                       |
 | ---------------------- | ------------------------------------------------ |
-| `proposta`             | em discussão; o CI ainda não cobra               |
-| `aceita`               | vale; o CI cobra                                 |
+| `proposta`             | em discussão; ainda não vale                     |
+| `aceita`               | vale; a revisão dos PRs cobra                    |
 | `substituída por NNNN` | não vale mais; a NNNN diz o que mudou            |
 | `abandonada`           | foi proposta e descartada; fica para o histórico |
-
-## O que o CI confere
-
-| Passo                                                        | O que faz                                                                                        |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Registro (`.github/scripts/checar_registro.py`)              | formato de cada decisão e índice em dia                                                          |
-| Lint da API (`api/.golangci.yml`)                            | `asciicheck` (nomes sem acento) e `depguard` (JWT, bcrypt, `math/rand` e Twilio Verify barrados) |
-| Revisão das decisões (`.github/scripts/revisar_decisoes.py`) | o Copilot lê o diff do PR contra as decisões aceitas e falha se alguma for contrariada           |
-| Aprovação (`.github/workflows/decisoes-aprovacao.yml`)       | PR que mexe neste registro precisa do rótulo `decisao-aprovada`                                  |

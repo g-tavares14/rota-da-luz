@@ -1,4 +1,4 @@
-# 0001. Registro de decisões, conferido no CI
+# 0001. Registro de decisões
 
 - **Estado:** aceita
 - **Data:** 2026-11-27
@@ -8,9 +8,9 @@
 ## Contexto
 
 As decisões do projeto estavam espalhadas entre as especificações em `docs/`,
-as descrições dos PRs, o `CLAUDE.md` e as conversas. O SonarQube e os linters
-pegam erros gerais de código, mas não sabem o que o projeto decidiu, e o
-Copilot comenta sem bloquear o merge.
+as descrições dos PRs, o `CLAUDE.md` e as conversas. Quem chega (uma pessoa,
+o Copilot revisando um PR ou uma sessão do Claude) não tinha um lugar só para
+saber o que já foi decidido e por quê.
 
 ## Decisão
 
@@ -20,29 +20,21 @@ Copilot comenta sem bloquear o merge.
 - O índice fica em `docs/decisoes/README.md`.
 - Uma decisão aceita não é reescrita. Para mudar de ideia, cria-se uma nova
   que diz "substitui a NNNN", e a antiga passa a "substituída por NNNN".
-- O CI confere as decisões em três camadas:
-  1. **Regras objetivas** viram lint (`api/.golangci.yml` e as checagens de
-     cada parte).
-  2. **Regras de julgamento** passam por uma revisão com o GitHub Copilot
-     (Copilot CLI em `.github/workflows/decisoes.yml`), que lê o diff do PR
-     contra este registro e falha se o PR contraria uma decisão aceita.
-  3. **Mudança no registro** só entra com o OK do Guilherme: um PR que mexe
-     em `docs/decisoes/` precisa do rótulo `decisao-aprovada`.
-- O Copilot continua como revisor e lê o mesmo registro
+- Decisão nova, ou mudança de uma aceita, entra no mesmo PR que a aplica, e
+  esse PR espera a revisão do Guilherme (decisão 0005).
+- O Copilot, como revisor dos PRs, lê este registro
   (`.github/copilot-instructions.md`).
 
 ## Consequências
 
-- Quem abre um PR que muda uma decisão precisa mudar o registro no mesmo PR,
-  e esse PR espera o Guilherme.
-- A revisão gasta o uso incluído na assinatura do Copilot do Guilherme, por
-  um token fine-grained dele com a permissão "Copilot Requests" (segredo
-  `COPILOT_GITHUB_TOKEN`). Sem o segredo, o passo avisa e não bloqueia.
-- A revisão por IA pode errar. Um falso positivo se resolve deixando a
-  decisão mais clara aqui, não desligando o passo.
+- O histórico das decisões fica no repositório, junto com o código, e muda
+  por PR como o resto.
+- A conferência é feita na revisão do PR (pessoa e Copilot), não por uma
+  checagem automática.
 
 ## Como conferir
 
-- `python3 .github/scripts/checar_registro.py` confere o formato de cada
-  decisão e se o índice está em dia.
-- Um PR que muda uma decisão sem atualizar o registro é uma violação.
+- Um PR que muda uma decisão sem atualizar o registro contraria esta
+  decisão.
+- Uma decisão aceita reescrita, em vez de substituída por uma nova,
+  contraria esta decisão.

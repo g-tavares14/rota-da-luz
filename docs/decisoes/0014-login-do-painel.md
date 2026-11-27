@@ -30,6 +30,6 @@ certificados, e fica aberto o dia todo no computador da associação.
 
 ## Como conferir
 
-- `depguard` barra `bcrypt` na `api/`.
+- `bcrypt` na `api/` para a senha contraria esta decisão.
 - Token do painel em `localStorage`, `sessionStorage` ou acessível ao
   JavaScript contraria esta decisão.

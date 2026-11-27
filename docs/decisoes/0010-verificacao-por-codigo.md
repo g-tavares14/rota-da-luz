@@ -30,7 +30,8 @@ celular ou do e-mail.
 
 ## Como conferir
 
-- `depguard` barra `math/rand` e `bcrypt` na `api/`.
+- `math/rand` para gerar o código, ou `bcrypt`/SHA-256 puro para guardá-lo,
+  contraria esta decisão.
 - Código ou token em texto no banco ou no log contraria esta decisão.
 - Prazo ou limite diferente dos acima, sem mudar a especificação, contraria
   esta decisão.

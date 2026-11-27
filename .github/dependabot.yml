@@ -29,15 +29,6 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
-  # Copilot CLI da revisão das decisões (.github/scripts/copilot/).
-  - package-ecosystem: npm
-    directory: /.github/scripts/copilot
-    schedule:
-      interval: monthly
-    groups:
-      scripts:
-        patterns: ["*"]
-
   - package-ecosystem: github-actions
     directory: /
     schedule:

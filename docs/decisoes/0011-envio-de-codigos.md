@@ -27,6 +27,7 @@ provedor depois sem reescrever a verificação.
 
 ## Como conferir
 
-- `depguard` barra `github.com/twilio/twilio-go/rest/verify`.
+- Uso do Twilio Verify (`github.com/twilio/twilio-go/rest/verify`)
+  contraria esta decisão.
 - Provedor de SMS chamado direto do serviço de verificação, sem a interface,
   contraria esta decisão.

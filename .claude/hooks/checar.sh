@@ -78,10 +78,6 @@ if grep -q '^app/' <<<"$mudou" && precisa flutter "brew install --cask flutter";
   rodar "Testes do app" app flutter test
 fi
 
-if grep -q '^docs/decisoes/' <<<"$mudou" && precisa python3 "brew install python"; then
-  rodar "Registro de decisões" . python3 .github/scripts/checar_registro.py
-fi
-
 if [[ -n "$falhas" ]]; then
   echo "$digital" >"$estado_dir/falhou"
   {

@@ -29,7 +29,8 @@ por mês.
 
 ## Como conferir
 
-- `depguard` barra bibliotecas de JWT e `math/rand` na `api/`.
+- Biblioteca de JWT ou `math/rand` para gerar tokens na `api/` contraria esta
+  decisão.
 - Token, código ou segredo num log, numa mensagem de erro ou em texto no
   banco contraria esta decisão.
 - Token guardado no `shared_preferences` contraria esta decisão.

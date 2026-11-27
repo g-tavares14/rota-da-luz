@@ -41,4 +41,4 @@ especificações de `docs/`.
 ## Mudança de decisão
 
 Um PR que muda uma decisão precisa mudar o registro no mesmo PR (decisão
-nova que substitui a antiga) e espera o rótulo `decisao-aprovada`.
+nova que substitui a antiga) e espera a revisão do Guilherme.

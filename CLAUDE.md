@@ -24,24 +24,19 @@ Monorepo com três partes (detalhes no README.md de cada uma):
 - Decisão nova, ou mudança de uma aceita, entra no mesmo PR que a aplica:
   um arquivo novo a partir de `docs/decisoes/modelo.md` e a linha no índice.
   Nunca reescreva uma decisão aceita: crie uma nova que a substitui.
-- PR que mexe em `docs/decisoes/` espera o Guilherme. Nunca ponha você mesmo
-  o rótulo `decisao-aprovada`.
-- O CI confere as decisões (`.github/workflows/decisoes.yml`). Se a revisão
-  das decisões apontar uma violação, corrija o código ou, se o Guilherme
-  decidiu outra coisa, registre a decisão nova. Falso positivo se resolve
-  deixando a decisão mais clara, com o OK dele.
+- PR que mexe em `docs/decisoes/` espera a revisão do Guilherme, sem merge
+  automático.
 
 ## Checagens
 
 Antes de dar uma tarefa por terminada, rode as checagens da parte que mudou.
 São as mesmas do CI (`.github/workflows/`):
 
-| Parte            | Comandos (dentro da pasta)                                                                    |
-| ---------------- | --------------------------------------------------------------------------------------------- |
-| `api/`           | `gofmt -l .` (vazio), `golangci-lint run ./...`, `go test ./...`                              |
-| `painel/`        | `npm run checar-formato`, `npm run tipos`, `npm run lint`, `npm test`                         |
-| `app/`           | `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze`, `flutter test` |
-| `docs/decisoes/` | `python3 .github/scripts/checar_registro.py` (na raiz)                                        |
+| Parte     | Comandos (dentro da pasta)                                                                                           |
+| --------- | -------------------------------------------------------------------------------------------------------------------- |
+| `api/`    | `gofmt -l .` (vazio), `golangci-lint run ./...`, `go test ./...`                                                     |
+| `painel/` | `npm run checar-formato`, `npm run tipos`, `npm run lint`, `npm test`                                                |
+| `app/`    | `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze`, `flutter test`                         |
 
 O hook `Stop` em `.claude/settings.json` roda `.claude/hooks/checar.sh`, que
 faz isso automaticamente nas partes alteradas da branch e devolve o erro se

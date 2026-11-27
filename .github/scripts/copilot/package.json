@@ -1,8 +1,0 @@
-{
-  "name": "rota-da-luz-revisao-das-decisoes",
-  "private": true,
-  "description": "Copilot CLI usado pela revisão das decisões no CI (.github/scripts/revisar_decisoes.py)",
-  "dependencies": {
-    "@github/copilot": "1.0.111"
-  }
-}

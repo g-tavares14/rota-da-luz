@@ -31,7 +31,6 @@ ser lida por quem integrar com ela.
 
 ## Como conferir
 
-- O `asciicheck` do golangci-lint barra nomes com acento na `api/`.
 - Nome em português na `api/` (ex.: `func EnviarCodigo`, campo JSON
   `"destino"`, rota `/v1/verificacoes`) contraria esta decisão.
 - Texto de tela, mensagem de erro para o app ou log em inglês contraria esta
