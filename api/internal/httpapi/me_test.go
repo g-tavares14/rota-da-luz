@@ -13,13 +13,22 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 )
 
-// fakeSessions cumpre AppSessions e guarda o hash que recebeu.
+// fakeSessions cumpre AppSessions e guarda o que recebeu.
 type fakeSessions struct {
 	current session.Current
 	err     error
 
 	calls   int
 	gotHash []byte
+
+	issued     session.Issued
+	refreshErr error
+	gotRefresh string
+}
+
+func (f *fakeSessions) Refresh(_ context.Context, refreshToken string) (session.Issued, error) {
+	f.gotRefresh = refreshToken
+	return f.issued, f.refreshErr
 }
 
 func (f *fakeSessions) AppSessionByAccessHash(_ context.Context, accessHash []byte) (session.Current, error) {

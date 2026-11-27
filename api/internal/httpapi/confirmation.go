@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
 )
 
@@ -16,8 +17,9 @@ type confirmCodeBody struct {
 	Code string `json:"code"`
 }
 
-// confirmCodeResponse é a resposta 200: a sessão nova do app.
-type confirmCodeResponse struct {
+// sessionResponse é a resposta 200 da confirmação do código e da
+// renovação: o par de tokens do app, os prazos e a conta.
+type sessionResponse struct {
 	AccessToken      string          `json:"access_token"`
 	AccessExpiresAt  time.Time       `json:"access_expires_at"`
 	RefreshToken     string          `json:"refresh_token"`
@@ -66,19 +68,24 @@ func confirmCode(codes Codes, log *slog.Logger) http.HandlerFunc {
 			return
 		}
 
-		// Resposta com tokens não fica em cache nenhum.
-		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, log, http.StatusOK, confirmCodeResponse{
-			AccessToken:      issued.Access,
-			AccessExpiresAt:  issued.AccessExpiresAt.UTC(),
-			RefreshToken:     issued.Refresh,
-			RefreshExpiresAt: issued.RefreshExpiresAt.UTC(),
-			Account: accountResponse{
-				ID:              issued.Account.ID.String(),
-				ProfileComplete: issued.Account.ProfileComplete,
-			},
-		})
+		writeSession(w, log, issued)
 	}
+}
+
+// writeSession responde 200 com a sessão do app. Resposta com tokens não
+// fica em cache nenhum.
+func writeSession(w http.ResponseWriter, log *slog.Logger, issued session.Issued) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, log, http.StatusOK, sessionResponse{
+		AccessToken:      issued.Access,
+		AccessExpiresAt:  issued.AccessExpiresAt.UTC(),
+		RefreshToken:     issued.Refresh,
+		RefreshExpiresAt: issued.RefreshExpiresAt.UTC(),
+		Account: accountResponse{
+			ID:              issued.Account.ID.String(),
+			ProfileComplete: issued.Account.ProfileComplete,
+		},
+	})
 }
 
 // writeConfirmCodeError traduz os erros da confirmação para HTTP.

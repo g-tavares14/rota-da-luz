@@ -16,6 +16,7 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/email"
 	"github.com/g-tavares14/rota-da-luz/api/internal/httpapi"
 	"github.com/g-tavares14/rota-da-luz/api/internal/postgres"
+	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 	"github.com/g-tavares14/rota-da-luz/api/internal/sms"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
 	"github.com/g-tavares14/rota-da-luz/api/migrations"
@@ -87,7 +88,7 @@ func run(log *slog.Logger) error {
 		"sessões":      sessions,
 	})
 
-	router := httpapi.NewRouter(db, codes, sessions, log)
+	router := httpapi.NewRouter(db, codes, session.NewService(sessions, log), log)
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
 }
 
