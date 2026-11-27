@@ -1,0 +1,142 @@
+// Package session tem os tokens e os prazos das sessões do app.
+//
+// Especificação: docs/sessao/README.md. Os tokens são opacos: só números
+// sorteados, sem assinatura. O banco guarda o SHA-256 deles, e a API
+// procura a sessão pelo hash.
+package session
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"net/netip"
+	"strings"
+	"time"
+	"unicode/utf8"
+	"uuid"
+)
+
+// Prefixos dos tokens (seção 1). Ajudam a achar um token vazado num log e a
+// recusar na hora um token do tipo errado.
+const (
+	PrefixAccess  = "rdl_at_"
+	PrefixRefresh = "rdl_rt_"
+)
+
+// tokenBytes é quanto de aleatório cada token tem: 256 bits.
+const tokenBytes = 32
+
+// maxUserAgent limita o User-Agent guardado na sessão, em bytes.
+const maxUserAgent = 256
+
+// Policy são os prazos das sessões do app (seções 3.1 e 3.5).
+type Policy struct {
+	// AccessTTL é quanto tempo vale o token de acesso.
+	AccessTTL time.Duration
+	// RefreshIdle é quanto tempo o token de renovação vale sem ser usado.
+	RefreshIdle time.Duration
+	// MaxAge é o prazo máximo da sessão, mesmo sendo renovada.
+	MaxAge time.Duration
+	// MaxPerAccount é quantas sessões ativas uma conta pode ter. A mais
+	// nova derruba a usada há mais tempo.
+	MaxPerAccount int
+}
+
+// DefaultAppPolicy são os valores da especificação.
+var DefaultAppPolicy = Policy{
+	AccessTTL:     time.Hour,
+	RefreshIdle:   90 * 24 * time.Hour,
+	MaxAge:        365 * 24 * time.Hour,
+	MaxPerAccount: 5,
+}
+
+// RevokedReason é por que uma sessão foi derrubada (seção 5).
+type RevokedReason string
+
+// Motivos de revogação usados até agora.
+const (
+	RevokedTooManySessions RevokedReason = "too_many_sessions"
+)
+
+// Tokens é o par de tokens em texto. Só o app vê: a API guarda os hashes e
+// nunca escreve os tokens no log.
+type Tokens struct {
+	Access  string
+	Refresh string
+}
+
+// NewApp é a sessão do app que o repositório grava, já sem os tokens em
+// texto.
+type NewApp struct {
+	ID          uuid.UUID
+	AccessHash  []byte
+	RefreshHash []byte
+	IP          netip.Addr
+	UserAgent   string
+	Policy      Policy
+}
+
+// NewAppSession sorteia os tokens de uma sessão nova do app. Devolve a
+// sessão para gravar e os tokens para entregar ao app.
+func NewAppSession(ip netip.Addr, userAgent string, policy Policy) (NewApp, Tokens) {
+	tokens := Tokens{
+		Access:  newToken(PrefixAccess),
+		Refresh: newToken(PrefixRefresh),
+	}
+	return NewApp{
+		ID:          uuid.NewV4(),
+		AccessHash:  Hash(tokens.Access),
+		RefreshHash: Hash(tokens.Refresh),
+		IP:          ip,
+		UserAgent:   truncate(userAgent, maxUserAgent),
+		Policy:      policy,
+	}, tokens
+}
+
+// Account é a conta do app dona da sessão.
+type Account struct {
+	ID              uuid.UUID
+	ProfileComplete bool
+}
+
+// Expiry são os prazos de uma sessão gravada, pelo relógio do banco.
+type Expiry struct {
+	AccessExpiresAt  time.Time
+	RefreshExpiresAt time.Time
+}
+
+// Issued é o que a API devolve ao abrir uma sessão do app.
+type Issued struct {
+	Tokens
+	Expiry
+	Account Account
+}
+
+// Hash devolve o SHA-256 do token. O token tem 256 bits aleatórios, então
+// não dá para descobri-lo pelo hash e não precisa de chave (seção 1).
+func Hash(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+func newToken(prefix string) string {
+	b := make([]byte, tokenBytes)
+	// crypto/rand.Read nunca falha: se o sistema não tiver aleatoriedade, o
+	// programa para.
+	_, _ = rand.Read(b)
+	return prefix + base64.RawURLEncoding.EncodeToString(b)
+}
+
+// truncate corta s em até n bytes sem quebrar um caractere UTF-8 no meio, e
+// troca bytes inválidos (o User-Agent vem de qualquer um).
+func truncate(s string, n int) string {
+	s = strings.ToValidUTF8(s, "")
+	if len(s) <= n {
+		return s
+	}
+	s = s[:n]
+	for len(s) > 0 && !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s
+}
