@@ -2,11 +2,11 @@
 
 API em Go para o app do peregrino e o painel da associação, com PostgreSQL +
 PostGIS. Por enquanto tem a rota de saúde, o pedido do código de entrada
-por SMS ou e-mail, a confirmação dele, que abre a sessão do app, e a
-primeira rota protegida, `GET /v1/me`
+por SMS ou e-mail, a confirmação dele, que abre a sessão do app, a
+renovação da sessão e a primeira rota protegida, `GET /v1/me`
 ([verificação](../docs/verificacao-por-codigo/README.md),
-[sessão](../docs/sessao/README.md)). A renovação da sessão, a saída e o login
-do painel entram nas próximas entregas.
+[sessão](../docs/sessao/README.md)). A saída e o login do painel entram nas
+próximas entregas.
 
 Usa só a biblioteca padrão para HTTP (`net/http`), `pgx` v5 para o banco,
 [goose](https://github.com/pressly/goose) para as migrações,
@@ -96,6 +96,7 @@ gofmt -l .                           # lista arquivos fora do formato
 | `GET /health`                              | 200 `{"status":"ok","database":"ok"}`, ou 503 se o banco não responde |
 | `POST /v1/verifications`                   | pede (ou reenvia) um código por SMS ou e-mail                         |
 | `POST /v1/verifications/{id}/confirmation` | confere o código do app e abre a sessão                               |
+| `POST /v1/sessions/refresh`                | troca o token de renovação por um par novo                            |
 | `GET /v1/me`                               | devolve a conta dona do token de acesso (rota protegida)              |
 
 ### `POST /v1/verifications`
@@ -169,6 +170,31 @@ SHA-256 dos tokens e nunca os escreve no log. Cada conta tem até 5 sessões; a
 | 410  | `code_used`              | o código já abriu uma sessão                                |
 | 404  | `verification_not_found` | id que não existe, de outra finalidade ou cujo envio falhou |
 
+### `POST /v1/sessions/refresh`
+
+```json
+{ "refresh_token": "rdl_rt_..." }
+```
+
+Não pede o token de acesso, que pode já ter vencido. Resposta `200` no mesmo
+formato da confirmação, com um par novo: o token de renovação usado deixa de
+valer. Se a resposta se perder, o app pode repetir o pedido com o token
+antigo por até 2 minutos; depois disso, o token antigo derruba a sessão,
+porque só uma cópia roubada chegaria tão tarde. O de renovação ganha mais 90
+dias sem uso, mas a sessão termina 1 ano depois do login.
+
+Os três `401` têm a mesma `message` ("Sua sessão terminou. Entre de novo com
+o código."): ao recebê-los, o app apaga os tokens e volta para Entrar.
+
+| HTTP | `error`                  | Quando                                                  |
+| ---- | ------------------------ | ------------------------------------------------------- |
+| 400  | `invalid_request`        | JSON quebrado                                           |
+| 415  | `unsupported_media_type` | o corpo não veio como `application/json`                |
+| 401  | `invalid_refresh_token`  | token desconhecido, inventado ou de duas trocas atrás   |
+| 401  | `session_expired`        | 90 dias sem renovar, ou 1 ano desde o login             |
+| 401  | `session_revoked`        | a sessão foi derrubada (saída, reuso do token, limite)  |
+| 500  | `internal_error`         | falha do banco: o app tenta de novo e não sai da conta  |
+
 ### Rotas protegidas do app
 
 Pedem o token de acesso no cabeçalho `Authorization: Bearer rdl_at_...`. Sem
@@ -211,7 +237,7 @@ api/
   internal/
     config/                lê as variáveis de ambiente
     verification/          regras do código: destino, sorteio, HMAC, limites, envio e confirmação
-    session/               tokens opacos e prazos das sessões do app
+    session/               tokens opacos, prazos e renovação das sessões do app
     postgres/              pool pgx, migrações e as tabelas verifications, accounts e sessions
     email/                 envio por SMTP (go-mail)
     sms/                   SMS falsos: no log e no Mailpit
@@ -222,10 +248,10 @@ api/
 ```
 
 O pacote se chama `httpapi` para não colidir com o `net/http`. As rotas
-recebem o banco e o serviço por interfaces (`DBChecker`, `Codes`,
-`AppSessions`), e
-o `verification.Service` recebe o repositório e os enviadores do mesmo jeito,
-assim os testes usam falsos sem rede nem banco.
+recebem o banco e os serviços por interfaces (`DBChecker`, `Codes`,
+`AppSessions`), e o `verification.Service` e o `session.Service` recebem o
+repositório (e os enviadores) do mesmo jeito, assim os testes usam falsos
+sem rede nem banco.
 
 Uma tarefa dentro da API apaga a cada hora as verificações com mais de 24
 horas e as sessões vencidas ou revogadas há mais de 30 dias (LGPD).

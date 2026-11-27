@@ -8,8 +8,9 @@ Os diagramas UML estão em [diagramas.md](diagramas.md).
 **Estado:** implementados na API a conta do app (seção 2), a abertura da
 sessão do app na confirmação do código (3.1, 3.5 e `POST
 /v1/verifications/{id}/confirmation`), com a limpeza das sessões, e as rotas
-protegidas do app, com `GET /v1/me` (seção 7). Faltam a renovação, a saída, o
-login do painel e a parte do app.
+protegidas do app, com `GET /v1/me` (seção 7), e a renovação com troca
+(3.2 e `POST /v1/sessions/refresh`). Faltam a saída, o login do painel e a
+parte do app.
 
 **Nomes:** rotas, campos do JSON, valores, tabelas e variáveis de ambiente
 aparecem já em inglês, como ficam na `api/` (regra do `CLAUDE.md`). O texto e
