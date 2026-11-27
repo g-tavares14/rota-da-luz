@@ -1,0 +1,54 @@
+name: Decisões do projeto
+
+# Confere se o PR segue as decisões de docs/decisoes/ (decisão 0001):
+# - "Registro de decisões": formato de cada decisão e índice em dia;
+# - "Revisão das decisões": o Claude lê o diff contra as decisões aceitas e
+#   falha se o PR contraria alguma. Precisa do segredo ANTHROPIC_API_KEY; sem
+#   ele, só avisa.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "docs/decisoes/**"
+      - ".github/scripts/checar_registro.py"
+      - ".github/workflows/decisoes.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  registro:
+    name: Registro de decisões
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Formato e índice
+        run: python3 .github/scripts/checar_registro.py
+
+  revisao:
+    name: Revisão das decisões
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: revisao-das-decisoes-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Dependências
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --only-binary=:all: \
+            -r .github/scripts/requirements.txt
+      - name: Revisão com o Claude
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: '"$RUNNER_TEMP/venv/bin/python" .github/scripts/revisar_decisoes.py'
