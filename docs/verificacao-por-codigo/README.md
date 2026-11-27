@@ -3,11 +3,11 @@
 Especificação do comportamento antes da implementação. Os diagramas UML
 estão em [diagramas.md](diagramas.md).
 
-**Estado:** o pedido do código (seções 2, 3.1 a 3.5, 3.7 e 4) está
-implementado na API (`api/internal/verification`). Faltam a confirmação (3.3,
-3.6 e `POST .../confirmacao`), a sessão (já especificada em
-[docs/sessao](../sessao/README.md)) e a ligação com o app; a tela "Digite o
-código" (`app/lib/telas/entrada/tela_codigo.dart`) ainda é só visual.
+**Estado:** o pedido e a confirmação do código (seções 2 a 4) estão
+implementados na API (`api/internal/verification`), e a confirmação certa já
+abre a sessão do app ([docs/sessao](../sessao/README.md)). Falta a ligação
+com o app: a tela "Digite o código" (`app/lib/telas/entrada/tela_codigo.dart`)
+ainda é só visual.
 
 **Nomes na API:** este documento foi escrito com nomes em português, mas na
 `api/` rotas, campos do JSON, valores e variáveis de ambiente ficam em inglês
@@ -25,6 +25,13 @@ código" (`app/lib/telas/entrada/tela_codigo.dart`) ainda é só visual.
 | `email_invalido`                           | `invalid_email`                                                 |
 | `aguarde_reenvio`, `limite_de_envios`      | `resend_too_soon`, `too_many_codes`                             |
 | `falha_no_envio`                           | `send_failed`                                                   |
+| `POST /v1/verificacoes/{id}/confirmacao`   | `POST /v1/verifications/{id}/confirmation`                      |
+| `codigo`, `tentativas_restantes`           | `code`, `attempts_remaining`                                    |
+| `codigo_incorreto`                         | `wrong_code` (e `invalid_code` sem 6 números)                   |
+| `codigo_expirado`, `codigo_bloqueado`      | `code_expired`, `code_blocked`                                  |
+| `codigo_substituido`, `codigo_usado`       | `code_replaced`, `code_used`                                    |
+| `verificacao_nao_encontrada`               | `verification_not_found`                                        |
+| `cadastro_completo`                        | `profile_complete`                                              |
 | estados `enviando`, `enviada`, `falhou`... | `sending`, `sent`, `failed`, `confirmed`, `blocked`, `replaced` |
 | `SMS_PROVEDOR`, `AMBIENTE=producao`        | `SMS_PROVIDER`, `APP_ENV=production`                            |
 | `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA` | `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`                   |
@@ -47,7 +54,15 @@ Decisões tomadas na implementação:
   página de outro site não consegue fazer o pedido do navegador dos visitantes
   sem o preflight de CORS, o que espalharia os pedidos por muitos IPs.
 - O relógio dos limites é lido depois das travas (`clock_timestamp()`), não
-  no começo da transação.
+  no começo da transação. Na confirmação, o mesmo: o prazo de 10 minutos é
+  conferido com a hora lida depois do `FOR UPDATE`.
+- Um código que não tem 6 números responde `422 invalid_code` sem gastar
+  tentativa: não pode estar certo, e o app já confere isso antes.
+- Código vencido também não gasta tentativa; a verificação continua `sent`.
+- Verificação que ainda está `sending` ou que `failed` responde `404`: o
+  código não chegou à pessoa.
+- A confirmação termina a transação mesmo se o app desistir no meio do
+  pedido, para uma tentativa errada não sumir com a conexão caída.
 - Em `development`, sem `CODE_SECRET`, a API sorteia uma chave ao subir.
 
 ## Resumo das decisões

@@ -1,9 +1,11 @@
 # API da Rota da Luz
 
 API em Go para o app do peregrino e o painel da associação, com PostgreSQL +
-PostGIS. Por enquanto tem a rota de saúde e o pedido do código de entrada
-por SMS ou e-mail ([especificação](../docs/verificacao-por-codigo/README.md)).
-A confirmação do código e a sessão entram nas próximas entregas.
+PostGIS. Por enquanto tem a rota de saúde, o pedido do código de entrada
+por SMS ou e-mail e a confirmação dele, que abre a sessão do app
+([verificação](../docs/verificacao-por-codigo/README.md),
+[sessão](../docs/sessao/README.md)). A renovação da sessão, a saída e o login
+do painel entram nas próximas entregas.
 
 Usa só a biblioteca padrão para HTTP (`net/http`), `pgx` v5 para o banco,
 [goose](https://github.com/pressly/goose) para as migrações,
@@ -34,6 +36,10 @@ curl localhost:8080/health           # {"status":"ok","database":"ok"}
 # pede um código por SMS (ou "channel":"email" com um e-mail)
 curl -X POST localhost:8080/v1/verifications -H 'Content-Type: application/json' \
   -d '{"channel":"sms","destination":"(12) 99123-4567","purpose":"app_login"}'
+
+# confirma com o id da resposta e o código que chegou
+curl -X POST localhost:8080/v1/verifications/<id>/confirmation \
+  -H 'Content-Type: application/json' -d '{"code":"123456"}'
 ```
 
 Nada sai para a internet: o e-mail cai no Mailpit (http://localhost:8025) e o
@@ -84,10 +90,11 @@ gofmt -l .                           # lista arquivos fora do formato
 
 ## Rotas
 
-| Método e endereço        | O que faz                                                             |
-| ------------------------ | --------------------------------------------------------------------- |
-| `GET /health`            | 200 `{"status":"ok","database":"ok"}`, ou 503 se o banco não responde |
-| `POST /v1/verifications` | pede (ou reenvia) um código por SMS ou e-mail                         |
+| Método e endereço                          | O que faz                                                             |
+| ------------------------------------------ | --------------------------------------------------------------------- |
+| `GET /health`                              | 200 `{"status":"ok","database":"ok"}`, ou 503 se o banco não responde |
+| `POST /v1/verifications`                   | pede (ou reenvia) um código por SMS ou e-mail                         |
+| `POST /v1/verifications/{id}/confirmation` | confere o código do app e abre a sessão                               |
 
 ### `POST /v1/verifications`
 
@@ -125,6 +132,41 @@ para a tela:
 Os 429 trazem também o cabeçalho `Retry-After`, em segundos. O limite por IP
 conta o IPv6 pela rede /64 do cliente, não por endereço.
 
+### `POST /v1/verifications/{id}/confirmation`
+
+```json
+{ "code": "123456" }
+```
+
+Só para `purpose = app_login`. Na primeira confirmação de um celular ou
+e-mail, cria a conta. Resposta `200`, com `Cache-Control: no-store`:
+
+```json
+{
+  "access_token": "rdl_at_...",
+  "access_expires_at": "2027-03-10T10:01:00Z",
+  "refresh_token": "rdl_rt_...",
+  "refresh_expires_at": "2027-06-08T09:01:00Z",
+  "account": { "id": "5f1c...", "profile_complete": false }
+}
+```
+
+O token de acesso vale 1 hora e o de renovação 90 dias. A API guarda só o
+SHA-256 dos tokens e nunca os escreve no log. Cada conta tem até 5 sessões; a
+6ª derruba a usada há mais tempo.
+
+| HTTP | `error`                  | Quando                                                      |
+| ---- | ------------------------ | ----------------------------------------------------------- |
+| 400  | `invalid_request`        | JSON quebrado                                               |
+| 415  | `unsupported_media_type` | o corpo não veio como `application/json`                    |
+| 422  | `invalid_code`           | o código não tem 6 números (não gasta tentativa)            |
+| 422  | `wrong_code`             | código errado (vem com `attempts_remaining`)                |
+| 410  | `code_expired`           | passaram os 10 minutos                                      |
+| 410  | `code_blocked`           | errou 5 vezes                                               |
+| 410  | `code_replaced`          | já pediu um código mais novo                                |
+| 410  | `code_used`              | o código já abriu uma sessão                                |
+| 404  | `verification_not_found` | id que não existe, de outra finalidade ou cujo envio falhou |
+
 ## Como a API está organizada
 
 ```
@@ -132,8 +174,9 @@ api/
   cmd/api/main.go          ponto de entrada: config, banco, migrações, enviadores e HTTP
   internal/
     config/                lê as variáveis de ambiente
-    verification/          regras do código: destino, sorteio, HMAC, limites e envio
-    postgres/              pool pgx, migrações e a tabela verifications
+    verification/          regras do código: destino, sorteio, HMAC, limites, envio e confirmação
+    session/               tokens opacos e prazos das sessões do app
+    postgres/              pool pgx, migrações e as tabelas verifications, accounts e sessions
     email/                 envio por SMTP (go-mail)
     sms/                   SMS falsos: no log e no Mailpit
     httpapi/               rotas e servidor (desligamento gracioso)
@@ -143,9 +186,9 @@ api/
 ```
 
 O pacote se chama `httpapi` para não colidir com o `net/http`. As rotas
-recebem o banco e o serviço por interfaces (`DBChecker`, `CodeRequester`), e
+recebem o banco e o serviço por interfaces (`DBChecker`, `Codes`), e
 o `verification.Service` recebe o repositório e os enviadores do mesmo jeito,
 assim os testes usam falsos sem rede nem banco.
 
 Uma tarefa dentro da API apaga a cada hora as verificações com mais de 24
-horas (LGPD).
+horas e as sessões vencidas ou revogadas há mais de 30 dias (LGPD).
