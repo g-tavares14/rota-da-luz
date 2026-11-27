@@ -24,9 +24,7 @@ CAMPOS = ("Estado", "Data", "Vale para", "Origem")
 SECOES = ("Contexto", "Decisão", "Consequências", "Como conferir")
 ESTADO = re.compile(r"^(proposta|aceita|abandonada|substituída por \d{4})$")
 DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-LINHA_DO_INDICE = re.compile(
-    r"^\|\s*(\d{4})\s*\|\s*\[[^\]]+\]\(([^)]+)\)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|$"
-)
+LINK = re.compile(r"\]\(([^)]+)\)")
 
 
 def ler_decisao(arquivo: Path, problemas: list[str]) -> dict[str, str] | None:
@@ -103,10 +101,12 @@ def main() -> int:
 
     indice: dict[str, tuple[str, str, str]] = {}
     for linha in (PASTA / "README.md").read_text(encoding="utf-8").splitlines():
-        achou = LINHA_DO_INDICE.match(linha.strip())
-        if achou:
-            numero, link, estado, data = achou.groups()
-            indice[numero] = (link, estado, data)
+        # Linha da tabela do índice: | 0001 | [Título](arquivo.md) | estado | data |
+        colunas = [coluna.strip() for coluna in linha.strip().strip("|").split("|")]
+        if len(colunas) != 4 or not re.fullmatch(r"\d{4}", colunas[0]):
+            continue
+        link = LINK.search(colunas[1])
+        indice[colunas[0]] = (link.group(1) if link else "", colunas[2], colunas[3])
 
     for numero, nome in arquivos.items():
         if numero not in indice:
