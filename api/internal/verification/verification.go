@@ -59,6 +59,7 @@ type Verification struct {
 	Purpose     Purpose
 	CodeHash    []byte // HMAC-SHA256, nunca o código
 	Status      Status
+	Attempts    int // tentativas de confirmação, contando a certa
 	IP          netip.Addr
 	// Preenchidos pelo banco ao gravar, com o relógio dele.
 	CreatedAt time.Time
