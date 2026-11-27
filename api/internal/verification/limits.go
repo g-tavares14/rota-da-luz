@@ -13,6 +13,9 @@ type Limits struct {
 	PerDestinationDay  int
 	// Quantos códigos cada IP pode pedir por hora.
 	PerIPHour int
+	// MaxAttempts é quantas vezes cada código pode ser tentado, contando a
+	// certa (seção 3.3).
+	MaxAttempts int
 }
 
 // DefaultLimits são os valores da especificação.
@@ -22,6 +25,7 @@ var DefaultLimits = Limits{
 	PerDestinationHour: 5,
 	PerDestinationDay:  10,
 	PerIPHour:          20,
+	MaxAttempts:        5,
 }
 
 // Retention é quanto tempo as verificações ficam no banco antes da limpeza

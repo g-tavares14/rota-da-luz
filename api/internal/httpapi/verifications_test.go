@@ -13,14 +13,18 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
 )
 
-// fakeCodes cumpre CodeRequester e guarda o último pedido.
+// fakeCodes cumpre Codes e guarda o último pedido.
 type fakeCodes struct {
 	got  verification.Request
 	sent verification.Sent
 	err  error
+
+	gotConfirm verification.ConfirmRequest
+	issued     session.Issued
 }
 
 func (f *fakeCodes) RequestCode(_ context.Context, req verification.Request) (verification.Sent, error) {
@@ -28,12 +32,17 @@ func (f *fakeCodes) RequestCode(_ context.Context, req verification.Request) (ve
 	return f.sent, f.err
 }
 
-func postVerification(t *testing.T, codes CodeRequester, body string) *httptest.ResponseRecorder {
+func (f *fakeCodes) ConfirmAppLogin(_ context.Context, req verification.ConfirmRequest) (session.Issued, error) {
+	f.gotConfirm = req
+	return f.issued, f.err
+}
+
+func postVerification(t *testing.T, codes Codes, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	return postVerificationWith(t, codes, body, "application/json", "203.0.113.7:51234")
 }
 
-func postVerificationWith(t *testing.T, codes CodeRequester, body, contentType, remoteAddr string) *httptest.ResponseRecorder {
+func postVerificationWith(t *testing.T, codes Codes, body, contentType, remoteAddr string) *httptest.ResponseRecorder {
 	t.Helper()
 	router := NewRouter(fakeDB{}, codes, discardLog)
 	req := httptest.NewRequest(http.MethodPost, "/v1/verifications", strings.NewReader(body))
