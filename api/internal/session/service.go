@@ -12,7 +12,8 @@ import (
 // internal/postgres.
 type Repository interface {
 	// AppSessionByAccessHash acha a sessão ativa pelo SHA-256 do token de
-	// acesso, com a conta dona. Sem sessão válida: ErrNotFound.
+	// acesso, com a conta dona, e marca o primeiro uso do token (o que
+	// Stored.AccessUsed lê na renovação). Sem sessão válida: ErrNotFound.
 	AppSessionByAccessHash(ctx context.Context, accessHash []byte) (Current, error)
 	// RefreshApp trava a sessão cujo token de renovação atual ou anterior
 	// tem o hash refreshHash, chama decide com ela e o relógio do banco e
@@ -75,7 +76,7 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Issued, err
 	defer cancel()
 	account, expiry, err := s.repo.RefreshApp(ctx, Hash(refreshToken), decide, next)
 	if errors.Is(err, ErrSessionRevoked) && action == RefreshRevoke {
-		s.log.WarnContext(ctx, "token de renovação anterior usado depois da folga; sessão revogada",
+		s.log.WarnContext(ctx, "token de renovação anterior usado depois da folga, com o par atual já em uso; sessão revogada",
 			slog.String("session_id", sessionID.String()))
 	}
 	if err != nil {

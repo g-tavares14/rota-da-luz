@@ -27,18 +27,33 @@ func NewSessions(pool *pgxpool.Pool) *Sessions {
 // acesso, com a conta dona. Token vencido, sessão revogada ou passada do
 // prazo máximo e hash desconhecido dão session.ErrNotFound.
 //
-// Só lê: o last_used_at do app muda na confirmação e na renovação, que o
-// app faz a cada hora enquanto está em uso.
+// O last_used_at do app muda na confirmação e na renovação, que o app faz a
+// cada hora enquanto está em uso. Só o primeiro uso de cada token de acesso
+// grava: marca access_used_at, a prova de que o app recebeu o par da última
+// troca (seção 3.2 da especificação da sessão). Os outros pedidos só leem.
 func (r *Sessions) AppSessionByAccessHash(ctx context.Context, accessHash []byte) (session.Current, error) {
 	var current session.Current
 	var sessionID, accountID string
 	var phone, email *string
+	// O UPDATE repete o token_hash: se uma renovação trocar o par enquanto
+	// ele espera a trava da linha, a releitura do PostgreSQL não marca o par
+	// novo como usado.
 	err := r.pool.QueryRow(ctx, `
-		SELECT s.id::text, a.id::text, a.phone, a.email, a.profile_complete
-		FROM sessions s
-		JOIN accounts a ON a.id = s.account_id
-		WHERE s.token_hash = $1 AND s.audience = 'app' AND s.revoked_at IS NULL
-		  AND s.token_expires_at > now() AND s.expires_at > now()`,
+		WITH found AS (
+			SELECT s.id, s.access_used_at IS NULL AS first_use, a.id AS account_id,
+			       a.phone, a.email, a.profile_complete
+			FROM sessions s
+			JOIN accounts a ON a.id = s.account_id
+			WHERE s.token_hash = $1 AND s.audience = 'app' AND s.revoked_at IS NULL
+			  AND s.token_expires_at > now() AND s.expires_at > now()
+		), marked AS (
+			UPDATE sessions SET access_used_at = now()
+			FROM found
+			WHERE found.first_use AND sessions.id = found.id
+			  AND sessions.token_hash = $1 AND sessions.access_used_at IS NULL
+		)
+		SELECT id::text, account_id::text, phone, email, profile_complete
+		FROM found`,
 		accessHash,
 	).Scan(&sessionID, &accountID, &phone, &email, &current.Account.ProfileComplete)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -69,8 +84,9 @@ func (r *Sessions) AppSessionByAccessHash(ctx context.Context, accessHash []byte
 // sessão).
 //
 // O FOR UPDATE faz duas renovações ao mesmo tempo esperarem uma pela outra.
-// A segunda relê a linha já trocada: o token dela virou o anterior, e
-// decide vê a folga, então só um par fica valendo.
+// A segunda relê a linha já trocada: o token dela virou o anterior e o par
+// novo ainda não foi usado, então decide repete a troca e só um par fica
+// valendo.
 func (r *Sessions) RefreshApp(
 	ctx context.Context,
 	refreshHash []byte,
@@ -131,14 +147,15 @@ func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte)
 	var rotatedAt *time.Time
 	err := tx.QueryRow(ctx, `
 		SELECT s.id::text, s.revoked_at IS NOT NULL, s.expires_at, s.refresh_expires_at,
-		       s.rotated_at, s.refresh_hash <> $1, a.id::text, a.profile_complete
+		       s.rotated_at, s.refresh_hash <> $1, s.access_used_at IS NOT NULL,
+		       a.id::text, a.profile_complete
 		FROM sessions s
 		JOIN accounts a ON a.id = s.account_id
 		WHERE s.audience = 'app' AND (s.refresh_hash = $1 OR s.previous_refresh_hash = $1)
 		FOR UPDATE OF s`,
 		refreshHash,
 	).Scan(&sessionID, &stored.Revoked, &stored.ExpiresAt, &stored.RefreshExpiresAt,
-		&rotatedAt, &stored.Previous, &accountID, &account.ProfileComplete)
+		&rotatedAt, &stored.Previous, &stored.AccessUsed, &accountID, &account.ProfileComplete)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return stored, account, err
 	}
@@ -160,9 +177,9 @@ func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte)
 
 // rotateAppSession grava o par novo. Na troca normal (rotate), o token de
 // renovação atual vira o anterior e rotated_at marca a hora; no pedido
-// repetido dentro da folga, o anterior e rotated_at ficam como estão. O
-// token de renovação ganha mais 90 dias sem uso, sem passar do prazo
-// máximo da sessão.
+// repetido com o anterior, o anterior e rotated_at ficam como estão. O par
+// novo ainda não foi usado (access_used_at nulo). O token de renovação
+// ganha mais 90 dias sem uso, sem passar do prazo máximo da sessão.
 func rotateAppSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, next session.Rotation, rotate bool, now time.Time) (session.Expiry, error) {
 	var expiry session.Expiry
 	err := tx.QueryRow(ctx, `
@@ -170,6 +187,7 @@ func rotateAppSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, next session
 			previous_refresh_hash = CASE WHEN $4 THEN refresh_hash ELSE previous_refresh_hash END,
 			rotated_at = CASE WHEN $4 THEN $5::timestamptz ELSE rotated_at END,
 			token_hash = $2,
+			access_used_at = NULL,
 			token_expires_at = LEAST($5::timestamptz + make_interval(secs => $6), expires_at),
 			refresh_hash = $3,
 			refresh_expires_at = LEAST($5::timestamptz + make_interval(secs => $7), expires_at),

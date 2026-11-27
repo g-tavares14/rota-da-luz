@@ -130,6 +130,10 @@ func TestRefreshAppPreviousAfterGrace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("primeira troca: %v", err)
 	}
+	// O app recebeu a troca e já usou o token de acesso novo.
+	if !accessWorks(t, sessions, current.Access) {
+		t.Fatal("o token de acesso novo não vale")
+	}
 	if _, err := pool.Exec(context.Background(),
 		`UPDATE sessions SET rotated_at = now() - interval '2 minutes 1 second' WHERE id = $1::uuid`, s.ID.String()); err != nil {
 		t.Fatal(err)
@@ -147,6 +151,85 @@ func TestRefreshAppPreviousAfterGrace(t *testing.T) {
 	}
 	if _, _, err := refresh(sessions, current.Refresh); !errors.Is(err, session.ErrSessionRevoked) {
 		t.Errorf("renovar com o token atual: erro = %v, esperado ErrSessionRevoked", err)
+	}
+}
+
+// O peregrino pediu a renovação, a troca foi gravada e a resposta se perdeu
+// porque o sinal caiu. Horas depois o app tenta de novo com o token antigo:
+// falta de internet nunca derruba a sessão (seção 3.4).
+func TestRefreshAppPreviousAfterGraceUnused(t *testing.T) {
+	pool := testPool(t)
+	sessions := NewSessions(pool)
+	s, first := openAppSession(t, pool, "+5512991234567")
+
+	lost, _, err := refresh(sessions, first.Refresh)
+	if err != nil {
+		t.Fatalf("primeira troca: %v", err)
+	}
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE sessions SET rotated_at = now() - interval '3 hours' WHERE id = $1::uuid`, s.ID.String()); err != nil {
+		t.Fatal(err)
+	}
+
+	retried, _, err := refresh(sessions, first.Refresh)
+	if err != nil {
+		t.Fatalf("pedido repetido horas depois: %v", err)
+	}
+	if n := countRows(t, pool, `SELECT count(*) FROM sessions WHERE revoked_at IS NULL`); n != 1 {
+		t.Fatal("o pedido repetido derrubou a sessão")
+	}
+	if accessWorks(t, sessions, lost.Access) {
+		t.Error("o par perdido continua valendo")
+	}
+	if !accessWorks(t, sessions, retried.Access) {
+		t.Error("o par do pedido repetido não vale")
+	}
+
+	// Agora o app usou o par novo: o token antigo de novo é uma cópia.
+	if _, _, err := refresh(sessions, first.Refresh); !errors.Is(err, session.ErrSessionRevoked) {
+		t.Errorf("reuso depois do par usado: erro = %v, esperado ErrSessionRevoked", err)
+	}
+}
+
+// O primeiro uso do token de acesso marca access_used_at, e cada par novo
+// volta a nulo.
+func TestAccessUseMarksPair(t *testing.T) {
+	pool := testPool(t)
+	sessions := NewSessions(pool)
+	s, first := openAppSession(t, pool, "+5512991234567")
+	used := func() bool {
+		return countRows(t, pool, `SELECT count(*) FROM sessions WHERE id = $1::uuid AND access_used_at IS NOT NULL`, s.ID.String()) == 1
+	}
+
+	if used() {
+		t.Fatal("sessão nova já marcada como usada")
+	}
+	if !accessWorks(t, sessions, first.Access) {
+		t.Fatal("o token de acesso não vale")
+	}
+	if !used() {
+		t.Fatal("o uso do token de acesso não foi marcado")
+	}
+	if accessWorks(t, sessions, first.Access+"x") || accessWorks(t, sessions, "") {
+		t.Fatal("token desconhecido vale")
+	}
+
+	next, _, err := refresh(sessions, first.Refresh)
+	if err != nil {
+		t.Fatalf("troca: %v", err)
+	}
+	if used() {
+		t.Error("o par novo nasceu marcado como usado")
+	}
+	// O token de acesso antigo não vale nem marca o par novo.
+	if accessWorks(t, sessions, first.Access) {
+		t.Error("o token de acesso antigo ainda vale")
+	}
+	if used() {
+		t.Error("o token de acesso antigo marcou o par novo")
+	}
+	if !accessWorks(t, sessions, next.Access) || !used() {
+		t.Error("o uso do par novo não foi marcado")
 	}
 }
 
@@ -240,7 +323,8 @@ func TestRefreshAppConcurrent(t *testing.T) {
 	wg.Wait()
 	close(results)
 
-	// Todas respondem (as outras caem na folga), mas só um par fica valendo.
+	// Todas respondem (as outras repetem a troca, porque o par ainda não foi
+	// usado), mas só um par fica valendo.
 	valid := 0
 	for tokens := range results {
 		if accessWorks(t, sessions, tokens.Access) {

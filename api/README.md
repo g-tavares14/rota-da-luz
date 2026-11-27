@@ -179,9 +179,14 @@ SHA-256 dos tokens e nunca os escreve no log. Cada conta tem até 5 sessões; a
 Não pede o token de acesso, que pode já ter vencido. Resposta `200` no mesmo
 formato da confirmação, com um par novo: o token de renovação usado deixa de
 valer. Se a resposta se perder, o app pode repetir o pedido com o token
-antigo por até 2 minutos; depois disso, o token antigo derruba a sessão,
-porque só uma cópia roubada chegaria tão tarde. O de renovação ganha mais 90
-dias sem uso, mas a sessão termina 1 ano depois do login.
+antigo a qualquer hora, enquanto não usar o token de acesso do par novo: falta
+de internet nunca derruba a sessão. Depois que o par novo foi usado, o token
+antigo só renova nos 2 minutos da troca; mais tarde, derruba a sessão, porque
+o app já recebeu a troca e só uma cópia roubada chegaria. O de renovação
+ganha mais 90 dias sem uso, mas a sessão termina 1 ano depois do login.
+
+O primeiro pedido com cada token de acesso grava `access_used_at` na sessão;
+os outros só leem.
 
 Os três `401` têm a mesma `message` ("Sua sessão terminou. Entre de novo com
 o código."): ao recebê-los, o app apaga os tokens e volta para Entrar.

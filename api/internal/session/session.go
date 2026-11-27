@@ -42,8 +42,9 @@ type Policy struct {
 	// nova derruba a usada há mais tempo.
 	MaxPerAccount int
 	// RefreshGrace é por quanto tempo o token de renovação anterior ainda
-	// vale depois de uma troca, para o app que não recebeu a resposta
-	// (seção 3.2).
+	// vale depois de uma troca, mesmo com o par novo já usado, para dois
+	// pedidos do app que se cruzam. Enquanto o par novo não é usado, o
+	// anterior vale sem prazo (seção 3.2).
 	RefreshGrace time.Duration
 }
 

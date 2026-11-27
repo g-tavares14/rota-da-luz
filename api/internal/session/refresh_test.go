@@ -38,10 +38,20 @@ func TestDecideRefresh(t *testing.T) {
 		ExpiresAt:        now.Add(300 * 24 * time.Hour),
 		RefreshExpiresAt: now.Add(80 * 24 * time.Hour),
 	}
+	// rotated é o token anterior, ago depois da troca, com o par atual já
+	// usado pelo app.
 	rotated := func(ago time.Duration) Stored {
 		s := active
 		s.Previous = true
 		s.RotatedAt = now.Add(-ago)
+		s.AccessUsed = true
+		return s
+	}
+	// lost é o mesmo, mas o par atual nunca foi usado: a resposta da troca
+	// se perdeu.
+	lost := func(ago time.Duration) Stored {
+		s := rotated(ago)
+		s.AccessUsed = false
 		return s
 	}
 	with := func(change func(*Stored)) Stored {
@@ -61,6 +71,10 @@ func TestDecideRefresh(t *testing.T) {
 		{"anterior dentro dos 2 min", rotated(90 * time.Second), RefreshRetry, nil},
 		{"anterior no limite dos 2 min", rotated(2 * time.Minute), RefreshRetry, nil},
 		{"anterior depois dos 2 min", rotated(2*time.Minute + time.Second), RefreshRevoke, ErrSessionRevoked},
+		// Falta de internet nunca derruba a sessão (seção 3.4).
+		{"anterior dentro dos 2 min, par nunca usado", lost(30 * time.Second), RefreshRetry, nil},
+		{"anterior 3 horas depois, par nunca usado", lost(3 * time.Hour), RefreshRetry, nil},
+		{"anterior 30 dias depois, par nunca usado", lost(30 * 24 * time.Hour), RefreshRetry, nil},
 		// Sessões que já não renovam.
 		{"revogada", with(func(s *Stored) { s.Revoked = true }), 0, ErrSessionRevoked},
 		{"revogada, pelo anterior", with(func(s *Stored) { s.Revoked = true; s.Previous = true; s.RotatedAt = now }), 0, ErrSessionRevoked},
@@ -182,7 +196,7 @@ func TestServiceRefreshErrors(t *testing.T) {
 		id := uuid.NewV4()
 		repo := &fakeRepo{stored: Stored{
 			ID: id, ExpiresAt: now.Add(time.Hour), RefreshExpiresAt: now.Add(time.Hour),
-			Previous: true, RotatedAt: now.Add(-time.Hour),
+			Previous: true, RotatedAt: now.Add(-time.Hour), AccessUsed: true,
 		}}
 		service, logs := newTestService(repo)
 		if _, err := service.Refresh(context.Background(), tokens.Refresh); !errors.Is(err, ErrSessionRevoked) {
