@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/g-tavares14/rota-da-luz/api/internal/email"
+	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 )
 
 // fakeRepo guarda as verificações na memória, com um relógio fixo.
@@ -22,6 +23,12 @@ type fakeRepo struct {
 	sent      []uuid.UUID
 	failed    []uuid.UUID
 	createErr error
+
+	// Para a confirmação: as verificações por id, a conta que a
+	// confirmação devolve e as sessões gravadas.
+	byID     map[uuid.UUID]Verification
+	account  session.Account
+	sessions []session.NewApp
 }
 
 func (r *fakeRepo) Create(_ context.Context, v Verification, validity time.Duration, check func(History) error) (Verification, error) {
@@ -47,6 +54,28 @@ func (r *fakeRepo) MarkSent(_ context.Context, v Verification) error {
 func (r *fakeRepo) MarkFailed(_ context.Context, id uuid.UUID) error {
 	r.failed = append(r.failed, id)
 	return nil
+}
+
+func (r *fakeRepo) ConfirmAppLogin(
+	_ context.Context,
+	id uuid.UUID,
+	decide func(Verification, time.Time) (Verification, error),
+	newSession session.NewApp,
+) (session.Account, session.Expiry, error) {
+	v, ok := r.byID[id]
+	if !ok {
+		return session.Account{}, session.Expiry{}, ErrVerificationNotFound
+	}
+	decided, err := decide(v, r.now)
+	r.byID[id] = decided
+	if err != nil {
+		return session.Account{}, session.Expiry{}, err
+	}
+	r.sessions = append(r.sessions, newSession)
+	return r.account, session.Expiry{
+		AccessExpiresAt:  r.now.Add(newSession.Policy.AccessTTL),
+		RefreshExpiresAt: r.now.Add(newSession.Policy.RefreshIdle),
+	}, nil
 }
 
 // fakeSMS guarda os SMS enviados.
