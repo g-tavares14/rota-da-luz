@@ -390,7 +390,10 @@ erDiagram
   garante no banco que só existe um código valendo por destino.
 - `CHECK (tentativas BETWEEN 0 AND 5)` e `CHECK (estado IN (...))`.
 - `CONTAS` aparece só com os campos que a verificação usa; o resto do cadastro
-  fica na especificação do cadastro.
+  fica na especificação do cadastro. A
+  [especificação da sessão](../sessao/diagramas.md#6-tabelas-no-postgresql)
+  troca `conta_id` por `panel_user_id` (a verificação do painel aponta para
+  quem digitou a senha) e liga as contas às sessões, não às verificações.
 
 ## 7. Comportamento da tela "Digite o código"
 

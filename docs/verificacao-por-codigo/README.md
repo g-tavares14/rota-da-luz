@@ -5,8 +5,9 @@ estão em [diagramas.md](diagramas.md).
 
 **Estado:** o pedido do código (seções 2, 3.1 a 3.5, 3.7 e 4) está
 implementado na API (`api/internal/verification`). Faltam a confirmação (3.3,
-3.6 e `POST .../confirmacao`), a sessão e a ligação com o app; a tela "Digite
-o código" (`app/lib/telas/entrada/tela_codigo.dart`) ainda é só visual.
+3.6 e `POST .../confirmacao`), a sessão (já especificada em
+[docs/sessao](../sessao/README.md)) e a ligação com o app; a tela "Digite o
+código" (`app/lib/telas/entrada/tela_codigo.dart`) ainda é só visual.
 
 **Nomes na API:** este documento foi escrito com nomes em português, mas na
 `api/` rotas, campos do JSON, valores e variáveis de ambiente ficam em inglês
@@ -80,13 +81,16 @@ Entrar e criar conta são o mesmo fluxo e não têm senha (ver README do app):
    cria a conta ligada àquele destino e devolve a sessão. O app vai para o
    **Cadastro** (conta nova ou incompleta) ou direto para o **Caminho**.
 
-A sessão (tokens de acesso e de renovação) terá a própria especificação. Aqui
-basta saber que a confirmação certa devolve uma sessão e o campo
-`cadastro_completo`.
+A sessão (tokens de acesso e de renovação) está na
+[especificação da sessão](../sessao/README.md). Aqui basta saber que a
+confirmação certa devolve uma sessão e o campo `cadastro_completo`
+(`profile_complete` na API).
 
 O painel da associação usa a mesma peça como segundo passo depois da senha
 ("Depois da senha, enviamos um código para o seu celular."). Para isso a
-verificação tem um campo `finalidade`: `entrar_app` ou `entrar_painel`.
+verificação tem um campo `finalidade`: `entrar_app` ou `entrar_painel`. A
+verificação `entrar_painel` só nasce depois da senha certa, pelas rotas do
+painel (seção 4.3 da [sessão](../sessao/README.md)).
 
 ## 2. Validação do destino
 
@@ -398,7 +402,7 @@ A tela já tem quase tudo. Quando a API existir:
 
 ## 7. Fora deste escopo
 
-- Sessão, tokens e renovação (próxima especificação).
+- Sessão, tokens e renovação: [especificação da sessão](../sessao/README.md).
 - Número de outros países.
 - Fila de envio, troca automática de provedor e relatório de entrega.
 - Captcha. Os limites por destino e por IP bastam para começar.
