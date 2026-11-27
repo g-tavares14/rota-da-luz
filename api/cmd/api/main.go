@@ -81,12 +81,13 @@ func run(log *slog.Logger) error {
 	)
 	log.Info("enviadores prontos", slog.String("sms", cfg.SMSProvider), slog.String("smtp", cfg.SMTPHost))
 
+	sessions := postgres.NewSessions(db)
 	go cleanupLoop(ctx, log, map[string]cleaner{
 		"verificações": repo,
-		"sessões":      postgres.NewSessions(db),
+		"sessões":      sessions,
 	})
 
-	router := httpapi.NewRouter(db, codes, log)
+	router := httpapi.NewRouter(db, codes, sessions, log)
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
 }
 
