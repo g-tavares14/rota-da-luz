@@ -29,9 +29,9 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
-  # Dependências da revisão das decisões (.github/scripts/requirements.txt).
-  - package-ecosystem: pip
-    directory: /.github/scripts
+  # Copilot CLI da revisão das decisões (.github/scripts/copilot/).
+  - package-ecosystem: npm
+    directory: /.github/scripts/copilot
     schedule:
       interval: monthly
     groups:

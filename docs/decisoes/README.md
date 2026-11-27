@@ -32,7 +32,7 @@ onde vale e como conferir. O CI lê este registro em todo PR
 
 1. Copie o [modelo](modelo.md) para `NNNN-assunto.md`, com o próximo número.
 2. Preencha os campos e as quatro seções. Em "Como conferir", escreva o que
-   um revisor (pessoa, Copilot ou o Claude no CI) deve olhar num PR para
+   um revisor (pessoa ou o Copilot, no PR e no CI) deve olhar num PR para
    saber se a decisão foi seguida.
 3. Acrescente a linha no índice acima.
 4. Abra o PR. Ele precisa do rótulo `decisao-aprovada`, que só o Guilherme
@@ -63,5 +63,5 @@ Uma decisão aceita não é reescrita: o histórico é o motivo deste registro.
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | Registro (`.github/scripts/checar_registro.py`)              | formato de cada decisão e índice em dia                                                          |
 | Lint da API (`api/.golangci.yml`)                            | `asciicheck` (nomes sem acento) e `depguard` (JWT, bcrypt, `math/rand` e Twilio Verify barrados) |
-| Revisão das decisões (`.github/scripts/revisar_decisoes.py`) | o Claude lê o diff do PR contra as decisões aceitas e falha se alguma for contrariada            |
+| Revisão das decisões (`.github/scripts/revisar_decisoes.py`) | o Copilot lê o diff do PR contra as decisões aceitas e falha se alguma for contrariada           |
 | Aprovação (`.github/workflows/decisoes-aprovacao.yml`)       | PR que mexe neste registro precisa do rótulo `decisao-aprovada`                                  |

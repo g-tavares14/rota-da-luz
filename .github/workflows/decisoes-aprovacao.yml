@@ -3,7 +3,7 @@ name: Aprovação das decisões
 # Um PR que mexe no registro de decisões (docs/decisoes/) só entra com o
 # rótulo "decisao-aprovada", posto pelo Guilherme depois de revisar
 # (decisões 0001 e 0005). Fica num workflow separado porque roda também
-# quando o rótulo entra ou sai, sem repetir a revisão com o Claude.
+# quando o rótulo entra ou sai, sem repetir a revisão com o Copilot.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
