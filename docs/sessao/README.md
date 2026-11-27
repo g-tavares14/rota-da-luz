@@ -5,7 +5,10 @@ Especificação do comportamento antes da implementação. Continua a
 pedido e conferido; aqui fica o que acontece depois que ele está certo.
 Os diagramas UML estão em [diagramas.md](diagramas.md).
 
-**Estado:** nada implementado ainda.
+**Estado:** implementados na API a conta do app (seção 2) e a abertura da
+sessão do app na confirmação do código (3.1, 3.5 e `POST
+/v1/verifications/{id}/confirmation`), com a limpeza das sessões. Faltam a
+renovação, a saída, as rotas protegidas, o login do painel e a parte do app.
 
 **Nomes:** rotas, campos do JSON, valores, tabelas e variáveis de ambiente
 aparecem já em inglês, como ficam na `api/` (regra do `CLAUDE.md`). O texto e

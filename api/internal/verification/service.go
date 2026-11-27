@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"time"
 	"uuid"
 
 	"github.com/g-tavares14/rota-da-luz/api/internal/email"
+	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 )
 
 // Repository guarda as verificações. A implementação fica em
@@ -25,6 +27,17 @@ type Repository interface {
 	MarkSent(ctx context.Context, v Verification) error
 	// MarkFailed passa a verificação para StatusFailed.
 	MarkFailed(ctx context.Context, id uuid.UUID) error
+	// ConfirmAppLogin trava a verificação id, chama decide com ela e o
+	// relógio do banco e grava a tentativa. Se decide não devolver erro,
+	// encontra ou cria a conta do destino e grava newSession, tudo na mesma
+	// transação. O erro de decide volta como está, com a tentativa gravada.
+	// Uma verificação que não existe dá ErrVerificationNotFound.
+	ConfirmAppLogin(
+		ctx context.Context,
+		id uuid.UUID,
+		decide func(v Verification, now time.Time) (Verification, error),
+		newSession session.NewApp,
+	) (session.Account, session.Expiry, error)
 }
 
 // SMSSender manda um SMS. Implementações em internal/sms.
@@ -43,16 +56,19 @@ const (
 	sendTimeout = 10 * time.Second
 	// markTimeout limita a gravação do resultado do envio.
 	markTimeout = 5 * time.Second
+	// confirmTimeout limita a transação da confirmação.
+	confirmTimeout = 5 * time.Second
 )
 
-// Service pede e (numa próxima entrega) confere os códigos.
+// Service pede e confere os códigos.
 type Service struct {
-	repo   Repository
-	sms    SMSSender
-	email  EmailSender
-	hasher Hasher
-	limits Limits
-	log    *slog.Logger
+	repo     Repository
+	sms      SMSSender
+	email    EmailSender
+	hasher   Hasher
+	limits   Limits
+	sessions session.Policy
+	log      *slog.Logger
 	// generate sorteia o código. Nos testes devolve um código fixo.
 	generate func() (string, error)
 }
@@ -65,6 +81,7 @@ func NewService(repo Repository, sms SMSSender, email EmailSender, hasher Hasher
 		email:    email,
 		hasher:   hasher,
 		limits:   DefaultLimits,
+		sessions: session.DefaultAppPolicy,
 		log:      log,
 		generate: GenerateCode,
 	}
@@ -152,4 +169,47 @@ func (s *Service) send(ctx context.Context, dest Destination, data messageData) 
 	default:
 		return errors.New("verificação: canal sem enviador")
 	}
+}
+
+// ConfirmRequest é uma tentativa de confirmar o código, como chega da rota
+// HTTP.
+type ConfirmRequest struct {
+	ID        uuid.UUID
+	Code      string
+	IP        netip.Addr
+	UserAgent string
+}
+
+// ConfirmAppLogin confere o código de uma verificação do app e, se estiver
+// certo, abre uma sessão para a conta do destino (criando a conta se for a
+// primeira vez).
+//
+// Erros: ErrInvalidCode, ErrVerificationNotFound, ErrCodeExpired,
+// ErrCodeBlocked, ErrCodeReplaced, ErrCodeUsed e *WrongCodeError. Qualquer
+// outro é falha interna.
+func (s *Service) ConfirmAppLogin(ctx context.Context, req ConfirmRequest) (session.Issued, error) {
+	if !validCodeFormat(req.Code) {
+		return session.Issued{}, ErrInvalidCode
+	}
+	newSession, tokens := session.NewAppSession(req.IP, req.UserAgent, s.sessions)
+	decide := func(v Verification, now time.Time) (Verification, error) {
+		return s.limits.Decide(v, PurposeAppLogin, now, func(v Verification) bool {
+			return s.hasher.Check(v.CodeHash, v.ID, req.Code)
+		})
+	}
+
+	// A transação vai até o fim mesmo se o app desistir no meio: uma
+	// tentativa errada não pode sumir porque a conexão caiu.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), confirmTimeout)
+	defer cancel()
+	account, expiry, err := s.repo.ConfirmAppLogin(ctx, req.ID, decide, newSession)
+	if err != nil {
+		return session.Issued{}, err
+	}
+
+	s.log.InfoContext(ctx, "sessão do app aberta",
+		slog.String("verification_id", req.ID.String()),
+		slog.String("account_id", account.ID.String()),
+		slog.String("session_id", newSession.ID.String()))
+	return session.Issued{Tokens: tokens, Expiry: expiry, Account: account}, nil
 }
