@@ -68,8 +68,8 @@ conta ligada ao destino, na mesma transação da confirmação:
 - Destino é celular: procura `accounts.phone`. Destino é e-mail: procura
   `accounts.email`. Não achou: cria a conta só com aquele campo.
 - `profile_complete` começa `false`. Quem liga para `true` é o
-  [cadastro](../cadastro/README.md) (nome, contato de emergência e modo de
-  fazer a rota).
+  [cadastro](../cadastro/README.md) (nome, documento, contato de emergência e
+  modo de fazer a rota).
 - Quem entra uma vez pelo celular e outra pelo e-mail fica com **duas
   contas**. Juntar os dois destinos numa conta só (o perfil ganha "adicionar
   e-mail") fica para depois; até lá, a tela Entrar continua sugerindo o

@@ -20,24 +20,25 @@ sequenceDiagram
   participant C as Cadastro
   participant DB as PostgreSQL
 
-  P->>App: preenche nome, contato e modo e toca "Continuar"
+  P->>App: preenche nome, documento, contato e modo e toca "Continuar"
   App->>App: confere os campos com as regras da seção 1
   App->>H: PUT /v1/me/profile (Bearer rdl_at_...)
   H->>H: requireApp: acha a sessão e a conta
   H->>C: SaveProfile(ctx, conta, perfil)
-  C->>C: normaliza e confere (nome, contato, celular, modo)
+  C->>C: normaliza e confere (nome, documento, contato, modo)
   alt algum campo inválido
     C-->>H: erros por campo
     H-->>App: 422 invalid_profile {fields}
     App-->>P: mostra a mensagem embaixo de cada campo
   else tudo certo
+    C->>C: cifra o documento (DOCUMENT_KEY) e monta a máscara
     C->>DB: BEGIN
     C->>DB: INSERT profiles ... ON CONFLICT (account_id) DO UPDATE
     C->>DB: UPDATE accounts SET profile_complete = true
     C->>DB: COMMIT
     C-->>H: conta e perfil
     H-->>App: 200 {account, profile}
-    App->>App: guarda a cópia do perfil no banco local
+    App->>App: guarda a cópia do perfil (documento no Keychain/Keystore)
     App-->>P: passo 2, Permissões
   end
 ```
@@ -83,6 +84,9 @@ erDiagram
   profiles {
     uuid account_id PK "FK accounts, ON DELETE CASCADE"
     text full_name "3 a 100, sai no certificado"
+    text document_type "cpf ou passport"
+    bytea document_encrypted "AES-256-GCM, nunca em texto"
+    text document_masked "o que o painel vê"
     text emergency_name "2 a 60"
     text emergency_phone "celular em E.164"
     text travel_mode "walk ou bike"
