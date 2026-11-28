@@ -3,10 +3,10 @@
 API em Go para o app do peregrino e o painel da associação, com PostgreSQL +
 PostGIS. Por enquanto tem a rota de saúde, o pedido do código de entrada
 por SMS ou e-mail, a confirmação dele, que abre a sessão do app, a
-renovação da sessão e a primeira rota protegida, `GET /v1/me`
+renovação e a saída da sessão e a primeira rota protegida, `GET /v1/me`
 ([verificação](../docs/verificacao-por-codigo/README.md),
-[sessão](../docs/sessao/README.md)). A saída e o login do painel entram nas
-próximas entregas.
+[sessão](../docs/sessao/README.md)). O login do painel entra nas próximas
+entregas.
 
 Usa só a biblioteca padrão para HTTP (`net/http`), `pgx` v5 para o banco,
 [goose](https://github.com/pressly/goose) para as migrações,
@@ -97,6 +97,7 @@ gofmt -l .                           # lista arquivos fora do formato
 | `POST /v1/verifications`                   | pede (ou reenvia) um código por SMS ou e-mail                         |
 | `POST /v1/verifications/{id}/confirmation` | confere o código do app e abre a sessão                               |
 | `POST /v1/sessions/refresh`                | troca o token de renovação por um par novo                            |
+| `DELETE /v1/sessions/current`              | encerra a sessão dona do token de acesso (rota protegida)             |
 | `GET /v1/me`                               | devolve a conta dona do token de acesso (rota protegida)              |
 
 ### `POST /v1/verifications`
@@ -215,6 +216,16 @@ Ao receber esse `401`, o app renova a sessão uma vez e repete o pedido. Se o
 banco não responde, a API devolve `500 internal_error`, e não `401`, para o
 app não sair da conta por uma falha do servidor.
 
+### `DELETE /v1/sessions/current`
+
+Sem corpo. Resposta `204`: a sessão é revogada (`logout`) e os dois tokens
+dela deixam de valer na hora. As outras sessões da conta, em outros
+aparelhos, continuam valendo. Um token que já não vale recebe o `401` das
+rotas protegidas.
+
+O app apaga os tokens mesmo que o pedido falhe por falta de rede: sair tem
+que funcionar sem internet, e a sessão que ficou para trás vence sozinha.
+
 ### `GET /v1/me`
 
 Resposta `200`, com `Cache-Control: no-store`:
@@ -242,7 +253,7 @@ api/
   internal/
     config/                lê as variáveis de ambiente
     verification/          regras do código: destino, sorteio, HMAC, limites, envio e confirmação
-    session/               tokens opacos, prazos e renovação das sessões do app
+    session/               tokens opacos, prazos, renovação e saída das sessões do app
     postgres/              pool pgx, migrações e as tabelas verifications, accounts e sessions
     email/                 envio por SMTP (go-mail)
     sms/                   SMS falsos: no log e no Mailpit
