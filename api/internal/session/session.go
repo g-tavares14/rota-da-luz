@@ -66,6 +66,7 @@ type RevokedReason string
 
 // Motivos de revogação usados até agora.
 const (
+	RevokedLogout          RevokedReason = "logout"
 	RevokedTooManySessions RevokedReason = "too_many_sessions"
 	RevokedRefreshReuse    RevokedReason = "refresh_reuse"
 )
