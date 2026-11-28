@@ -31,6 +31,7 @@ func NewRouter(db DBChecker, codes Codes, sessions AppSessions, log *slog.Logger
 	mux.HandleFunc("POST /v1/verifications", requestCode(codes, log))
 	mux.HandleFunc("POST /v1/verifications/{id}/confirmation", confirmCode(codes, log))
 	mux.HandleFunc("POST /v1/sessions/refresh", refreshSession(sessions, log))
+	mux.HandleFunc("DELETE /v1/sessions/current", requireApp(sessions, log, logout(sessions, log)))
 	mux.HandleFunc("GET /v1/me", requireApp(sessions, log, me(log)))
 	return mux
 }

@@ -11,11 +11,12 @@ import (
 )
 
 // AppSessions é o que as rotas das sessões do app precisam: conferir o
-// token de acesso e renovar. O *session.Service cumpre esta interface; nos
-// testes entra um falso.
+// token de acesso, renovar e sair. O *session.Service cumpre esta
+// interface; nos testes entra um falso.
 type AppSessions interface {
 	AppSessionByAccessHash(ctx context.Context, accessHash []byte) (session.Current, error)
 	Refresh(ctx context.Context, refreshToken string) (session.Issued, error)
+	Logout(ctx context.Context, current session.Current) error
 }
 
 // msgUnauthorized é a mensagem do 401 das rotas protegidas (seção 7 da

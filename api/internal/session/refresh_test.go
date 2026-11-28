@@ -105,10 +105,22 @@ type fakeRepo struct {
 	gotHash []byte
 	gotNext Rotation
 	action  RefreshAction
+
+	gotRevoke    uuid.UUID
+	gotReason    RevokedReason
+	revokeCtxErr error
 }
 
 func (f *fakeRepo) AppSessionByAccessHash(context.Context, []byte) (Current, error) {
 	return Current{}, nil
+}
+
+func (f *fakeRepo) RevokeApp(ctx context.Context, id uuid.UUID, reason RevokedReason) error {
+	f.calls++
+	f.gotRevoke = id
+	f.gotReason = reason
+	f.revokeCtxErr = ctx.Err()
+	return f.err
 }
 
 func (f *fakeRepo) RefreshApp(_ context.Context, hash []byte, decide func(Stored, time.Time) (RefreshAction, error), next Rotation) (Account, Expiry, error) {

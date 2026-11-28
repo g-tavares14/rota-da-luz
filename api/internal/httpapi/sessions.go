@@ -52,3 +52,19 @@ func writeRefreshError(w http.ResponseWriter, r *http.Request, log *slog.Logger,
 		writeJSON(w, log, http.StatusInternalServerError, errorResponse{Error: "internal_error", Message: msgInternal})
 	}
 }
+
+// logout atende DELETE /v1/sessions/current: encerra a sessão dona do token
+// de acesso e responde 204, sem corpo. Precisa estar atrás de requireApp.
+//
+// O app apaga os tokens mesmo que este pedido falhe por falta de rede
+// (seção 3.6); se a revogação não chega, a sessão vence sozinha.
+func logout(sessions AppSessions, log *slog.Logger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := sessions.Logout(r.Context(), appSessionFrom(r.Context())); err != nil {
+			log.ErrorContext(r.Context(), "falha ao encerrar a sessão", slog.Any("error", err))
+			writeJSON(w, log, http.StatusInternalServerError, errorResponse{Error: "internal_error", Message: msgInternal})
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}

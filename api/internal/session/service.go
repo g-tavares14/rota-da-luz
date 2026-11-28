@@ -27,13 +27,22 @@ type Repository interface {
 		decide func(s Stored, now time.Time) (RefreshAction, error),
 		next Rotation,
 	) (Account, Expiry, error)
+	// RevokeApp derruba a sessão do app com o motivo, pelo relógio do
+	// banco. Uma sessão já derrubada fica como está, com o motivo e a hora
+	// dela, e não é erro.
+	RevokeApp(ctx context.Context, id uuid.UUID, reason RevokedReason) error
 }
 
-// refreshTimeout limita a transação da renovação.
-const refreshTimeout = 5 * time.Second
+// Prazos das escritas no banco.
+const (
+	// refreshTimeout limita a transação da renovação.
+	refreshTimeout = 5 * time.Second
+	// logoutTimeout limita a revogação na saída.
+	logoutTimeout = 5 * time.Second
+)
 
 // Service cuida das sessões do app depois que elas abrem: conferir o token
-// de acesso e renovar.
+// de acesso, renovar e sair.
 type Service struct {
 	repo   Repository
 	policy Policy
@@ -88,4 +97,22 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Issued, err
 		slog.String("account_id", account.ID.String()),
 		slog.Bool("retry", action == RefreshRetry))
 	return Issued{Tokens: tokens, Expiry: expiry, Account: account}, nil
+}
+
+// Logout encerra a sessão do app (seção 3.6): o token de acesso e o de
+// renovação deixam de valer na hora. Qualquer erro é falha do banco.
+func (s *Service) Logout(ctx context.Context, current Current) error {
+	// A revogação vai até o fim mesmo se o app desistir no meio: ele apaga
+	// os tokens de qualquer jeito, e a sessão não pode continuar valendo
+	// porque a conexão caiu.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), logoutTimeout)
+	defer cancel()
+	if err := s.repo.RevokeApp(ctx, current.ID, RevokedLogout); err != nil {
+		return err
+	}
+
+	s.log.InfoContext(ctx, "sessão do app encerrada",
+		slog.String("session_id", current.ID.String()),
+		slog.String("account_id", current.Account.ID.String()))
+	return nil
 }

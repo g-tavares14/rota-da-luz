@@ -24,6 +24,16 @@ type fakeSessions struct {
 	issued     session.Issued
 	refreshErr error
 	gotRefresh string
+
+	logoutErr   error
+	logoutCalls int
+	gotLogout   session.Current
+}
+
+func (f *fakeSessions) Logout(_ context.Context, current session.Current) error {
+	f.logoutCalls++
+	f.gotLogout = current
+	return f.logoutErr
 }
 
 func (f *fakeSessions) Refresh(_ context.Context, refreshToken string) (session.Issued, error) {

@@ -215,6 +215,21 @@ func revokeSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, reason session.
 	return nil
 }
 
+// RevokeApp implementa session.Repository: derruba a sessão do app com o
+// motivo, pelo relógio do banco. Uma sessão já derrubada fica com o motivo
+// e a hora dela: sair de uma sessão que o reuso do token já derrubou não
+// apaga o rastro do reuso.
+func (r *Sessions) RevokeApp(ctx context.Context, id uuid.UUID, reason session.RevokedReason) error {
+	_, err := r.pool.Exec(ctx, `
+		UPDATE sessions SET revoked_at = now(), revoked_reason = $2
+		WHERE id = $1::uuid AND audience = 'app' AND revoked_at IS NULL`,
+		id.String(), reason)
+	if err != nil {
+		return fmt.Errorf("postgres: revogar sessão: %w", err)
+	}
+	return nil
+}
+
 // DeleteOld apaga as sessões vencidas ou revogadas há mais de
 // session.Retention (LGPD) e devolve quantas apagou. Uma sessão do app vence
 // no prazo máximo ou quando o token de renovação vence sem uso.
