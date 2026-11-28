@@ -27,7 +27,7 @@ onde vale e como conferir. Quem revisa um PR usa este registro
 | 0016 | [Dados pessoais: guardar pouco e apagar cedo (LGPD)](0016-dados-pessoais-lgpd.md)              | aceita | 2026-11-25 |
 | 0017 | [Antifraude dos carimbos vai para revisão manual](0017-antifraude-revisao-manual.md)           | aceita | 2026-11-19 |
 | 0018 | [Qualidade barrada no PR](0018-qualidade-no-ci.md)                                             | aceita | 2026-11-25 |
-| 0019 | [O cadastro pede CPF ou passaporte](0019-documento-no-cadastro.md)                             | aceita | 2026-11-28 |
+| 0019 | [O cadastro pede o CPF](0019-cpf-no-cadastro.md)                                               | aceita | 2026-11-28 |
 
 ## Como registrar uma decisão
 
