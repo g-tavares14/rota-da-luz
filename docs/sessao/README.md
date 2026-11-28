@@ -67,9 +67,9 @@ conta ligada ao destino, na mesma transação da confirmação:
 
 - Destino é celular: procura `accounts.phone`. Destino é e-mail: procura
   `accounts.email`. Não achou: cria a conta só com aquele campo.
-- `profile_complete` começa `false`. Quem liga para `true` é o cadastro
-  (nome, documento, contato de emergência e modo de fazer a rota), que terá a
-  própria especificação.
+- `profile_complete` começa `false`. Quem liga para `true` é o
+  [cadastro](../cadastro/README.md) (nome, CPF, contato de emergência e modo
+  de fazer a rota).
 - Quem entra uma vez pelo celular e outra pelo e-mail fica com **duas
   contas**. Juntar os dois destinos numa conta só (o perfil ganha "adicionar
   e-mail") fica para depois; até lá, a tela Entrar continua sugerindo o
@@ -468,7 +468,7 @@ não em variáveis de ambiente.
 ## 9. Fora deste escopo
 
 - O cadastro (o que faz `profile_complete` virar `true`) e a rota que devolve
-  o perfil.
+  o perfil: estão na [especificação do cadastro](../cadastro/README.md).
 - Juntar celular e e-mail na mesma conta.
 - "Esqueci a senha" e a tela de usuários no painel; papéis e permissões.
 - Tela "seus aparelhos" para derrubar outras sessões.
