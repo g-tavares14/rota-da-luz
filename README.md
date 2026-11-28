@@ -8,12 +8,13 @@ automaticamente em cada cidade para o certificado no fim.
 
 ## Pastas
 
-| Pasta     | O que tem                                       |
-| --------- | ----------------------------------------------- |
-| `app/`    | App do peregrino em Flutter (Android e iOS)     |
-| `painel/` | Painel web da associação (React + TypeScript)   |
-| `api/`    | API em Go com PostgreSQL/PostGIS                |
-| `docs/`   | Especificações e diagramas antes de implementar |
+| Pasta            | O que tem                                       |
+| ---------------- | ----------------------------------------------- |
+| `app/`           | App do peregrino em Flutter (Android e iOS)     |
+| `painel/`        | Painel web da associação (React + TypeScript)   |
+| `api/`           | API em Go com PostgreSQL/PostGIS                |
+| `docs/`          | Especificações e diagramas antes de implementar |
+| `docs/decisoes/` | Histórico das principais decisões (ADR)         |
 
 ## Rodar o app
 
