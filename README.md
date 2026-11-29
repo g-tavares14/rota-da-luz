@@ -47,6 +47,7 @@ O app publicado (release) exige o `API_URL` e só aceita HTTPS.
 app/lib/
   main.dart                ponto de entrada
   app.dart                 tema, idioma (pt-BR) e navegação
+  api/                     endereço da API, cliente HTTP e erros
   tema/                    tokens de design: cores, fontes e medidas
   navegacao/               rotas (go_router) e barra de abas com o SOS
   componentes/             peças reutilizáveis
@@ -103,6 +104,21 @@ As telas de carimbos e certificado ainda são só visuais e usam o passaporte de
 exemplo de `app/lib/dados/passaporte_exemplo.dart` (4 de 9 carimbos). A câmera
 e o NFC, o envio para a associação, o PDF e o QR de verificação de verdade vêm
 nas próximas entregas.
+
+### Pedidos à API
+
+O `ClienteApi` (`app/lib/api/cliente_api.dart`) faz os pedidos em JSON. As
+telas ainda não o usam; a primeira é a Entrar, na F1.7. Tudo o que dá errado
+vira uma `FalhaDaApi`, com a `mensagem` pronta para a tela:
+
+- `ErroDaApi`: a API respondeu `{"error": "...", "message": "..."}`. O app
+  decide o que fazer pelo `codigo` (o `error`), nunca pelo texto.
+- `SemResposta`: sem conexão, 20 segundos sem a resposta inteira, ou uma
+  resposta que não é da API (de um proxy ou da página de login de um Wi-Fi).
+
+`passageira` diz se vale tentar de novo depois: sem resposta ou `5xx`. Uma
+falha passageira nunca apaga dados nem tira a pessoa da conta
+([decisão 0013](docs/decisoes/0013-sem-internet-nao-derruba-a-sessao.md)).
 
 ## Painel web da associação
 
