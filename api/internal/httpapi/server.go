@@ -33,6 +33,7 @@ func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profile
 	mux.HandleFunc("POST /v1/sessions/refresh", refreshSession(sessions, log))
 	mux.HandleFunc("DELETE /v1/sessions/current", requireApp(sessions, log, logout(sessions, log)))
 	mux.HandleFunc("GET /v1/me", requireApp(sessions, log, me(profiles, log)))
+	mux.HandleFunc("PUT /v1/me/profile", requireApp(sessions, log, saveProfile(profiles, log)))
 	return mux
 }
 

@@ -51,6 +51,9 @@ type errorResponse struct {
 	ResendAt          *time.Time `json:"resend_at,omitempty"`
 	RetryAt           *time.Time `json:"retry_at,omitempty"`
 	AttemptsRemaining *int       `json:"attempts_remaining,omitempty"`
+	// Fields tem uma mensagem para cada campo errado do cadastro, pelo nome
+	// do campo no JSON.
+	Fields map[string]string `json:"fields,omitempty"`
 }
 
 // Mensagens de erro (seções 2.3 e 5 da especificação).

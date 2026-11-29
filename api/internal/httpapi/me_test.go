@@ -57,6 +57,18 @@ type fakeProfiles struct {
 
 	calls      int
 	gotAccount uuid.UUID
+
+	saves        int
+	gotSaveOwner session.AccountDetails
+	gotInput     profile.Input
+}
+
+func (f *fakeProfiles) SaveProfile(_ context.Context, account session.AccountDetails, in profile.Input) (session.AccountDetails, profile.Profile, error) {
+	f.saves++
+	f.gotSaveOwner = account
+	f.gotInput = in
+	account.ProfileComplete = f.err == nil
+	return account, f.profile, f.err
 }
 
 func (f *fakeProfiles) ProfileByAccount(_ context.Context, accountID uuid.UUID) (profile.Profile, error) {

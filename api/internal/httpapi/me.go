@@ -16,6 +16,7 @@ import (
 // *profile.Service cumpre esta interface; nos testes entra um falso.
 type Profiles interface {
 	ProfileByAccount(ctx context.Context, accountID uuid.UUID) (profile.Profile, error)
+	SaveProfile(ctx context.Context, account session.AccountDetails, in profile.Input) (session.AccountDetails, profile.Profile, error)
 }
 
 // meResponse é a conta do app com o perfil do cadastro. Profile é null
