@@ -19,7 +19,7 @@ const testVerificationID = "0b8e7c1e-4d3a-4f6b-9a2c-1d2e3f4a5b6c"
 
 func postConfirmation(t *testing.T, codes Codes, id, body, contentType string) *httptest.ResponseRecorder {
 	t.Helper()
-	router := NewRouter(fakeDB{}, codes, nil, discardLog)
+	router := NewRouter(fakeDB{}, codes, nil, nil, discardLog)
 	req := httptest.NewRequest(http.MethodPost, "/v1/verifications/"+id+"/confirmation", strings.NewReader(body))
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("User-Agent", "RotaDaLuz/1.0 (Android 15)")

@@ -12,7 +12,7 @@ import (
 
 func deleteSession(t *testing.T, sessions AppSessions, authorization string) *httptest.ResponseRecorder {
 	t.Helper()
-	router := NewRouter(fakeDB{}, nil, sessions, discardLog)
+	router := NewRouter(fakeDB{}, nil, sessions, nil, discardLog)
 	req := httptest.NewRequest(http.MethodDelete, "/v1/sessions/current", nil)
 	if authorization != "" {
 		req.Header.Set("Authorization", authorization)
@@ -78,7 +78,7 @@ func TestLogoutDatabaseError(t *testing.T) {
 }
 
 func TestLogoutOnlyAcceptsDELETE(t *testing.T) {
-	router := NewRouter(fakeDB{}, nil, &fakeSessions{}, discardLog)
+	router := NewRouter(fakeDB{}, nil, &fakeSessions{}, nil, discardLog)
 	req := httptest.NewRequest(http.MethodPost, "/v1/sessions/current", nil)
 	req.Header.Set("Authorization", "Bearer "+testTokens(t).Access)
 	rec := httptest.NewRecorder()
