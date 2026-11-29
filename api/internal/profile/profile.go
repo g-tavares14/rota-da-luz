@@ -5,6 +5,11 @@
 // nem para o banco em texto (decisão 0019).
 package profile
 
+import (
+	"errors"
+	"time"
+)
+
 // TravelMode é como a pessoa faz a rota.
 type TravelMode string
 
@@ -31,3 +36,19 @@ type Input struct {
 	EmergencyContact Contact
 	TravelMode       TravelMode
 }
+
+// Stored é o perfil como fica no banco, com o CPF só cifrado e mascarado.
+type Stored struct {
+	FullName string
+	// CPFEncrypted é o que CPFCipher.Encrypt devolveu para a conta.
+	CPFEncrypted []byte
+	// CPFMasked é o que o painel vê.
+	CPFMasked        string
+	EmergencyContact Contact
+	TravelMode       TravelMode
+	// UpdatedAt é a hora da última gravação, pelo relógio do banco.
+	UpdatedAt time.Time
+}
+
+// ErrNotFound é uma conta que ainda não tem perfil.
+var ErrNotFound = errors.New("profile: a conta não tem perfil")

@@ -17,3 +17,4 @@ Nunca edite uma migração que já foi para a `main`: crie outra.
 | `00001_create_verifications.sql`        | tabela dos códigos por SMS/e-mail |
 | `00002_create_accounts_sessions.sql`    | contas do app e sessões           |
 | `00003_add_sessions_access_used_at.sql` | primeiro uso do token de acesso   |
+| `00004_create_profiles.sql`             | perfil do peregrino (cadastro)    |
