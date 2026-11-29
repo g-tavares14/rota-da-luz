@@ -28,12 +28,26 @@ flutter test         # testes
 flutter analyze      # análise estática
 ```
 
+### Endereço da API
+
+Sem nada definido, o app usa a [API rodando no computador](api/README.md):
+`http://10.0.2.2:8080` no emulador Android e `http://localhost:8080` no
+simulador do iPhone. Para usar outro endereço, passe o `API_URL`:
+
+```sh
+flutter run --dart-define=API_URL=http://192.168.0.10:8080   # celular na mesma rede
+flutter build apk --dart-define=API_URL=https://api.exemplo.com.br
+```
+
+O app publicado (release) exige o `API_URL` e só aceita HTTPS.
+
 ## Como o app está organizado
 
 ```
 app/lib/
   main.dart                ponto de entrada
   app.dart                 tema, idioma (pt-BR) e navegação
+  api/                     endereço da API, cliente HTTP e erros
   tema/                    tokens de design: cores, fontes e medidas
   navegacao/               rotas (go_router) e barra de abas com o SOS
   componentes/             peças reutilizáveis
@@ -90,6 +104,21 @@ As telas de carimbos e certificado ainda são só visuais e usam o passaporte de
 exemplo de `app/lib/dados/passaporte_exemplo.dart` (4 de 9 carimbos). A câmera
 e o NFC, o envio para a associação, o PDF e o QR de verificação de verdade vêm
 nas próximas entregas.
+
+### Pedidos à API
+
+O `ClienteApi` (`app/lib/api/cliente_api.dart`) faz os pedidos em JSON. As
+telas ainda não o usam; a primeira é a Entrar, na F1.7. Tudo o que dá errado
+vira uma `FalhaDaApi`, com a `mensagem` pronta para a tela:
+
+- `ErroDaApi`: a API respondeu `{"error": "...", "message": "..."}`. O app
+  decide o que fazer pelo `codigo` (o `error`), nunca pelo texto.
+- `SemResposta`: sem conexão, 20 segundos sem a resposta inteira, ou uma
+  resposta que não é da API (de um proxy ou da página de login de um Wi-Fi).
+
+`passageira` diz se vale tentar de novo depois: sem resposta ou `5xx`. Uma
+falha passageira nunca apaga dados nem tira a pessoa da conta
+([decisão 0013](docs/decisoes/0013-sem-internet-nao-derruba-a-sessao.md)).
 
 ## Painel web da associação
 
