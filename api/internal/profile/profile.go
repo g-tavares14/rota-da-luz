@@ -37,6 +37,16 @@ type Input struct {
 	TravelMode       TravelMode
 }
 
+// Profile é o perfil como volta para o dono da conta, com o CPF inteiro.
+// Nenhuma outra resposta da API pode usar este tipo (decisão 0019).
+type Profile struct {
+	// Input é o cadastro já normalizado.
+	Input
+	CPFMasked string
+	// UpdatedAt é a hora da última gravação, pelo relógio do banco.
+	UpdatedAt time.Time
+}
+
 // Stored é o perfil como fica no banco, com o CPF só cifrado e mascarado.
 type Stored struct {
 	FullName string
