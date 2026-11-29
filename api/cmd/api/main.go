@@ -23,9 +23,9 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/migrations"
 )
 
-// cleanupInterval é de quanto em quanto tempo as verificações e as sessões
-// velhas são apagadas. Com a retenção de 24 h das verificações, nada fica
-// mais de 25 h no banco.
+// cleanupInterval é de quanto em quanto tempo as verificações, as sessões e
+// as contas velhas são apagadas. Com a retenção de 24 h das verificações,
+// nenhuma fica mais de 25 h no banco.
 const cleanupInterval = time.Hour
 
 func main() {
@@ -95,6 +95,7 @@ func run(log *slog.Logger) error {
 	go cleanupLoop(ctx, log, map[string]cleaner{
 		"verificações": repo,
 		"sessões":      sessions,
+		"contas":       postgres.NewAccounts(db),
 	})
 
 	router := httpapi.NewRouter(

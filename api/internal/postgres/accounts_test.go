@@ -129,3 +129,97 @@ func TestRefreshDoesNotWaitForAccount(t *testing.T) {
 		t.Errorf("a renovação esperou pela conta: %v", err)
 	}
 }
+
+func TestAccountsDeleteOld(t *testing.T) {
+	pool := testPool(t)
+	profiles := NewProfiles(pool)
+	ctx := context.Background()
+
+	unused := openAccount(t, pool, "+5512991234567")
+	almost := openAccount(t, pool, "+5512991234568")
+	active := openAccount(t, pool, "+5512991234569")
+	for _, account := range []uuid.UUID{unused, almost, active} {
+		if _, err := profiles.Save(ctx, account, storedProfile(t, account)); err != nil {
+			t.Fatalf("Save: %v", err)
+		}
+	}
+	setLastSeen(t, pool, unused, "2 years 1 minute")
+	setLastSeen(t, pool, almost, "1 year 11 months")
+
+	deleted, err := NewAccounts(pool).DeleteOld(ctx)
+	if err != nil {
+		t.Fatalf("DeleteOld: %v", err)
+	}
+	if deleted != 1 {
+		t.Errorf("apagou %d contas, esperado 1", deleted)
+	}
+
+	// Da conta parada não sobra nada; as outras ficam inteiras.
+	for _, tc := range []struct {
+		name    string
+		account uuid.UUID
+		want    int
+	}{
+		{"sem uso há 2 anos", unused, 0},
+		{"sem uso há 1 ano e 11 meses", almost, 1},
+		{"em uso", active, 1},
+	} {
+		for _, query := range []string{
+			`SELECT count(*) FROM accounts WHERE id = $1::uuid`,
+			`SELECT count(*) FROM profiles WHERE account_id = $1::uuid`,
+			`SELECT count(*) FROM sessions WHERE account_id = $1::uuid`,
+		} {
+			if n := countRows(t, pool, query, tc.account.String()); n != tc.want {
+				t.Errorf("%s: %s = %d, esperado %d", tc.name, query, n, tc.want)
+			}
+		}
+	}
+}
+
+func TestAccountsDeleteOldKeepsReturningAccount(t *testing.T) {
+	// A pessoa volta depois de 2 anos, bem na hora da limpeza: a limpeza
+	// espera e vê que a conta voltou a ser usada.
+	pool := testPool(t)
+	account := openAccount(t, pool, "+5512991234567")
+	setLastSeen(t, pool, account, "3 years")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("Begin: %v", err)
+	}
+	defer tx.Rollback(context.Background())
+	if _, err := tx.Exec(ctx, touchAccountByPhone, "+5512991234567", time.Now()); err != nil {
+		t.Fatalf("marcar o uso: %v", err)
+	}
+
+	type result struct {
+		deleted int64
+		err     error
+	}
+	done := make(chan result, 1)
+	go func() {
+		deleted, err := NewAccounts(pool).DeleteOld(ctx)
+		done <- result{deleted, err}
+	}()
+	// Espera a limpeza parar na trava da conta.
+	for countRows(t, pool, `
+		SELECT count(*) FROM pg_stat_activity
+		WHERE wait_event_type = 'Lock' AND query LIKE '%DELETE FROM accounts%' AND pid <> pg_backend_pid()`) == 0 {
+		if ctx.Err() != nil {
+			t.Fatal("a limpeza não esperou pela conta travada")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+
+	if got := <-done; got.err != nil || got.deleted != 0 {
+		t.Errorf("DeleteOld = %d, %v; esperado nenhuma conta apagada", got.deleted, got.err)
+	}
+	if !seenNow(t, pool, account) {
+		t.Error("a conta que voltou a ser usada foi apagada")
+	}
+}
