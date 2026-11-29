@@ -14,7 +14,7 @@ import (
 
 func postRefresh(t *testing.T, sessions AppSessions, body, contentType string) *httptest.ResponseRecorder {
 	t.Helper()
-	router := NewRouter(fakeDB{}, nil, sessions, discardLog)
+	router := NewRouter(fakeDB{}, nil, sessions, nil, discardLog)
 	req := httptest.NewRequest(http.MethodPost, "/v1/sessions/refresh", strings.NewReader(body))
 	req.Header.Set("Content-Type", contentType)
 	rec := httptest.NewRecorder()

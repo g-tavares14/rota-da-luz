@@ -16,15 +16,16 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/email"
 	"github.com/g-tavares14/rota-da-luz/api/internal/httpapi"
 	"github.com/g-tavares14/rota-da-luz/api/internal/postgres"
+	"github.com/g-tavares14/rota-da-luz/api/internal/profile"
 	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 	"github.com/g-tavares14/rota-da-luz/api/internal/sms"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
 	"github.com/g-tavares14/rota-da-luz/api/migrations"
 )
 
-// cleanupInterval é de quanto em quanto tempo as verificações e as sessões
-// velhas são apagadas. Com a retenção de 24 h das verificações, nada fica
-// mais de 25 h no banco.
+// cleanupInterval é de quanto em quanto tempo as verificações, as sessões e
+// as contas velhas são apagadas. Com a retenção de 24 h das verificações,
+// nenhuma fica mais de 25 h no banco.
 const cleanupInterval = time.Hour
 
 func main() {
@@ -47,6 +48,14 @@ func run(log *slog.Logger) error {
 	log = log.With(slog.String("env", cfg.Env))
 	if cfg.RandomCodeSecret {
 		log.Warn("CODE_SECRET vazia: usando uma chave sorteada agora; os códigos pedidos antes de reiniciar a API não valem mais")
+	}
+
+	if cfg.DevCPFKey {
+		log.Warn("CPF_KEY vazia: usando a chave fixa de desenvolvimento para cifrar os CPFs")
+	}
+	cpfCipher, err := profile.NewCPFCipher(cfg.CPFKey)
+	if err != nil {
+		return err
 	}
 
 	db, err := postgres.Connect(ctx, cfg.DatabaseURL)
@@ -86,9 +95,16 @@ func run(log *slog.Logger) error {
 	go cleanupLoop(ctx, log, map[string]cleaner{
 		"verificações": repo,
 		"sessões":      sessions,
+		"contas":       postgres.NewAccounts(db),
 	})
 
-	router := httpapi.NewRouter(db, codes, session.NewService(sessions, log), log)
+	router := httpapi.NewRouter(
+		db,
+		codes,
+		session.NewService(sessions, log),
+		profile.NewService(postgres.NewProfiles(db), cpfCipher, log),
+		log,
+	)
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
 }
 

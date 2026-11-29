@@ -119,6 +119,9 @@ func (r *Sessions) RefreshApp(
 			if err != nil {
 				return err
 			}
+			if err := markAccountSeen(ctx, tx, acc.ID, now); err != nil {
+				return err
+			}
 			account = acc
 		case session.RefreshRevoke:
 			if err := revokeSession(ctx, tx, stored.ID, session.RevokedRefreshReuse, now); err != nil {
@@ -201,6 +204,24 @@ func rotateAppSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, next session
 		return expiry, fmt.Errorf("trocar tokens: %w", err)
 	}
 	return expiry, nil
+}
+
+// markAccountSeen grava o uso da conta, para a limpeza das contas paradas.
+//
+// Se a conta estiver travada, segue sem gravar. A confirmação do código
+// trava a conta e depois as sessões dela; a renovação já travou a sessão, e
+// esperar pela conta daria um deadlock entre as duas. Quem costuma travar a
+// conta é a própria confirmação, que também grava o uso, e perder uma
+// renovação não faz diferença num prazo de 2 anos.
+func markAccountSeen(ctx context.Context, tx pgx.Tx, id uuid.UUID, now time.Time) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE accounts SET last_seen_at = $2
+		WHERE id = (SELECT id FROM accounts WHERE id = $1::uuid FOR NO KEY UPDATE SKIP LOCKED)`,
+		id.String(), now)
+	if err != nil {
+		return fmt.Errorf("gravar uso da conta: %w", err)
+	}
+	return nil
 }
 
 // revokeSession derruba a sessão com o motivo.

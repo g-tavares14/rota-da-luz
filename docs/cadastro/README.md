@@ -5,9 +5,11 @@ Especificação do comportamento antes da implementação. Continua a
 `profile_complete = false`; aqui fica o que o peregrino preenche para ela
 ficar completa. Os diagramas UML estão em [diagramas.md](diagramas.md).
 
-**Estado:** especificação. A tela já existe só visual
-(`app/lib/telas/entrada/tela_cadastro.dart`, passo 1 de 3). A API entra na
-F1.5 (`PUT /v1/me/profile`) e o app passa a salvar na F1.10.
+**Estado:** implementada na API (F1.5): as regras dos campos (seção 1), o CPF
+cifrado (2.2), o banco (6), `PUT /v1/me/profile` e o perfil no `GET /v1/me`
+(7), a `CPF_KEY` (8) e a limpeza das contas sem uso (5). Falta o app: a tela
+existe só visual (`app/lib/telas/entrada/tela_cadastro.dart`, passo 1 de 3) e
+passa a salvar na F1.10.
 
 **Nomes:** rotas, campos do JSON, valores, tabelas e variáveis de ambiente
 aparecem já em inglês, como ficam na `api/` (regra do `CLAUDE.md`). O texto e
@@ -43,8 +45,15 @@ obrigatórios.
 - O nome fica como a pessoa digitou, só sem espaços nas pontas e com espaços
   repetidos trocados por um. Letras de qualquer alfabeto, com acento, valem.
   A API não muda maiúsculas: "Ana Paula de Souza" sai assim no certificado.
-- O CPF é guardado só com os 11 números (`52998224725`), com ou sem pontos e
-  hífen na entrada.
+- Cada uma das 2 palavras do nome precisa de uma letra: em "Ana -", o hífen
+  não é sobrenome. O apóstrofo curvo (`’`), que o teclado do iPhone escreve
+  sozinho, vale como o reto. Se o nome tem um símbolo e também uma palavra só,
+  a mensagem é a do símbolo.
+- O nome do contato recusa também caracteres invisíveis (de controle), com a
+  mesma mensagem dos números.
+- O CPF é guardado só com os 11 números (`52998224725`), com ou sem pontos,
+  hífen e espaços na entrada. Qualquer outro caractere, como uma letra, dá "O
+  CPF tem 11 números."
 - O celular vai para E.164 (`+5512998765432`), como o do login.
 - A API confere tudo de novo. O app confere antes, com as mesmas regras e
   mensagens (seção 7), para a pessoa não esperar a rede para ver um erro.
@@ -203,7 +212,12 @@ regras; `200` volta ao Perfil. Editar também pede internet nesta versão.
   `created_at`, `updated_at`. Os tamanhos e o formato E.164 também viram
   `CHECK`, como nas outras tabelas.
 - `accounts` ganha `last_seen_at`, gravado na confirmação do código e na
-  renovação (as escritas que já existem), para o prazo de 2 anos.
+  renovação (as escritas que já existem), para o prazo de 2 anos. As contas
+  que já existiam contam como usadas no dia da migração.
+- A renovação não espera se a conta estiver travada, e aí não grava o
+  `last_seen_at`. A confirmação trava a conta e depois as sessões dela, e a
+  renovação faz o contrário: se esperasse, as duas poderiam travar uma à
+  outra. Perder uma renovação não faz diferença num prazo de 2 anos.
 - O `PUT` grava numa transação só: `INSERT ... ON CONFLICT (account_id) DO
 UPDATE` no perfil e `profile_complete = true` na conta. O CPF é
   cifrado antes, na camada do cadastro; o banco nunca recebe o número em
@@ -288,7 +302,9 @@ Os outros erros são os de sempre: `400 invalid_request` (JSON quebrado),
 ### `GET /v1/me`
 
 Ganha `profile` ao lado de `account`, no formato acima, ou `null` enquanto a
-conta não tem perfil.
+conta não tem perfil. Se o perfil existe e não dá para ler (banco fora, ou o
+CPF não abre com a `CPF_KEY`), a resposta é `500 internal_error`, e não
+`null`: o app não pode pedir de novo um cadastro que já foi feito.
 
 ## 8. Configuração
 

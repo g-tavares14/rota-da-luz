@@ -56,7 +56,7 @@ func (r *Verifications) ConfirmAppLogin(
 			return nil
 		}
 
-		account, err = findOrCreateAccount(ctx, tx, decided.Channel, decided.Destination)
+		account, err = findOrCreateAccount(ctx, tx, decided.Channel, decided.Destination, now)
 		if err != nil {
 			return err
 		}
@@ -103,21 +103,21 @@ func saveAttempt(ctx context.Context, tx pgx.Tx, v verification.Verification, no
 	return nil
 }
 
-// Encontrar ou criar a conta pelo celular ou pelo e-mail. Uma consulta para
-// cada coluna, sem montar SQL. O FOR UPDATE na conta faz duas confirmações
-// da mesma conta criarem as sessões uma de cada vez, para o limite de
-// sessões por conta valer.
+// Encontrar ou criar a conta pelo celular ou pelo e-mail e marcar o uso
+// dela. Uma consulta para cada coluna, sem montar SQL. O UPDATE trava a
+// conta: duas confirmações dela criam as sessões uma de cada vez, para o
+// limite de sessões por conta valer.
 const (
 	insertAccountByPhone = `INSERT INTO accounts (id, phone) VALUES ($1::uuid, $2) ON CONFLICT (phone) DO NOTHING`
-	selectAccountByPhone = `SELECT id::text, profile_complete FROM accounts WHERE phone = $1 FOR UPDATE`
+	touchAccountByPhone  = `UPDATE accounts SET last_seen_at = $2 WHERE phone = $1 RETURNING id::text, profile_complete`
 	insertAccountByEmail = `INSERT INTO accounts (id, email) VALUES ($1::uuid, $2) ON CONFLICT (email) DO NOTHING`
-	selectAccountByEmail = `SELECT id::text, profile_complete FROM accounts WHERE email = $1 FOR UPDATE`
+	touchAccountByEmail  = `UPDATE accounts SET last_seen_at = $2 WHERE email = $1 RETURNING id::text, profile_complete`
 )
 
-func findOrCreateAccount(ctx context.Context, tx pgx.Tx, channel verification.Channel, destination string) (session.Account, error) {
-	insert, selectAccount := insertAccountByPhone, selectAccountByPhone
+func findOrCreateAccount(ctx context.Context, tx pgx.Tx, channel verification.Channel, destination string, now time.Time) (session.Account, error) {
+	insert, touch := insertAccountByPhone, touchAccountByPhone
 	if channel == verification.ChannelEmail {
-		insert, selectAccount = insertAccountByEmail, selectAccountByEmail
+		insert, touch = insertAccountByEmail, touchAccountByEmail
 	}
 	if _, err := tx.Exec(ctx, insert, uuid.NewV4().String(), destination); err != nil {
 		return session.Account{}, fmt.Errorf("criar conta: %w", err)
@@ -125,7 +125,7 @@ func findOrCreateAccount(ctx context.Context, tx pgx.Tx, channel verification.Ch
 
 	var account session.Account
 	var id string
-	if err := tx.QueryRow(ctx, selectAccount, destination).Scan(&id, &account.ProfileComplete); err != nil {
+	if err := tx.QueryRow(ctx, touch, destination, now).Scan(&id, &account.ProfileComplete); err != nil {
 		return account, fmt.Errorf("ler conta: %w", err)
 	}
 	parsed, err := uuid.Parse(id)

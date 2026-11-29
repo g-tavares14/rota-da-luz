@@ -61,6 +61,12 @@ var DefaultAppPolicy = Policy{
 // antes da limpeza (seção 6).
 const Retention = 30 * 24 * time.Hour
 
+// AccountRetentionYears é quantos anos uma conta sem uso (nenhum código
+// confirmado e nenhuma renovação) fica no banco antes da limpeza, que apaga
+// junto o perfil e as sessões. Dois anos cobrem quem faz a rota uma vez por
+// ano (seção 5 da especificação do cadastro).
+const AccountRetentionYears = 2
+
 // RevokedReason é por que uma sessão foi derrubada (seção 5).
 type RevokedReason string
 

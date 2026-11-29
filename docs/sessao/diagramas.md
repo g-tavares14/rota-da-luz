@@ -200,6 +200,7 @@ erDiagram
     text phone UK "E.164, pode ser nulo"
     text email UK "minúsculas, pode ser nulo"
     boolean profile_complete "default false"
+    timestamptz last_seen_at "código confirmado ou renovação"
     timestamptz created_at
   }
 

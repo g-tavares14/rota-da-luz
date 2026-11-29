@@ -1,6 +1,8 @@
 package config
 
 import (
+	"bytes"
+	"encoding/base64"
 	"strings"
 	"testing"
 )
@@ -9,6 +11,9 @@ import (
 func lookupFrom(env map[string]string) func(string) string {
 	return func(key string) string { return env[key] }
 }
+
+// testCPFKey é uma CPF_KEY com o tamanho certo.
+var testCPFKey = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, cpfKeyBytes))
 
 func TestLoadFromUsesDefaults(t *testing.T) {
 	env := map[string]string{"DATABASE_URL": "postgres://localhost/test"}
@@ -53,6 +58,38 @@ func TestLoadFromDrawsCodeSecretInDevelopment(t *testing.T) {
 	}
 }
 
+func TestLoadFromFixedCPFKeyInDevelopment(t *testing.T) {
+	env := map[string]string{"DATABASE_URL": "postgres://localhost/test"}
+
+	first, err := LoadFrom(lookupFrom(env))
+	if err != nil {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+	second, _ := LoadFrom(lookupFrom(env))
+
+	if !first.DevCPFKey || first.CPFKey == [cpfKeyBytes]byte{} {
+		t.Error("esperava a chave fixa de desenvolvimento")
+	}
+	// Se mudasse a cada vez, os CPFs já gravados não abririam mais.
+	if first.CPFKey != second.CPFKey {
+		t.Error("a chave de desenvolvimento mudou entre duas subidas")
+	}
+}
+
+func TestLoadFromCPFKeyErrorHidesValue(t *testing.T) {
+	const almostKey = "chave-de-verdade-com-erro-de-digitacao"
+	_, err := LoadFrom(lookupFrom(map[string]string{
+		"DATABASE_URL": "postgres://localhost/test",
+		"CPF_KEY":      almostKey,
+	}))
+	if err == nil {
+		t.Fatal("esperava erro")
+	}
+	if strings.Contains(err.Error(), almostKey) {
+		t.Errorf("o erro mostra a chave: %q", err)
+	}
+}
+
 func TestLoadFromReadsAllVariables(t *testing.T) {
 	env := map[string]string{
 		"APP_ENV":       "development",
@@ -65,6 +102,7 @@ func TestLoadFromReadsAllVariables(t *testing.T) {
 		"SMTP_PASSWORD": "senha-de-teste",
 		"EMAIL_FROM":    "contato@example.com",
 		"CODE_SECRET":   "chave-de-teste",
+		"CPF_KEY":       testCPFKey,
 	}
 
 	cfg, err := LoadFrom(lookupFrom(env))
@@ -82,6 +120,7 @@ func TestLoadFromReadsAllVariables(t *testing.T) {
 		SMTPPassword: "senha-de-teste",
 		EmailFrom:    "contato@example.com",
 		CodeSecret:   "chave-de-teste",
+		CPFKey:       [cpfKeyBytes]byte(bytes.Repeat([]byte{7}, cpfKeyBytes)),
 	}
 	if cfg != want {
 		t.Errorf("cfg = %+v, esperado %+v", cfg, want)
@@ -112,19 +151,35 @@ func TestLoadFromRejects(t *testing.T) {
 			map[string]string{"APP_ENV": "production", "CODE_SECRET": "curta"},
 			"CODE_SECRET",
 		},
+		{"CPF_KEY fora do base64", map[string]string{"CPF_KEY": "não é base64"}, "CPF_KEY"},
+		{
+			"CPF_KEY curta",
+			map[string]string{"CPF_KEY": base64.StdEncoding.EncodeToString(make([]byte, cpfKeyBytes-1))},
+			"CPF_KEY",
+		},
+		{
+			"CPF_KEY comprida",
+			map[string]string{"CPF_KEY": base64.StdEncoding.EncodeToString(make([]byte, cpfKeyBytes+1))},
+			"CPF_KEY",
+		},
+		{
+			"produção sem CPF_KEY",
+			map[string]string{"APP_ENV": "production", "CODE_SECRET": strongSecret, "SMS_PROVIDER": "zenvia"},
+			"CPF_KEY é obrigatória",
+		},
 		{
 			"produção com SMS no log",
-			map[string]string{"APP_ENV": "production", "CODE_SECRET": strongSecret, "SMS_PROVIDER": "console"},
+			map[string]string{"APP_ENV": "production", "CODE_SECRET": strongSecret, "CPF_KEY": testCPFKey, "SMS_PROVIDER": "console"},
 			"só para desenvolvimento",
 		},
 		{
 			"produção com SMS no Mailpit",
-			map[string]string{"APP_ENV": "production", "CODE_SECRET": strongSecret, "SMS_PROVIDER": "mailpit"},
+			map[string]string{"APP_ENV": "production", "CODE_SECRET": strongSecret, "CPF_KEY": testCPFKey, "SMS_PROVIDER": "mailpit"},
 			"só para desenvolvimento",
 		},
 		{
 			"produção sem SMS_PROVIDER",
-			map[string]string{"APP_ENV": "production", "CODE_SECRET": strongSecret},
+			map[string]string{"APP_ENV": "production", "CODE_SECRET": strongSecret, "CPF_KEY": testCPFKey},
 			"SMS_PROVIDER",
 		},
 	}
