@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Para falar com a API. Nos manifestos de debug e profile o Flutter já
+         põe esta permissão; sem ela aqui, só o app publicado ficaria sem
+         internet. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Rota da Luz"
         android:allowBackup="false"
