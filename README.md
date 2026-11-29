@@ -28,6 +28,19 @@ flutter test         # testes
 flutter analyze      # análise estática
 ```
 
+### Endereço da API
+
+Sem nada definido, o app usa a [API rodando no computador](api/README.md):
+`http://10.0.2.2:8080` no emulador Android e `http://localhost:8080` no
+simulador do iPhone. Para usar outro endereço, passe o `API_URL`:
+
+```sh
+flutter run --dart-define=API_URL=http://192.168.0.10:8080   # celular na mesma rede
+flutter build apk --dart-define=API_URL=https://api.exemplo.com.br
+```
+
+O app publicado (release) exige o `API_URL` e só aceita HTTPS.
+
 ## Como o app está organizado
 
 ```
