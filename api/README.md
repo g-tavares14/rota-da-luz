@@ -3,9 +3,11 @@
 API em Go para o app do peregrino e o painel da associação, com PostgreSQL +
 PostGIS. Por enquanto tem a rota de saúde, o pedido do código de entrada
 por SMS ou e-mail, a confirmação dele, que abre a sessão do app, a
-renovação e a saída da sessão e a primeira rota protegida, `GET /v1/me`
+renovação e a saída da sessão, a conta com o perfil (`GET /v1/me`) e o
+cadastro do peregrino (`PUT /v1/me/profile`)
 ([verificação](../docs/verificacao-por-codigo/README.md),
-[sessão](../docs/sessao/README.md)). O login do painel entra nas próximas
+[sessão](../docs/sessao/README.md),
+[cadastro](../docs/cadastro/README.md)). O login do painel entra nas próximas
 entregas.
 
 Usa só a biblioteca padrão para HTTP (`net/http`), `pgx` v5 para o banco,
@@ -100,7 +102,8 @@ gofmt -l .                           # lista arquivos fora do formato
 | `POST /v1/verifications/{id}/confirmation` | confere o código do app e abre a sessão                               |
 | `POST /v1/sessions/refresh`                | troca o token de renovação por um par novo                            |
 | `DELETE /v1/sessions/current`              | encerra a sessão dona do token de acesso (rota protegida)             |
-| `GET /v1/me`                               | devolve a conta dona do token de acesso (rota protegida)              |
+| `GET /v1/me`                               | devolve a conta dona do token, com o perfil (rota protegida)          |
+| `PUT /v1/me/profile`                       | salva o perfil e completa a conta (rota protegida)                    |
 
 ### `POST /v1/verifications`
 
@@ -238,14 +241,66 @@ Resposta `200`, com `Cache-Control: no-store`:
     "id": "5f1c...",
     "phone": "+5512991234567",
     "email": null,
-    "profile_complete": false
+    "profile_complete": true
+  },
+  "profile": {
+    "full_name": "Ana Paula Ribeiro",
+    "cpf": "52998224725",
+    "cpf_masked": "•••.982.247-••",
+    "emergency_contact": {
+      "name": "Marcos (irmão)",
+      "phone": "+5512998765432"
+    },
+    "travel_mode": "walk",
+    "updated_at": "2027-03-10T09:05:00Z"
   }
 }
 ```
 
 A conta nasce do destino que recebeu o código, então vem com `phone` (em
-E.164) ou com `email`, e o outro é `null`. O perfil do cadastro entra nesta
-resposta quando existir.
+E.164) ou com `email`, e o outro é `null`. `profile` é `null` enquanto a
+conta não tem perfil. O CPF inteiro só volta aqui e no `PUT`, para o dono da
+conta. Um perfil que não dá para ler (banco fora, ou `CPF_KEY` trocada)
+responde `500 internal_error`, nunca `null`.
+
+### `PUT /v1/me/profile`
+
+```json
+{
+  "full_name": "Ana Paula Ribeiro",
+  "cpf": "529.982.247-25",
+  "emergency_contact": { "name": "Marcos (irmão)", "phone": "(12) 99876-5432" },
+  "travel_mode": "walk"
+}
+```
+
+Todos os campos são obrigatórios; `travel_mode` é `walk` ou `bike`. Troca o
+perfil inteiro, no primeiro cadastro e na edição, e liga
+`profile_complete`. Repetir o pedido dá no mesmo. Resposta `200` no formato
+do `GET /v1/me`.
+
+O CPF fica no banco só cifrado (AES-256-GCM, com a `CPF_KEY`) e mascarado.
+Nada do perfil vai para o log.
+
+| HTTP | `error`                  | Quando                                                       |
+| ---- | ------------------------ | ------------------------------------------------------------ |
+| 400  | `invalid_request`        | JSON quebrado                                                |
+| 415  | `unsupported_media_type` | o corpo não veio como `application/json`                     |
+| 422  | `invalid_profile`        | um ou mais campos errados, com uma mensagem cada em `fields` |
+
+```json
+{
+  "error": "invalid_profile",
+  "message": "Confira os campos marcados.",
+  "fields": {
+    "cpf": "Esse CPF não existe. Confira os números.",
+    "emergency_contact.phone": "Use o celular de outra pessoa, não o seu."
+  }
+}
+```
+
+As regras e as mensagens de cada campo estão na
+[especificação](../docs/cadastro/README.md#7-api).
 
 ## Como a API está organizada
 
@@ -256,7 +311,8 @@ api/
     config/                lê as variáveis de ambiente
     verification/          regras do código: destino, sorteio, HMAC, limites, envio e confirmação
     session/               tokens opacos, prazos, renovação e saída das sessões do app
-    postgres/              pool pgx, migrações e as tabelas verifications, accounts e sessions
+    profile/               cadastro: regras dos campos, CPF cifrado e perfil
+    postgres/              pool pgx, migrações e as tabelas verifications, accounts, sessions e profiles
     email/                 envio por SMTP (go-mail)
     sms/                   SMS falsos: no log e no Mailpit
     httpapi/               rotas e servidor (desligamento gracioso)
@@ -267,9 +323,12 @@ api/
 
 O pacote se chama `httpapi` para não colidir com o `net/http`. As rotas
 recebem o banco e os serviços por interfaces (`DBChecker`, `Codes`,
-`AppSessions`), e o `verification.Service` e o `session.Service` recebem o
-repositório (e os enviadores) do mesmo jeito, assim os testes usam falsos
-sem rede nem banco.
+`AppSessions`, `Profiles`), e o `verification.Service`, o `session.Service` e
+o `profile.Service` recebem o repositório (e os enviadores) do mesmo jeito,
+assim os testes usam falsos sem rede nem banco.
 
-Uma tarefa dentro da API apaga a cada hora as verificações com mais de 24
-horas e as sessões vencidas ou revogadas há mais de 30 dias (LGPD).
+Uma tarefa dentro da API apaga a cada hora (LGPD):
+
+- as verificações com mais de 24 horas;
+- as sessões vencidas ou revogadas há mais de 30 dias;
+- as contas sem uso há 2 anos, com o perfil e as sessões.

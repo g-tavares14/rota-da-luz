@@ -302,8 +302,8 @@ Uma tabela de sessões para o app e o painel, com uma coluna para cada tipo de
 dono:
 
 - `accounts`: `id`, `phone` (único, pode ser nulo), `email` (único, pode ser
-  nulo), `profile_complete`, `created_at`. `CHECK` de que tem celular ou
-  e-mail.
+  nulo), `profile_complete`, `last_seen_at` (código confirmado ou renovação),
+  `created_at`. `CHECK` de que tem celular ou e-mail.
 - `panel_users`: `id`, `name`, `email` (único), `phone`, `password_hash`,
   `created_at`, `disabled_at`.
 - `sessions`: `id`, `audience` (`app` ou `panel`), `account_id` ou
@@ -327,7 +327,9 @@ auditoria do painel.
 A tarefa que já roda a cada hora na API passa a apagar também:
 
 - sessões vencidas ou revogadas há mais de **30 dias**;
-- tentativas de login do painel com mais de **90 dias**.
+- tentativas de login do painel com mais de **90 dias**;
+- contas sem uso há **2 anos**, com o perfil e as sessões
+  ([cadastro](../cadastro/README.md), seção 5).
 
 Apagar uma conta revoga as sessões dela na mesma transação.
 
