@@ -3,6 +3,8 @@ package config
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
@@ -47,7 +49,16 @@ type Config struct {
 	// RandomCodeSecret diz que CODE_SECRET estava vazia e a chave foi
 	// sorteada agora (só em desenvolvimento).
 	RandomCodeSecret bool
+	// CPFKey é a chave que cifra os CPFs. Segredo: fica fora do banco, e
+	// sem ela os CPFs guardados não abrem mais.
+	CPFKey [cpfKeyBytes]byte
+	// DevCPFKey diz que CPF_KEY estava vazia e vale a chave fixa de
+	// desenvolvimento.
+	DevCPFKey bool
 }
+
+// cpfKeyBytes é o tamanho da chave dos CPFs (AES-256).
+const cpfKeyBytes = 32
 
 // Valores usados quando a variável de ambiente não está definida.
 const (
@@ -93,6 +104,14 @@ func LoadFrom(lookup func(string) string) (Config, error) {
 	}
 	cfg.SMTPPort = port
 
+	if cpfKey := lookup("CPF_KEY"); cpfKey != "" {
+		if cfg.CPFKey, err = parseCPFKey(cpfKey); err != nil {
+			return Config{}, err
+		}
+	} else {
+		cfg.DevCPFKey = true
+	}
+
 	if cfg.Env == EnvProduction {
 		err = checkProduction(cfg)
 	} else {
@@ -114,6 +133,12 @@ func fillDevelopmentDefaults(cfg *Config) error {
 		cfg.CodeSecret = rand.Text() + rand.Text()
 		cfg.RandomCodeSecret = true
 	}
+	if cfg.DevCPFKey {
+		// Esta não pode ser sorteada como a de cima: os CPFs gravados antes
+		// de reiniciar a API não abririam mais. Como é pública, só serve no
+		// computador.
+		cfg.CPFKey = sha256.Sum256([]byte("rota-da-luz: chave dos CPFs só para desenvolvimento"))
+	}
 	if cfg.SMSProvider != SMSConsole && cfg.SMSProvider != SMSMailpit {
 		return fmt.Errorf("config: SMS_PROVIDER=%q, use %q ou %q", cfg.SMSProvider, SMSConsole, SMSMailpit)
 	}
@@ -126,12 +151,25 @@ func checkProduction(cfg Config) error {
 	if len(cfg.CodeSecret) < minProdSecretBytes {
 		return fmt.Errorf("config: em produção, CODE_SECRET precisa de pelo menos %d bytes aleatórios", minProdSecretBytes)
 	}
+	if cfg.DevCPFKey {
+		return fmt.Errorf("config: em produção, CPF_KEY é obrigatória: %d bytes aleatórios em base64", cpfKeyBytes)
+	}
 	switch cfg.SMSProvider {
 	case SMSConsole, SMSMailpit:
 		return fmt.Errorf("config: SMS_PROVIDER=%q é só para desenvolvimento; ainda não há provedor de SMS para produção", cfg.SMSProvider)
 	default:
 		return fmt.Errorf("config: SMS_PROVIDER=%q desconhecido", cfg.SMSProvider)
 	}
+}
+
+// parseCPFKey lê a chave dos CPFs em base64. O erro não mostra o valor, que
+// pode ser a chave de verdade com um erro de digitação.
+func parseCPFKey(text string) ([cpfKeyBytes]byte, error) {
+	key, err := base64.StdEncoding.DecodeString(text)
+	if err != nil || len(key) != cpfKeyBytes {
+		return [cpfKeyBytes]byte{}, fmt.Errorf("config: CPF_KEY precisa ter %d bytes em base64 (openssl rand -base64 %d)", cpfKeyBytes, cpfKeyBytes)
+	}
+	return [cpfKeyBytes]byte(key), nil
 }
 
 func valueOrDefault(value, fallback string) string {

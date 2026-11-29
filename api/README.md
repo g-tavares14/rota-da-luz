@@ -74,11 +74,13 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 | `SMTP_PASSWORD` | vazio                                        | senha do SMTP (segredo)                                    |
 | `EMAIL_FROM`    | `Rota da Luz <nao-responda@rotadaluz.local>` | remetente dos e-mails                                      |
 | `CODE_SECRET`   | sorteada ao subir                            | chave do HMAC dos códigos (segredo)                        |
+| `CPF_KEY`       | fixa, só para desenvolvimento                | chave dos CPFs: 32 bytes em base64 (segredo)               |
 
-Em `production` a API não sobe com o SMS falso nem sem uma `CODE_SECRET` de
-pelo menos 32 bytes, e exige TLS no SMTP. Ainda não existe provedor de SMS de
-verdade (a Zenvia entra depois), então por enquanto ela só roda em
-`development`.
+Em `production` a API não sobe com o SMS falso, sem uma `CODE_SECRET` de
+pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP. A `CPF_KEY`
+não pode se perder: sem ela, os CPFs guardados não abrem mais. Ainda não
+existe provedor de SMS de verdade (a Zenvia entra depois), então por enquanto
+ela só roda em `development`.
 
 ## Testes e checagens
 
