@@ -12,11 +12,16 @@ func lookupFrom(env map[string]string) func(string) string {
 	return func(key string) string { return env[key] }
 }
 
+// devEnv é o mínimo para subir no computador.
+func devEnv() map[string]string {
+	return map[string]string{"APP_ENV": "development", "DATABASE_URL": "postgres://localhost/test"}
+}
+
 // testCPFKey é uma CPF_KEY com o tamanho certo.
 var testCPFKey = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, cpfKeyBytes))
 
 func TestLoadFromUsesDefaults(t *testing.T) {
-	env := map[string]string{"DATABASE_URL": "postgres://localhost/test"}
+	env := devEnv()
 
 	cfg, err := LoadFrom(lookupFrom(env))
 	if err != nil {
@@ -42,7 +47,7 @@ func TestLoadFromUsesDefaults(t *testing.T) {
 }
 
 func TestLoadFromDrawsCodeSecretInDevelopment(t *testing.T) {
-	env := map[string]string{"DATABASE_URL": "postgres://localhost/test"}
+	env := devEnv()
 
 	first, err := LoadFrom(lookupFrom(env))
 	if err != nil {
@@ -59,7 +64,7 @@ func TestLoadFromDrawsCodeSecretInDevelopment(t *testing.T) {
 }
 
 func TestLoadFromFixedCPFKeyInDevelopment(t *testing.T) {
-	env := map[string]string{"DATABASE_URL": "postgres://localhost/test"}
+	env := devEnv()
 
 	first, err := LoadFrom(lookupFrom(env))
 	if err != nil {
@@ -78,10 +83,9 @@ func TestLoadFromFixedCPFKeyInDevelopment(t *testing.T) {
 
 func TestLoadFromCPFKeyErrorHidesValue(t *testing.T) {
 	const almostKey = "chave-de-verdade-com-erro-de-digitacao"
-	_, err := LoadFrom(lookupFrom(map[string]string{
-		"DATABASE_URL": "postgres://localhost/test",
-		"CPF_KEY":      almostKey,
-	}))
+	env := devEnv()
+	env["CPF_KEY"] = almostKey
+	_, err := LoadFrom(lookupFrom(env))
 	if err == nil {
 		t.Fatal("esperava erro")
 	}
@@ -128,7 +132,7 @@ func TestLoadFromReadsAllVariables(t *testing.T) {
 }
 
 func TestLoadFromRejects(t *testing.T) {
-	base := map[string]string{"DATABASE_URL": "postgres://localhost/test"}
+	base := devEnv()
 	strongSecret := strings.Repeat("x", minProdSecretBytes)
 
 	cases := []struct {
@@ -136,7 +140,8 @@ func TestLoadFromRejects(t *testing.T) {
 		env     map[string]string
 		wantErr string
 	}{
-		{"sem DATABASE_URL", map[string]string{}, "DATABASE_URL"},
+		{"sem DATABASE_URL", map[string]string{"DATABASE_URL": ""}, "DATABASE_URL"},
+		{"sem APP_ENV", map[string]string{"APP_ENV": ""}, "APP_ENV não definida"},
 		{"APP_ENV desconhecido", map[string]string{"APP_ENV": "prod"}, "APP_ENV"},
 		{"SMTP_PORT não numérica", map[string]string{"SMTP_PORT": "abc"}, "SMTP_PORT"},
 		{"SMTP_PORT fora do intervalo", map[string]string{"SMTP_PORT": "70000"}, "SMTP_PORT"},
@@ -187,10 +192,8 @@ func TestLoadFromRejects(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			env := map[string]string{}
-			if c.name != "sem DATABASE_URL" {
-				for k, v := range base {
-					env[k] = v
-				}
+			for k, v := range base {
+				env[k] = v
 			}
 			for k, v := range c.env {
 				env[k] = v
