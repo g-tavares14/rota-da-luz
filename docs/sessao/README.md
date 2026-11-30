@@ -13,8 +13,8 @@ protegidas do app, com `GET /v1/me` (seção 7), a renovação com troca
 `DELETE /v1/sessions/current`). No app, a confirmação do código guarda o
 par no `flutter_secure_storage` e o app reabre logado (3.3, em
 `app/lib/sessao/`), e o `ClienteDaSessao` renova o par sozinho e segue a
-regra de sem internet (3.4). Faltam o login do painel e, no app, a saída
-(3.6).
+regra de sem internet (3.4), e o Perfil tem "Sair deste celular" (3.6).
+Falta o login do painel.
 
 **Nomes:** rotas, campos do JSON, valores, tabelas e variáveis de ambiente
 aparecem já em inglês, como ficam na `api/` (regra do `CLAUDE.md`). O texto e
@@ -213,9 +213,18 @@ Decisões tomadas na implementação (`app/lib/sessao/cliente_da_sessao.dart`):
   (`logout`) e responde `204`. O app apaga os tokens mesmo que o pedido falhe
   por falta de rede: sair tem que funcionar offline, e a sessão esquecida vence
   sozinha em 90 dias.
-- A tela Perfil ainda não tem "Sair". Sugestão (não decidida no design): "Sair
-  deste celular" no fim do Perfil, com confirmação, avisando que o pacote
-  offline continua baixado.
+- No app, "Sair deste celular" fica no fim do Perfil, com confirmação,
+  avisando que o pacote offline continua baixado. Ainda não está no desenho
+  das telas.
+
+Decisões tomadas na implementação (`ClienteDaSessao.sair`):
+
+- O app espera a resposta do `DELETE` por até 5 segundos e, com ou sem ela,
+  apaga os tokens e a cópia do perfil e volta para Boas-vindas. Com sinal
+  fraco, a pessoa não fica presa esperando a API.
+- Com o token de acesso já vencido, o app não renova só para sair: apaga e
+  deixa a sessão vencer sozinha. Renovar para depois revogar gastaria rede
+  e trocaria o par à toa.
 
 ## 4. Login do painel
 
