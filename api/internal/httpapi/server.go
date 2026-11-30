@@ -37,10 +37,23 @@ const (
 	shutdownTimeout = 10 * time.Second
 )
 
-// NewRouter monta todas as rotas da API.
+// NewRouter monta todas as rotas da API. As rotas /v1 passam pelo limite
+// de pedidos ao mesmo tempo (limitInFlight); o /health fica de fora, para o
+// balanceador não tirar do ar uma instância que só está cheia.
 func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger) http.Handler {
+	healthRoute := http.NewServeMux()
+	healthRoute.HandleFunc("GET /health", health(db, log))
+
+	root := http.NewServeMux()
+	// Com o próprio mux, outro método no /health continua dando 405.
+	root.Handle("/health", healthRoute)
+	root.Handle("/", limitInFlight(maxInFlight, log, apiRoutes(codes, sessions, profiles, log)))
+	return root
+}
+
+// apiRoutes monta as rotas /v1.
+func apiRoutes(codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", health(db, log))
 	mux.HandleFunc("POST /v1/verifications", requestCode(codes, log))
 	mux.HandleFunc("POST /v1/verifications/{id}/confirmation", confirmCode(codes, log))
 	mux.HandleFunc("POST /v1/sessions/refresh", refreshSession(sessions, log))
