@@ -111,8 +111,10 @@ gofmt -l .                           # lista arquivos fora do formato
 { "channel": "sms", "destination": "(12) 99123-4567", "purpose": "app_login" }
 ```
 
-`channel` é `sms` ou `email`; `purpose` é `app_login` (app do peregrino) ou
-`panel_login` (segundo passo do painel). Resposta `201`:
+`channel` é `sms` ou `email`; `purpose` só aceita `app_login` (app do
+peregrino). O código do painel (`panel_login`) só nasce pelas rotas do painel,
+depois da senha certa (decisão 0014); aqui ele dá `400 invalid_request`.
+Resposta `201`:
 
 ```json
 {
