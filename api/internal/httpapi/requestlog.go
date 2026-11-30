@@ -64,7 +64,12 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 			status = http.StatusOK
 		}
 		level := slog.LevelInfo
-		if status >= http.StatusInternalServerError {
+		switch {
+		case status == http.StatusServiceUnavailable:
+			// 503 é sobrecarga ou provedor externo fora: aviso, para não
+			// esconder erros 500 internos no meio de uma rajada.
+			level = slog.LevelWarn
+		case status >= http.StatusInternalServerError:
 			level = slog.LevelError
 		}
 		log.LogAttrs(r.Context(), level, "pedido",

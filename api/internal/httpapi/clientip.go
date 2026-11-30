@@ -11,13 +11,23 @@ import (
 type Option func(*routerOptions)
 
 type routerOptions struct {
-	trustedProxies []netip.Prefix
+	trustedProxies  []netip.Prefix
+	maxInFlight     int
+	maxSendInFlight int
 }
 
 // WithTrustedProxies diz quais conexões vêm dos proxies da frente (o
 // balanceador). Só delas a API lê o X-Forwarded-For (decisão 0023).
 func WithTrustedProxies(proxies []netip.Prefix) Option {
 	return func(o *routerOptions) { o.trustedProxies = proxies }
+}
+
+// withLimits ajusta os limites de concorrência nos testes.
+func withLimits(fast, send int) Option {
+	return func(o *routerOptions) {
+		o.maxInFlight = fast
+		o.maxSendInFlight = send
+	}
 }
 
 // clientIPKey guarda no contexto o IP resolvido por resolveClientIP.

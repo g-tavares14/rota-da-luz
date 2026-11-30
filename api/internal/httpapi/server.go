@@ -38,36 +38,32 @@ const (
 )
 
 // NewRouter monta todas as rotas da API, com uma linha de registro por
-// pedido (logRequests). As rotas /v1 passam pelo limite de pedidos ao mesmo
-// tempo (limitInFlight); o /health fica de fora, para o balanceador não
-// tirar do ar uma instância que só está cheia. O registro fica por fora do
-// limite, para os 503 de sobrecarga também aparecerem no log. Antes de
-// tudo, resolveClientIP descobre o IP de quem pediu (decisão 0023).
+// pedido (logRequests). Cada rota /v1 passa pelo limite de pedidos ao mesmo
+// tempo depois do casamento no ServeMux, assim o registro mostra a rota real
+// mesmo nos 503 de sobrecarga. O envio de códigos tem limite próprio para
+// lentidão do provedor de SMS/SMTP não travar sessões nem perfil; /health
+// (e a futura rota de SOS) ficam fora do corte. Antes de tudo,
+// resolveClientIP descobre o IP de quem pediu (decisão 0023).
 func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger, opts ...Option) http.Handler {
-	var o routerOptions
+	o := routerOptions{
+		maxInFlight:     maxInFlight,
+		maxSendInFlight: maxSendInFlight,
+	}
 	for _, opt := range opts {
 		opt(&o)
 	}
-	healthRoute := http.NewServeMux()
-	healthRoute.HandleFunc("GET /health", health(db, log))
+	fast := newLimiter(o.maxInFlight, log)
+	send := newLimiter(o.maxSendInFlight, log)
 
-	root := http.NewServeMux()
-	// Com o próprio mux, outro método no /health continua dando 405.
-	root.Handle("/health", healthRoute)
-	root.Handle("/", limitInFlight(maxInFlight, log, apiRoutes(codes, sessions, profiles, log)))
-	return resolveClientIP(o.trustedProxies, logRequests(log, root))
-}
-
-// apiRoutes monta as rotas /v1.
-func apiRoutes(codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /v1/verifications", requestCode(codes, log))
-	mux.HandleFunc("POST /v1/verifications/{id}/confirmation", confirmCode(codes, log))
-	mux.HandleFunc("POST /v1/sessions/refresh", refreshSession(sessions, log))
-	mux.HandleFunc("DELETE /v1/sessions/current", requireApp(sessions, log, logout(sessions, log)))
-	mux.HandleFunc("GET /v1/me", requireApp(sessions, log, me(profiles, log)))
-	mux.HandleFunc("PUT /v1/me/profile", requireApp(sessions, log, saveProfile(profiles, log)))
-	return mux
+	mux.HandleFunc("GET /health", health(db, log))
+	mux.HandleFunc("POST /v1/verifications", send.wrap(requestCode(codes, log)))
+	mux.HandleFunc("POST /v1/verifications/{id}/confirmation", fast.wrap(confirmCode(codes, log)))
+	mux.HandleFunc("POST /v1/sessions/refresh", fast.wrap(refreshSession(sessions, log)))
+	mux.HandleFunc("DELETE /v1/sessions/current", fast.wrap(requireApp(sessions, log, logout(sessions, log))))
+	mux.HandleFunc("GET /v1/me", fast.wrap(requireApp(sessions, log, me(profiles, log))))
+	mux.HandleFunc("PUT /v1/me/profile", fast.wrap(requireApp(sessions, log, saveProfile(profiles, log))))
+	return resolveClientIP(o.trustedProxies, logRequests(log, mux))
 }
 
 // healthResponse é o corpo devolvido por GET /health.
