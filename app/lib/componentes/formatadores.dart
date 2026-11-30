@@ -145,16 +145,11 @@ class FormatadorTelefone extends TextInputFormatter {
   ) => _comCursorNoLugar(newValue, formatar(newValue.text));
 }
 
-/// CPF no formato "123.456.789-09". Se a pessoa digitar letras (passaporte),
-/// o texto fica como está, só em maiúsculas.
-class FormatadorCpfOuPassaporte extends TextInputFormatter {
-  const FormatadorCpfOuPassaporte();
-
-  static bool _ehPassaporte(String texto) =>
-      RegExp(r'[^0-9.\-\s]').hasMatch(texto);
+/// CPF no formato "123.456.789-09". Só números, no máximo 11.
+class FormatadorCpf extends TextInputFormatter {
+  const FormatadorCpf();
 
   static String formatar(String texto) {
-    if (_ehPassaporte(texto)) return texto.toUpperCase();
     var d = _soDigitos(texto);
     if (d.length > 11) d = d.substring(0, 11);
     final b = StringBuffer();
@@ -170,10 +165,27 @@ class FormatadorCpfOuPassaporte extends TextInputFormatter {
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
-  ) {
-    if (_ehPassaporte(newValue.text)) {
-      return newValue.copyWith(text: newValue.text.toUpperCase());
-    }
-    return _comCursorNoLugar(newValue, formatar(newValue.text));
+  ) => _comCursorNoLugar(newValue, formatar(newValue.text));
+}
+
+/// Se os 11 números do CPF passam na conta dos dígitos verificadores da
+/// Receita Federal (módulo 11). Os 11 números iguais passam na conta, mas
+/// não existem, e são recusados (seção 2 da especificação do cadastro).
+bool cpfValido(String texto) {
+  final d = _soDigitos(texto);
+  if (d.length != 11) return false;
+  if (d.split('').every((c) => c == d[0])) return false;
+  return d[9] == _digitoDoCpf(d.substring(0, 9)) &&
+      d[10] == _digitoDoCpf(d.substring(0, 10));
+}
+
+/// O dígito verificador que vem depois de [numeros]: o último número tem
+/// peso 2, o anterior 3, e assim por diante.
+String _digitoDoCpf(String numeros) {
+  var soma = 0;
+  for (var i = 0; i < numeros.length; i++) {
+    soma += int.parse(numeros[i]) * (numeros.length + 1 - i);
   }
+  final resto = soma % 11;
+  return resto < 2 ? '0' : '${11 - resto}';
 }

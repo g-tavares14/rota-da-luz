@@ -1,8 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api/perfil_api.dart';
 import '../api/verificacao_api.dart';
 import '../dados/caminhada_exemplo.dart';
+import '../sessao/cliente_da_sessao.dart';
 import '../sessao/sessao.dart';
 import '../telas/abas/tela_caminho.dart';
 import '../telas/abas/tela_carimbos.dart';
@@ -83,6 +85,18 @@ abstract final class Rotas {
 /// para a primeira tela de dentro ([telaDeQuemEntrou]).
 const _telasDeEntrada = {Rotas.boasVindas, Rotas.entrar, Rotas.codigo};
 
+/// Telas que nunca dependem da sessão: o SOS e os primeiros socorros
+/// aparecem sempre (decisão 0009).
+const _telasDeSeguranca = {
+  Rotas.sos,
+  Rotas.alertaEnviado,
+  Rotas.primeirosSocorros,
+};
+
+/// O que a tela Entrar diz quando a API terminou a sessão.
+const avisoDeSessaoTerminada =
+    'Sua sessão terminou. Entre de novo com o código.';
+
 /// Onde fica quem está com a sessão aberta: o cadastro, se a conta ainda
 /// não passou por ele, ou o Caminho.
 String telaDeQuemEntrou(Sessao sessao) =>
@@ -92,21 +106,32 @@ String telaDeQuemEntrou(Sessao sessao) =>
 ///
 /// Segue a [sessao]: quem já entrou não vê as telas de entrada. Assim o app
 /// reabre logado, e o código certo leva ao cadastro (conta nova) ou ao
-/// Caminho (conta antiga).
+/// Caminho (conta antiga). Quando a API termina a sessão, o app volta para
+/// Entrar, menos nas telas de segurança. O cadastro precisa da sessão para
+/// salvar: sem ela, também leva a Entrar.
 GoRouter criarRoteador({
   String localInicial = Rotas.boasVindas,
   required VerificacaoApi verificacao,
   required Sessao sessao,
+  required ClienteDaSessao clienteDaSessao,
 }) {
+  final perfilApi = PerfilApi(clienteDaSessao);
   final chaveRaiz = GlobalKey<NavigatorState>(debugLabel: 'raiz');
   return GoRouter(
     navigatorKey: chaveRaiz,
     initialLocation: localInicial,
     refreshListenable: sessao,
     redirect: (context, state) {
-      if (sessao.aberta && _telasDeEntrada.contains(state.matchedLocation)) {
+      final local = state.matchedLocation;
+      if (sessao.aberta && _telasDeEntrada.contains(local)) {
         return telaDeQuemEntrou(sessao);
       }
+      if (sessao.terminouPelaApi &&
+          !_telasDeEntrada.contains(local) &&
+          !_telasDeSeguranca.contains(local)) {
+        return Rotas.entrar;
+      }
+      if (!sessao.aberta && local == Rotas.cadastro) return Rotas.entrar;
       return null;
     },
     routes: [
@@ -116,11 +141,19 @@ GoRouter criarRoteador({
       ),
       GoRoute(
         path: Rotas.cadastro,
-        builder: (context, state) => const TelaCadastro(),
+        builder: (context, state) => TelaCadastro(
+          salvar: (dados) async {
+            final perfil = await perfilApi.salvar(dados);
+            await sessao.guardarPerfil(perfil);
+          },
+        ),
       ),
       GoRoute(
         path: Rotas.entrar,
-        builder: (context, state) => TelaEntrar(verificacao: verificacao),
+        builder: (context, state) => TelaEntrar(
+          verificacao: verificacao,
+          aviso: sessao.terminouPelaApi ? avisoDeSessaoTerminada : null,
+        ),
       ),
       GoRoute(
         path: Rotas.codigo,
@@ -274,7 +307,10 @@ GoRouter criarRoteador({
             routes: [
               GoRoute(
                 path: Rotas.perfil,
-                builder: (context, state) => const TelaPerfil(),
+                builder: (context, state) => TelaPerfil(
+                  perfil: sessao.perfil,
+                  sair: sessao.aberta ? clienteDaSessao.sair : null,
+                ),
               ),
             ],
           ),

@@ -1,11 +1,15 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../componentes/avatar_de_iniciais.dart';
 import '../../componentes/cartao_de_atalho.dart';
+import '../../componentes/formatadores.dart';
 import '../../componentes/interruptor_com_texto.dart';
 import '../../componentes/linha_de_ajuste.dart';
 import '../../componentes/seletor_em_segmentos.dart';
 import '../../componentes/titulo_de_secao.dart';
+import '../../modelos/perfil.dart';
+import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
 
 /// Como o app escolhe as cores: sempre Sol, sempre Noite, ou automático
@@ -17,27 +21,74 @@ const tamanhosDeTexto = ['Normal', 'Grande', 'Muito grande'];
 
 /// Aba Perfil: quem é o peregrino, segurança e ajustes do app.
 ///
-/// Só visual por enquanto: os dados são os de exemplo do design e as
-/// escolhas ficam só nesta tela, sem salvar nem mudar o resto do app.
+/// O nome, o modo e o contato de emergência vêm da cópia do [perfil] que o
+/// cadastro guardou; sem ela, ficam os de exemplo do design. A etapa, o
+/// pacote e os ajustes ainda são só visuais: as escolhas ficam nesta tela.
+///
+/// "Sair deste celular" aparece com a sessão aberta e chama [sair].
 class TelaPerfil extends StatefulWidget {
-  const TelaPerfil({super.key});
+  const TelaPerfil({super.key, this.perfil, this.sair});
+
+  final Perfil? perfil;
+
+  /// Revoga a sessão e apaga os tokens e a cópia do perfil.
+  final Future<void> Function()? sair;
 
   @override
   State<TelaPerfil> createState() => _TelaPerfilState();
 }
 
 class _TelaPerfilState extends State<TelaPerfil> {
-  // Dados de exemplo do design, até o cadastro salvar o perfil.
-  static const _nome = 'Ana Paula Ribeiro';
-  static const _modalidade = 'A pé';
+  // Dados de exemplo do design, para quando não há perfil guardado.
+  static const _nomeDeExemplo = 'Ana Paula Ribeiro';
+  static const _modalidadeDeExemplo = 'A pé';
+  static const _contatoDeExemplo = 'Marcos · (12) 99876-5432';
   static const _etapa = 4;
   static const _totalDeEtapas = 7;
-  static const _contato = 'Marcos · (12) 99876-5432';
   static const _pacote = '182 MB · baixado em 15/11';
 
   var _modo = ModoDeLeitura.sol;
   var _tamanhoDoTexto = 1;
   var _economiaDeBateria = true;
+  var _saindo = false;
+
+  String get _nome => widget.perfil?.nomeCompleto ?? _nomeDeExemplo;
+  String get _modalidade => widget.perfil?.modo.rotulo ?? _modalidadeDeExemplo;
+
+  String get _contato {
+    final perfil = widget.perfil;
+    if (perfil == null) return _contatoDeExemplo;
+    final celular = perfil.contatoCelular.replaceFirst(RegExp(r'^\+55'), '');
+    return '${perfil.contatoNome} · ${FormatadorTelefone.formatar(celular)}';
+  }
+
+  Future<void> _sairDesteCelular(Future<void> Function() sair) async {
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sair deste celular?'),
+        content: const Text(
+          'Para entrar de novo, você recebe outro código. O pacote offline '
+          'continua baixado.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            key: const ValueKey('confirmar-sair'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Sair'),
+          ),
+        ],
+      ),
+    );
+    if (confirmou != true || !mounted) return;
+    setState(() => _saindo = true);
+    await sair();
+    if (mounted) context.go(Rotas.boasVindas);
+  }
 
   void _avisarQueFalta(String oQue) {
     ScaffoldMessenger.of(context)
@@ -59,7 +110,7 @@ class _TelaPerfilState extends State<TelaPerfil> {
           children: [
             Row(
               children: [
-                const AvatarDeIniciais(nome: _nome),
+                AvatarDeIniciais(nome: _nome),
                 const SizedBox(width: MedidasRota.espacoM),
                 Expanded(
                   child: Column(
@@ -175,6 +226,15 @@ class _TelaPerfilState extends State<TelaPerfil> {
                 child: const Text('Atualizar'),
               ),
             ),
+            if (widget.sair case final sair?) ...[
+              entreSecoes,
+              OutlinedButton.icon(
+                key: const ValueKey('sair-deste-celular'),
+                onPressed: _saindo ? null : () => _sairDesteCelular(sair),
+                icon: const Icon(Icons.logout),
+                label: Text(_saindo ? 'Saindo...' : 'Sair deste celular'),
+              ),
+            ],
           ],
         ),
       ),
