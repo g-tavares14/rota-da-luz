@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/netip"
@@ -333,5 +334,44 @@ func TestVerificationsHistoryByPurposeAndWrongCodes(t *testing.T) {
 	}
 	if !seen.WrongCodes[0].RequestedAt.Equal(seen.DestinationRequests[0]) {
 		t.Errorf("os erros não têm a hora do pedido: %+v", seen)
+	}
+}
+
+func TestVerificationsHistoryIPv6Network(t *testing.T) {
+	pool := testPool(t)
+	repo := NewVerifications(pool)
+	ctx := context.Background()
+
+	// Dois /64 da mesma /48 e um de outra /48.
+	for i, ip := range []string{"2001:db8:1:2::", "2001:db8:1:3::", "2001:db8:2:2::"} {
+		v := newVerification(fmt.Sprintf("+551299123000%d", i))
+		v.IP = netip.MustParseAddr(ip)
+		if _, err := repo.Create(ctx, v, 10*time.Minute, allow); err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+	}
+
+	var seen verification.History
+	check := func(h verification.History) error {
+		seen = h
+		return nil
+	}
+	v6 := newVerification("+5512991239999")
+	v6.IP = netip.MustParseAddr("2001:db8:1:2::")
+	if _, err := repo.Create(ctx, v6, 10*time.Minute, check); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if seen.IP != v6.IP || len(seen.IPRequests) != 1 || len(seen.NetworkRequests) != 2 {
+		t.Errorf("IP %v com %d pedidos do /64 e %d da /48, esperado %v, 1 e 2",
+			seen.IP, len(seen.IPRequests), len(seen.NetworkRequests), v6.IP)
+	}
+
+	// No IPv4 não há rede para contar.
+	v4 := newVerification("+5512991238888")
+	if _, err := repo.Create(ctx, v4, 10*time.Minute, check); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if !seen.IP.Is4() || seen.NetworkRequests != nil {
+		t.Errorf("IPv4: IP %v e rede %v, esperado o IPv4 e nenhuma rede", seen.IP, seen.NetworkRequests)
 	}
 }

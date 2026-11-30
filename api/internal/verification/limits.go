@@ -1,6 +1,9 @@
 package verification
 
-import "time"
+import (
+	"net/netip"
+	"time"
+)
 
 // Limits são os prazos e limites de envio (seções 3.2 a 3.4, decisão
 // 0023).
@@ -17,8 +20,12 @@ type Limits struct {
 	// horas, na mesma finalidade, antes de parar de receber códigos novos
 	// (seção 3.3).
 	WrongCodesDay int
-	// Quantos códigos cada IP pode pedir por hora.
-	PerIPHour int
+	// Quantos códigos cada IP pode pedir por hora: um IPv4 pode ser de
+	// milhares de celulares (CGNAT), um /64 do IPv6 é de um cliente só, e o
+	// /48 segura quem tem um bloco inteiro.
+	PerIPv4Hour        int
+	PerIPv6Hour        int
+	PerIPv6NetworkHour int
 	// MaxAttempts é quantas vezes cada código pode ser tentado, contando a
 	// certa (seção 3.3).
 	MaxAttempts int
@@ -31,7 +38,9 @@ var DefaultLimits = Limits{
 	PerDestinationHour: 5,
 	PerDestinationDay:  10,
 	WrongCodesDay:      10,
-	PerIPHour:          20,
+	PerIPv4Hour:        100,
+	PerIPv6Hour:        20,
+	PerIPv6NetworkHour: 100,
 	MaxAttempts:        5,
 }
 
@@ -54,9 +63,15 @@ type History struct {
 	// LastSentAt é a data do último pedido para o destino, na mesma
 	// finalidade, que não falhou (zero se não houver).
 	LastSentAt time.Time
+	// IP é quem pediu, como a rota HTTP entrega: o IPv4, ou o começo do /64
+	// no IPv6.
+	IP netip.Addr
 	// IPRequests são as datas dos pedidos do IP na última hora, do mais
 	// novo para o mais antigo.
 	IPRequests []time.Time
+	// NetworkRequests são as datas dos pedidos da rede /48 do IP na última
+	// hora, na mesma ordem. Só no IPv6.
+	NetworkRequests []time.Time
 }
 
 // Check decide se um pedido novo pode ser enviado. Devolve
@@ -65,7 +80,8 @@ func (l Limits) Check(h History) error {
 	retryAt := latest(
 		limitFreesAt(h.DestinationRequests, h.Now, time.Hour, l.PerDestinationHour),
 		limitFreesAt(h.DestinationRequests, h.Now, 24*time.Hour, l.PerDestinationDay),
-		limitFreesAt(h.IPRequests, h.Now, time.Hour, l.PerIPHour),
+		limitFreesAt(h.IPRequests, h.Now, time.Hour, l.perIPHour(h.IP)),
+		limitFreesAt(h.NetworkRequests, h.Now, time.Hour, l.PerIPv6NetworkHour),
 		wrongCodesFreeAt(h.WrongCodes, h.Now, l.WrongCodesDay),
 	)
 	if !retryAt.IsZero() {
@@ -79,6 +95,14 @@ func (l Limits) Check(h History) error {
 		}
 	}
 	return nil
+}
+
+// perIPHour é o limite por hora do IP, que depende da família.
+func (l Limits) perIPHour(ip netip.Addr) int {
+	if ip.Is4() {
+		return l.PerIPv4Hour
+	}
+	return l.PerIPv6Hour
 }
 
 // limitFreesAt devolve quando o limite de max pedidos na janela volta a ter

@@ -2,6 +2,7 @@ package verification
 
 import (
 	"errors"
+	"net/netip"
 	"testing"
 	"time"
 )
@@ -86,12 +87,40 @@ func TestLimitsCheck(t *testing.T) {
 			wantTooMany: now.Add(13 * time.Hour),
 		},
 		{
-			name: "20 do mesmo IP na hora",
+			name: "20 da mesma rede /64 na hora",
 			history: History{
 				Now:        now,
+				IP:         netip.MustParseAddr("2001:db8:1:2::"),
 				IPRequests: times(20, time.Minute, 2*time.Minute),
 			},
 			wantTooMany: now.Add(time.Hour - 39*time.Minute),
+		},
+		{
+			name: "20 do mesmo IPv4 na hora: pode ser CGNAT",
+			history: History{
+				Now:        now,
+				IP:         netip.MustParseAddr("203.0.113.7"),
+				IPRequests: times(20, time.Minute, 2*time.Minute),
+			},
+		},
+		{
+			name: "100 do mesmo IPv4 na hora",
+			history: History{
+				Now:        now,
+				IP:         netip.MustParseAddr("203.0.113.7"),
+				IPRequests: times(100, 10*time.Second, 30*time.Second),
+			},
+			// O 100º mais novo foi há 10 s + 99 × 30 s = 49 min 40 s.
+			wantTooMany: now.Add(time.Hour - 49*time.Minute - 40*time.Second),
+		},
+		{
+			name: "100 da mesma rede /48 na hora, de /64 diferentes",
+			history: History{
+				Now:             now,
+				IP:              netip.MustParseAddr("2001:db8:1:2::"),
+				NetworkRequests: times(100, 10*time.Second, 30*time.Second),
+			},
+			wantTooMany: now.Add(time.Hour - 49*time.Minute - 40*time.Second),
 		},
 		{
 			name: "limite passa na frente da espera de reenvio",
