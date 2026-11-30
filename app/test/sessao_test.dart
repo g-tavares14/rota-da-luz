@@ -146,6 +146,25 @@ void main() {
       );
     });
 
+    test('terminar pela API apaga o cofre e marca o motivo', () async {
+      final cofre = CofreNaMemoria();
+      final sessao = Sessao(cofre: cofre);
+      await sessao.abrir(credenciais);
+      var avisos = 0;
+      sessao.addListener(() => avisos++);
+
+      await sessao.terminarPelaApi();
+
+      expect(avisos, 1);
+      expect(sessao.aberta, isFalse);
+      expect(sessao.terminouPelaApi, isTrue);
+      expect(cofre.valores, isEmpty);
+
+      // Entrar de novo tira a marca.
+      await sessao.abrir(credenciais);
+      expect(sessao.terminouPelaApi, isFalse);
+    });
+
     test('sem cofre, a sessão abre só na memória', () async {
       final sessao = Sessao(cofre: _CofreQuebrado());
 

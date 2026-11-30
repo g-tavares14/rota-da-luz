@@ -6,7 +6,7 @@ import 'credenciais.dart';
 /// A sessão do app neste celular: se há alguém dentro e com quais tokens.
 ///
 /// Guarda as [Credenciais] no [Cofre] e avisa os ouvintes (o roteador)
-/// quando a sessão abre ou fecha.
+/// quando a sessão abre, renova ou termina.
 class Sessao extends ChangeNotifier {
   Sessao({required this._cofre, this._credenciais});
 
@@ -15,6 +15,7 @@ class Sessao extends ChangeNotifier {
 
   final Cofre _cofre;
   Credenciais? _credenciais;
+  bool _terminouPelaApi = false;
 
   /// Lê a sessão que ficou guardada no celular. Sem nada guardado, ou se o
   /// cofre não abre, a sessão começa fechada.
@@ -39,12 +40,39 @@ class Sessao extends ChangeNotifier {
   /// Se quem está dentro já passou pelo cadastro.
   bool get cadastroCompleto => _credenciais?.cadastroCompleto ?? false;
 
+  /// Se a API disse que a sessão acabou (`401` na renovação). A tela Entrar
+  /// avisa a pessoa até ela entrar de novo.
+  bool get terminouPelaApi => _terminouPelaApi;
+
   /// Abre a sessão com o par que a API devolveu na confirmação do código.
   /// Grava no cofre antes de avisar, para o par não se perder se o app
   /// fechar logo depois.
   Future<void> abrir(Credenciais credenciais) async {
     await _gravar(credenciais);
     _credenciais = credenciais;
+    _terminouPelaApi = false;
+    notifyListeners();
+  }
+
+  /// Troca o par pelo que a renovação devolveu. Grava antes de alguém usar o
+  /// token de acesso novo (seção 3.4 da especificação da sessão): se o app
+  /// fechar no meio, o cofre já tem o par novo.
+  Future<void> renovar(Credenciais novas) async {
+    await _gravar(novas);
+    _credenciais = novas;
+    notifyListeners();
+  }
+
+  /// A API disse que a sessão acabou: apaga os tokens. Só uma resposta da
+  /// API chega aqui, nunca a falta de internet (decisão 0013).
+  Future<void> terminarPelaApi() async {
+    try {
+      await _cofre.apagar(chaveNoCofre);
+    } on Exception catch (erro) {
+      debugPrint('Sessão não pôde ser apagada: ${erro.runtimeType}');
+    }
+    _credenciais = null;
+    _terminouPelaApi = true;
     notifyListeners();
   }
 

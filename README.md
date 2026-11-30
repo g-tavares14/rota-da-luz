@@ -135,6 +135,16 @@ em `app/lib/sessao/` ([especificação da sessão](docs/sessao/README.md)).
 - `Cofre` guarda os tokens. No celular é o `CofreSeguro`
   (`flutter_secure_storage`: Keychain no iOS, Keystore no Android); nos
   testes, o `CofreNaMemoria`. O `main.dart` lê o cofre antes da primeira tela.
+- `ClienteDaSessao` faz os pedidos às rotas protegidas com o token de
+  acesso. Renova o par (`POST /v1/sessions/refresh`) quando faltam menos de
+  5 minutos para o acesso vencer, e uma vez quando um pedido recebe `401`;
+  vários pedidos ao mesmo tempo esperam a mesma renovação. O par novo é
+  gravado antes de ser usado.
+- Sem internet, tempo esgotado ou `5xx` na renovação, os tokens ficam e o
+  app tenta de novo no próximo pedido. Só um `401` na renovação termina a
+  sessão: o app apaga os tokens e volta para Entrar com "Sua sessão
+  terminou. Entre de novo com o código.", menos no SOS e nos primeiros
+  socorros, que nunca dependem da sessão.
 - Os tokens nunca vão para o log.
 
 ## Painel web da associação

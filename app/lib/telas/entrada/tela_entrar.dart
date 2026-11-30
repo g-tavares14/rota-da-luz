@@ -18,9 +18,13 @@ import 'tela_codigo.dart';
 /// "Entre com seu celular": a mesma tela serve para quem está chegando e
 /// para quem já tem conta. Não tem senha; o código chega por SMS (ou e-mail).
 class TelaEntrar extends StatefulWidget {
-  const TelaEntrar({super.key, required this.verificacao});
+  const TelaEntrar({super.key, required this.verificacao, this.aviso});
 
   final VerificacaoApi verificacao;
+
+  /// Aviso que a tela já abre mostrando, ex.: "Sua sessão terminou...".
+  /// Some quando a pessoa mexe no campo, como os erros da API.
+  final String? aviso;
 
   @override
   State<TelaEntrar> createState() => _TelaEntrarState();
@@ -32,7 +36,7 @@ class _TelaEntrarState extends State<TelaEntrar> {
   bool _usarEmail = false;
   bool _enviando = false;
   String? _erroDoCampo;
-  String? _erroDaApi;
+  late String? _erroDaApi = widget.aviso;
 
   /// O último código pedido, para voltar à tela dele se a pessoa pedir de
   /// novo para o mesmo destino antes de poder reenviar.
