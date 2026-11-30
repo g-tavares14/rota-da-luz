@@ -62,7 +62,6 @@ const cpfKeyBytes = 32
 
 // Valores usados quando a variável de ambiente não está definida.
 const (
-	defaultEnv         = EnvDevelopment
 	defaultPort        = "8080"
 	defaultSMTPHost    = "localhost"
 	defaultSMTPPort    = "1025"
@@ -80,7 +79,7 @@ func Load() (Config, error) {
 // Existe separada de Load para os testes não mexerem no ambiente real.
 func LoadFrom(lookup func(string) string) (Config, error) {
 	cfg := Config{
-		Env:          valueOrDefault(lookup("APP_ENV"), defaultEnv),
+		Env:          lookup("APP_ENV"),
 		Port:         valueOrDefault(lookup("PORT"), defaultPort),
 		DatabaseURL:  lookup("DATABASE_URL"),
 		SMSProvider:  lookup("SMS_PROVIDER"),
@@ -91,6 +90,11 @@ func LoadFrom(lookup func(string) string) (Config, error) {
 		CodeSecret:   lookup("CODE_SECRET"),
 	}
 
+	// Sem padrão de propósito: um deploy que esquecesse a variável subiria
+	// em desenvolvimento, com a chave pública dos CPFs e os códigos no log.
+	if cfg.Env == "" {
+		return Config{}, fmt.Errorf("config: APP_ENV não definida; use %q no computador ou %q no servidor", EnvDevelopment, EnvProduction)
+	}
 	if cfg.Env != EnvDevelopment && cfg.Env != EnvProduction {
 		return Config{}, fmt.Errorf("config: APP_ENV=%q, use %q ou %q", cfg.Env, EnvDevelopment, EnvProduction)
 	}
