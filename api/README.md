@@ -66,7 +66,7 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 
 | Variável        | Padrão                                       | O que é                                                    |
 | --------------- | -------------------------------------------- | ---------------------------------------------------------- |
-| `APP_ENV`       | `development`                                | `development` ou `production`                              |
+| `APP_ENV`       | (obrigatória)                                | `development` ou `production`                              |
 | `PORT`          | `8080`                                       | porta HTTP da API                                          |
 | `DATABASE_URL`  | (obrigatória)                                | conexão com o PostgreSQL, `postgres://...`                 |
 | `SMS_PROVIDER`  | `mailpit`                                    | SMS falso: `mailpit` (log + Mailpit) ou `console` (só log) |
