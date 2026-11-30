@@ -18,7 +18,7 @@ onde vale e como conferir. Quem revisa um PR usa este registro
 | 0007 | [O app funciona sem internet](0007-offline-primeiro.md)                                        | aceita               | 2026-11-19 |
 | 0008 | [Visual para sol forte e leitura fácil](0008-visual-para-sol-forte.md)                         | aceita               | 2026-11-19 |
 | 0009 | [O SOS está sempre à mão](0009-sos-sempre-disponivel.md)                                       | aceita               | 2026-11-19 |
-| 0010 | [Entrar com código por SMS ou e-mail](0010-verificacao-por-codigo.md)                          | aceita               | 2026-11-25 |
+| 0010 | [Entrar com código por SMS ou e-mail](0010-verificacao-por-codigo.md)                          | substituída por 0023 | 2026-11-25 |
 | 0011 | [Envio dos códigos no MVP](0011-envio-de-codigos.md)                                           | aceita               | 2026-11-25 |
 | 0012 | [Tokens opacos, não JWT](0012-tokens-opacos.md)                                                | aceita               | 2026-11-27 |
 | 0013 | [Falta de internet nunca tira o peregrino da conta](0013-sem-internet-nao-derruba-a-sessao.md) | aceita               | 2026-11-27 |
@@ -31,6 +31,7 @@ onde vale e como conferir. Quem revisa um PR usa este registro
 | 0020 | [Reuso detectado no pedido repetido](0020-reuso-no-pedido-repetido.md)                         | aceita               | 2026-11-30 |
 | 0021 | [O CPF entra na API e não sai inteiro](0021-cpf-so-entra.md)                                   | aceita               | 2026-11-30 |
 | 0022 | [Orçamento de SMS para a API inteira](0022-orcamento-de-sms.md)                                | aceita               | 2026-11-30 |
+| 0023 | [Limites dos códigos por IP real, finalidade e erros](0023-limites-dos-codigos.md)             | aceita               | 2026-11-30 |
 
 ## Como registrar uma decisão
 

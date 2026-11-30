@@ -41,8 +41,13 @@ const (
 // pedido (logRequests). As rotas /v1 passam pelo limite de pedidos ao mesmo
 // tempo (limitInFlight); o /health fica de fora, para o balanceador não
 // tirar do ar uma instância que só está cheia. O registro fica por fora do
-// limite, para os 503 de sobrecarga também aparecerem no log.
-func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger) http.Handler {
+// limite, para os 503 de sobrecarga também aparecerem no log. Antes de
+// tudo, resolveClientIP descobre o IP de quem pediu (decisão 0023).
+func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger, opts ...Option) http.Handler {
+	var o routerOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
 	healthRoute := http.NewServeMux()
 	healthRoute.HandleFunc("GET /health", health(db, log))
 
@@ -50,7 +55,7 @@ func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profile
 	// Com o próprio mux, outro método no /health continua dando 405.
 	root.Handle("/health", healthRoute)
 	root.Handle("/", limitInFlight(maxInFlight, log, apiRoutes(codes, sessions, profiles, log)))
-	return logRequests(log, root)
+	return resolveClientIP(o.trustedProxies, logRequests(log, root))
 }
 
 // apiRoutes monta as rotas /v1.

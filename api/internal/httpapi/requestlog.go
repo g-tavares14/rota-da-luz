@@ -72,19 +72,18 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 			slog.String("route", route),
 			slog.Int("status", status),
 			slog.Int64("duration_ms", time.Since(start).Milliseconds()),
-			slog.String("network", logNetwork(r.RemoteAddr)),
+			slog.String("network", logNetwork(clientIP(r))),
 		)
 	})
 }
 
-// logNetwork devolve a rede do IP da conexão: 203.0.113.0/24 ou
-// 2001:db8:1::/48.
-func logNetwork(remoteAddr string) string {
-	addrPort, err := netip.ParseAddrPort(remoteAddr)
-	if err != nil {
+// logNetwork devolve a rede do IP do cliente: 203.0.113.0/24 ou
+// 2001:db8:1::/48. O IP vem de clientIP, já com o X-Forwarded-For dos
+// proxies confiáveis; senão o registro mostraria só a rede do balanceador.
+func logNetwork(addr netip.Addr) string {
+	if !addr.IsValid() || addr.IsUnspecified() {
 		return "desconhecida"
 	}
-	addr := addrPort.Addr().Unmap().WithZone("")
 	bits := logIPv4Bits
 	if addr.Is6() {
 		bits = logIPv6Bits

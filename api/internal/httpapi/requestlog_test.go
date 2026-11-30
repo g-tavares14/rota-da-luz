@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -13,12 +14,12 @@ import (
 )
 
 // logLines roda um pedido no roteador e devolve as linhas do registro.
-func logLines(t *testing.T, req *http.Request) []map[string]any {
+func logLines(t *testing.T, req *http.Request, opts ...Option) []map[string]any {
 	t.Helper()
 	var buf bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&buf, nil))
 	codes := &fakeCodes{err: verification.ErrInvalidCode}
-	router := NewRouter(fakeDB{}, codes, &fakeSessions{}, nil, log)
+	router := NewRouter(fakeDB{}, codes, &fakeSessions{}, nil, log, opts...)
 	router.ServeHTTP(httptest.NewRecorder(), req)
 
 	var lines []map[string]any
@@ -85,16 +86,28 @@ func TestLogRequestsUnknownRoute(t *testing.T) {
 	}
 }
 
+func TestLogRequestsUsesForwardedClient(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/v1/nao-existe", nil)
+	req.RemoteAddr = "10.0.0.5:51234"
+	req.Header.Set("X-Forwarded-For", "198.51.100.9")
+
+	lines := logLines(t, req, WithTrustedProxies([]netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}))
+	if len(lines) != 1 || lines[0]["network"] != "198.51.100.0/24" {
+		t.Errorf("linhas = %v, esperado a rede do cliente e não a do proxy", lines)
+	}
+}
+
 func TestLogNetwork(t *testing.T) {
-	cases := map[string]string{
-		"203.0.113.7:51234":          "203.0.113.0/24",
-		"[2001:db8:1:2:3:4:5:6]:443": "2001:db8:1::/48",
-		"[::ffff:198.51.100.9]:80":   "198.51.100.0/24",
-		"lixo":                       "desconhecida",
+	cases := map[netip.Addr]string{
+		netip.MustParseAddr("203.0.113.7"):          "203.0.113.0/24",
+		netip.MustParseAddr("2001:db8:1:2:3:4:5:6"): "2001:db8:1::/48",
+		netip.MustParseAddr("2001:db8:1:2::"):       "2001:db8:1::/48",
+		netip.IPv6Unspecified():                     "desconhecida",
+		{}:                                          "desconhecida",
 	}
 	for in, want := range cases {
 		if got := logNetwork(in); got != want {
-			t.Errorf("logNetwork(%q) = %q, esperado %q", in, got, want)
+			t.Errorf("logNetwork(%v) = %q, esperado %q", in, got, want)
 		}
 	}
 }

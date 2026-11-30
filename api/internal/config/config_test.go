@@ -3,6 +3,8 @@ package config
 import (
 	"bytes"
 	"encoding/base64"
+	"net/netip"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -96,17 +98,18 @@ func TestLoadFromCPFKeyErrorHidesValue(t *testing.T) {
 
 func TestLoadFromReadsAllVariables(t *testing.T) {
 	env := map[string]string{
-		"APP_ENV":       "development",
-		"PORT":          "9090",
-		"DATABASE_URL":  "postgres://db/rotadaluz",
-		"SMS_PROVIDER":  "console",
-		"SMTP_HOST":     "smtp.example.com",
-		"SMTP_PORT":     "587",
-		"SMTP_USERNAME": "usuario",
-		"SMTP_PASSWORD": "senha-de-teste",
-		"EMAIL_FROM":    "contato@example.com",
-		"CODE_SECRET":   "chave-de-teste",
-		"CPF_KEY":       testCPFKey,
+		"APP_ENV":         "development",
+		"PORT":            "9090",
+		"DATABASE_URL":    "postgres://db/rotadaluz",
+		"SMS_PROVIDER":    "console",
+		"SMTP_HOST":       "smtp.example.com",
+		"SMTP_PORT":       "587",
+		"SMTP_USERNAME":   "usuario",
+		"SMTP_PASSWORD":   "senha-de-teste",
+		"EMAIL_FROM":      "contato@example.com",
+		"CODE_SECRET":     "chave-de-teste",
+		"CPF_KEY":         testCPFKey,
+		"TRUSTED_PROXIES": "10.0.0.0/8, 192.0.2.10,2001:db8::/32",
 	}
 
 	cfg, err := LoadFrom(lookupFrom(env))
@@ -125,8 +128,13 @@ func TestLoadFromReadsAllVariables(t *testing.T) {
 		EmailFrom:    "contato@example.com",
 		CodeSecret:   "chave-de-teste",
 		CPFKey:       [cpfKeyBytes]byte(bytes.Repeat([]byte{7}, cpfKeyBytes)),
+		TrustedProxies: []netip.Prefix{
+			netip.MustParsePrefix("10.0.0.0/8"),
+			netip.MustParsePrefix("192.0.2.10/32"),
+			netip.MustParsePrefix("2001:db8::/32"),
+		},
 	}
-	if cfg != want {
+	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("cfg = %+v, esperado %+v", cfg, want)
 	}
 }
@@ -249,5 +257,30 @@ func TestCheckDatabaseTLSHidesPassword(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "senha-secreta") {
 		t.Errorf("o erro mostra a senha: %q", err)
+	}
+}
+
+func TestParseTrustedProxies(t *testing.T) {
+	got, err := parseTrustedProxies(" 10.1.2.3/8 ,::ffff:192.0.2.10,, 2001:db8::1 ")
+	if err != nil {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+	want := []netip.Prefix{
+		netip.MustParsePrefix("10.0.0.0/8"),
+		netip.MustParsePrefix("192.0.2.10/32"),
+		netip.MustParsePrefix("2001:db8::1/128"),
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("proxies = %v, esperado %v", got, want)
+	}
+
+	if got, err := parseTrustedProxies(""); err != nil || got != nil {
+		t.Errorf("vazia = %v, %v; esperado nenhum proxy", got, err)
+	}
+
+	for _, value := range []string{"0.0.0.0/0", "::/0", "10.0.0.0/33", "balanceador", "10.0.0.0/8,proxy"} {
+		if _, err := parseTrustedProxies(value); err == nil {
+			t.Errorf("%q: esperado erro", value)
+		}
 	}
 }

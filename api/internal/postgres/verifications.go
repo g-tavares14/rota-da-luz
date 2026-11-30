@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"time"
 	"uuid"
 
@@ -14,12 +15,13 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
 )
 
-// Chaves das travas de transação (pg_advisory_xact_lock). A primeira
-// metade separa as travas por destino das travas por IP.
-const (
-	lockDestination = 1
-	lockIP          = 2
-)
+// lockDestination é a primeira metade da chave da trava por destino
+// (pg_advisory_xact_lock), para não cruzar com outras travas.
+const lockDestination = 1
+
+// ipv6NetworkBits é o tamanho da rede IPv6 do limite mais largo por IP
+// (decisão 0023).
+const ipv6NetworkBits = 48
 
 // Verifications guarda as verificações por código na tabela verifications.
 // Cumpre verification.Repository.
@@ -42,16 +44,15 @@ func (r *Verifications) Create(
 	// Os limites contam pela chave do destino (e-mail sem o +sufixo).
 	limitKey := verification.LimitKey(v.Channel, v.Destination)
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		// Trava por destino e por IP até o fim da transação. Sempre nesta
-		// ordem, para duas transações não esperarem uma pela outra.
+		// Trava só o destino até o fim da transação: o limite por destino é
+		// exato. Sem trava por IP, os pedidos de quem divide um IP (CGNAT)
+		// não esperam em fila; o limite por IP pode passar pelos pedidos
+		// simultâneos, o que a decisão 0023 aceita.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockDestination, limitKey); err != nil {
 			return fmt.Errorf("trava do destino: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockIP, v.IP.String()); err != nil {
-			return fmt.Errorf("trava do IP: %w", err)
-		}
 
-		history, err := loadHistory(ctx, tx, limitKey, v.IP.String())
+		history, err := loadHistory(ctx, tx, limitKey, v.Purpose, v.IP)
 		if err != nil {
 			return err
 		}
@@ -86,33 +87,42 @@ func (r *Verifications) Create(
 	return v, nil
 }
 
-// loadHistory lê os pedidos recentes do destino (pela chave dos limites) e
-// do IP, com o relógio do
-// banco. Usa clock_timestamp() e não now(): now() é a hora em que a
-// transação começou, antes de esperar pelas travas, e ficaria mais velho que
-// um pedido gravado por quem segurava a trava.
-func loadHistory(ctx context.Context, tx pgx.Tx, limitKey, ip string) (verification.History, error) {
-	h := verification.History{}
+// loadHistory lê os pedidos recentes do destino (pela chave dos limites e
+// pela finalidade) e do IP, com o relógio do banco. Usa clock_timestamp() e
+// não now(): now() é a hora em que a transação começou, antes de esperar
+// pelas travas, e ficaria mais velho que um pedido gravado por quem
+// segurava a trava.
+func loadHistory(ctx context.Context, tx pgx.Tx, limitKey string, purpose verification.Purpose, ip netip.Addr) (verification.History, error) {
+	h := verification.History{IP: ip}
 	if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&h.Now); err != nil {
 		return h, fmt.Errorf("relógio do banco: %w", err)
 	}
 
 	rows, err := tx.Query(ctx, `
-		SELECT created_at, status FROM verifications
-		WHERE limit_key = $1 AND created_at > $2::timestamptz - make_interval(secs => $3)
+		SELECT created_at, status, attempts FROM verifications
+		WHERE limit_key = $1 AND purpose = $4 AND created_at > $2::timestamptz - make_interval(secs => $3)
 		ORDER BY created_at DESC`,
-		limitKey, h.Now, verification.Retention.Seconds())
+		limitKey, h.Now, verification.Retention.Seconds(), purpose)
 	if err != nil {
 		return h, fmt.Errorf("histórico do destino: %w", err)
 	}
 	for rows.Next() {
 		var createdAt time.Time
 		var status verification.Status
-		if err := rows.Scan(&createdAt, &status); err != nil {
+		var attempts int
+		if err := rows.Scan(&createdAt, &status, &attempts); err != nil {
 			rows.Close()
 			return h, fmt.Errorf("histórico do destino: %w", err)
 		}
 		h.DestinationRequests = append(h.DestinationRequests, createdAt)
+		// A tentativa certa também conta em attempts.
+		wrong := attempts
+		if status == verification.StatusConfirmed {
+			wrong--
+		}
+		if wrong > 0 {
+			h.WrongCodes = append(h.WrongCodes, verification.WrongCodes{RequestedAt: createdAt, Count: wrong})
+		}
 		if h.LastSentAt.IsZero() && status != verification.StatusFailed {
 			h.LastSentAt = createdAt
 		}
@@ -126,13 +136,33 @@ func loadHistory(ctx context.Context, tx pgx.Tx, limitKey, ip string) (verificat
 		SELECT created_at FROM verifications
 		WHERE ip = $1::inet AND created_at > $2::timestamptz - interval '1 hour'
 		ORDER BY created_at DESC`,
-		ip, h.Now)
+		ip.String(), h.Now)
 	if err != nil {
 		return h, fmt.Errorf("histórico do IP: %w", err)
 	}
 	h.IPRequests, err = pgx.CollectRows(rows, pgx.RowTo[time.Time])
 	if err != nil {
 		return h, fmt.Errorf("histórico do IP: %w", err)
+	}
+
+	if !ip.Is6() {
+		return h, nil
+	}
+	network, err := ip.Prefix(ipv6NetworkBits)
+	if err != nil {
+		return h, fmt.Errorf("rede do IP: %w", err)
+	}
+	rows, err = tx.Query(ctx, `
+		SELECT created_at FROM verifications
+		WHERE ip <<= $1::cidr AND created_at > $2::timestamptz - interval '1 hour'
+		ORDER BY created_at DESC`,
+		network.String(), h.Now)
+	if err != nil {
+		return h, fmt.Errorf("histórico da rede do IP: %w", err)
+	}
+	h.NetworkRequests, err = pgx.CollectRows(rows, pgx.RowTo[time.Time])
+	if err != nil {
+		return h, fmt.Errorf("histórico da rede do IP: %w", err)
 	}
 	return h, nil
 }

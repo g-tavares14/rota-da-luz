@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/netip"
@@ -377,5 +378,96 @@ func TestVerificationsSMSConversion(t *testing.T) {
 	}
 	if want := (verification.Conversion{Destinations: 3, Confirmed: 1}); got != want {
 		t.Errorf("conversão = %+v, esperado %+v", got, want)
+	}
+}
+
+func TestVerificationsHistoryByPurposeAndWrongCodes(t *testing.T) {
+	pool := testPool(t)
+	repo := NewVerifications(pool)
+	ctx := context.Background()
+	const phone = "+5512991234567"
+
+	// Um código do app com 2 erros e a certa, um bloqueado (5 erros) e um
+	// do painel para o mesmo celular, com 5 erros.
+	confirmed := newVerification(phone)
+	blocked := newVerification(phone)
+	panel := newVerification(phone)
+	panel.Purpose = verification.PurposePanelLogin
+	for _, c := range []struct {
+		v        verification.Verification
+		status   verification.Status
+		attempts int
+		ago      time.Duration
+	}{
+		{confirmed, verification.StatusConfirmed, 3, 2 * time.Hour},
+		{blocked, verification.StatusBlocked, 5, time.Hour},
+		{panel, verification.StatusBlocked, 5, 30 * time.Minute},
+	} {
+		if _, err := repo.Create(ctx, c.v, 10*time.Minute, allow); err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		if _, err := pool.Exec(ctx,
+			`UPDATE verifications SET status = $2, attempts = $3, created_at = now() - make_interval(secs => $4) WHERE id = $1::uuid`,
+			c.v.ID.String(), c.status, c.attempts, c.ago.Seconds()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var seen verification.History
+	if _, err := repo.Create(ctx, newVerification(phone), 10*time.Minute, func(h verification.History) error {
+		seen = h
+		return nil
+	}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	// O pedido do painel não entra no histórico do app.
+	if len(seen.DestinationRequests) != 2 {
+		t.Errorf("%d pedidos do destino, esperado 2 (só os do app)", len(seen.DestinationRequests))
+	}
+	if len(seen.WrongCodes) != 2 || seen.WrongCodes[0].Count != 5 || seen.WrongCodes[1].Count != 2 {
+		t.Fatalf("erros = %+v, esperado 5 do bloqueado e 2 do confirmado", seen.WrongCodes)
+	}
+	if !seen.WrongCodes[0].RequestedAt.Equal(seen.DestinationRequests[0]) {
+		t.Errorf("os erros não têm a hora do pedido: %+v", seen)
+	}
+}
+
+func TestVerificationsHistoryIPv6Network(t *testing.T) {
+	pool := testPool(t)
+	repo := NewVerifications(pool)
+	ctx := context.Background()
+
+	// Dois /64 da mesma /48 e um de outra /48.
+	for i, ip := range []string{"2001:db8:1:2::", "2001:db8:1:3::", "2001:db8:2:2::"} {
+		v := newVerification(fmt.Sprintf("+551299123000%d", i))
+		v.IP = netip.MustParseAddr(ip)
+		if _, err := repo.Create(ctx, v, 10*time.Minute, allow); err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+	}
+
+	var seen verification.History
+	check := func(h verification.History) error {
+		seen = h
+		return nil
+	}
+	v6 := newVerification("+5512991239999")
+	v6.IP = netip.MustParseAddr("2001:db8:1:2::")
+	if _, err := repo.Create(ctx, v6, 10*time.Minute, check); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if seen.IP != v6.IP || len(seen.IPRequests) != 1 || len(seen.NetworkRequests) != 2 {
+		t.Errorf("IP %v com %d pedidos do /64 e %d da /48, esperado %v, 1 e 2",
+			seen.IP, len(seen.IPRequests), len(seen.NetworkRequests), v6.IP)
+	}
+
+	// No IPv4 não há rede para contar.
+	v4 := newVerification("+5512991238888")
+	if _, err := repo.Create(ctx, v4, 10*time.Minute, check); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if !seen.IP.Is4() || seen.NetworkRequests != nil {
+		t.Errorf("IPv4: IP %v e rede %v, esperado o IPv4 e nenhuma rede", seen.IP, seen.NetworkRequests)
 	}
 }

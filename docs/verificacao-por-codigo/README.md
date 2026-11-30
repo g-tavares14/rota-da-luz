@@ -80,7 +80,9 @@ Decisões tomadas na implementação:
 | Validade            | 10 minutos a partir da criação, medidos pelo relógio do PostgreSQL                                  |
 | Tentativas          | até 5 por código; na 5ª errada o código é bloqueado                                                 |
 | Reenvio             | depois de 60 s (o mesmo relógio da tela); gera um código novo e anula o anterior                    |
-| Limite de envios    | 5 códigos por destino por hora e 10 por dia; 20 por IP por hora                                     |
+| Limite de envios    | por destino e finalidade, 5 por hora e 10 por dia; por hora, 100 por IPv4, 20 por /64 e 100 por /48 |
+| Erros               | 10 códigos errados em 24 h no destino e finalidade: sem código novo até os mais velhos saírem       |
+| IP atrás de proxy   | `X-Forwarded-For` só da conexão que vem de um proxy de `TRUSTED_PROXIES`                            |
 | Orçamento de SMS    | 200 SMS por hora e 1.000 por dia para a API inteira; esgotado, `503` e a sugestão do e-mail         |
 | Armazenamento       | só o HMAC-SHA256 do código, com uma chave secreta do servidor; nunca o código em texto              |
 | Celular             | só Brasil: `+55`, DDD da lista da Anatel, 9 números começando com 9; guardado em E.164              |
@@ -226,6 +228,11 @@ A primeira e a terceira são as mesmas que o app já mostra.
   e só um código novo resolve.
 - Conta: com 5 códigos por hora e 5 tentativas cada, quem tenta adivinhar tem
   25 chances em 1 milhão por hora (0,0025%).
+- **Orçamento de erros:** com **10 códigos errados em 24 horas** no mesmo
+  destino e finalidade, a API não manda código novo para ele (`429
+too_many_codes`) até os erros mais velhos saírem da janela. Os erros contam
+  pela hora em que o código foi pedido. Assim são cerca de 10 palpites por
+  dia por conta, e não 50 ([decisão 0023](../decisoes/0023-limites-dos-codigos.md)).
 
 ### 3.4 Reenvio
 
@@ -237,9 +244,24 @@ A primeira e a terceira são as mesmas que o app já mostra.
   marca a anterior como **substituída** (se o envio falha, o código anterior
   continua valendo). Só o código mais recente vale; mandar o mesmo código de
   novo não ajuda, porque quem não recebeu o primeiro também não sabe qual era.
-- Limites por destino: **5 códigos por hora e 10 por dia**. Por IP: **20 por
-  hora** (protege a conta de SMS de quem tenta mandar para vários números).
-  Passou do limite: `429` com quando dá para tentar de novo.
+- Limites por destino e finalidade: **5 códigos por hora e 10 por dia**. A
+  espera de 60 s também é por finalidade: um código do painel não segura o do
+  app.
+- Limites por IP, por hora (protegem a conta de SMS de quem tenta mandar para
+  vários números): **100 por IPv4**, porque um endereço pode ser de milhares
+  de celulares no CGNAT; **20 por rede /64 do IPv6**, que é de um cliente só;
+  e **100 por rede /48 do IPv6**, para quem tem um bloco inteiro não trocar
+  de /64 a cada pedido.
+- Passou do limite: `429` com quando dá para tentar de novo.
+- A transação trava só o destino. Pedidos simultâneos do mesmo IP podem
+  passar juntos do limite por IP, no máximo pelo número de pedidos ao mesmo
+  tempo; o limite por destino continua exato.
+- **IP atrás de proxy:** `TRUSTED_PROXIES` lista os endereços e redes dos
+  proxies da frente, separados por vírgula (`10.0.0.0/8,192.0.2.10`). Só
+  quando a conexão vem de um deles, a API lê o `X-Forwarded-For` da direita
+  para a esquerda e usa o primeiro endereço que não é de proxy. Sem a
+  variável, vale o endereço da conexão. O cabeçalho de quem não é proxy
+  nunca é lido, senão qualquer um inventaria o IP e fugiria do limite.
 - No e-mail, o "+sufixo" antes do @ não conta como outro destino para os
   limites e para a espera de 60 s: `ana+1@email.com` e `ana+2@email.com`
   chegam na mesma caixa e contam como `ana@email.com`. O código vai para o
