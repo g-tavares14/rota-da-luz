@@ -1,6 +1,6 @@
 # 0010. Entrar com código por SMS ou e-mail
 
-- **Estado:** aceita
+- **Estado:** substituída por 0023
 - **Data:** 2026-11-25
 - **Vale para:** api/, app/
 - **Origem:** PR #14 (`docs/verificacao-por-codigo/`), implementada nos PRs #18 e #20
