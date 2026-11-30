@@ -12,8 +12,9 @@ protegidas do app, com `GET /v1/me` (seção 7), a renovação com troca
 (3.2 e `POST /v1/sessions/refresh`) e a saída (3.6 e
 `DELETE /v1/sessions/current`). No app, a confirmação do código guarda o
 par no `flutter_secure_storage` e o app reabre logado (3.3, em
-`app/lib/sessao/`). Faltam o login do painel e, no app, a renovação (3.4) e
-a saída (3.6).
+`app/lib/sessao/`), e o `ClienteDaSessao` renova o par sozinho e segue a
+regra de sem internet (3.4). Faltam o login do painel e, no app, a saída
+(3.6).
 
 **Nomes:** rotas, campos do JSON, valores, tabelas e variáveis de ambiente
 aparecem já em inglês, como ficam na `api/` (regra do `CLAUDE.md`). O texto e
@@ -184,6 +185,20 @@ conta**. Só uma resposta da API dizendo que a sessão acabou faz isso.
   aparecem sempre, com ou sem sessão. Como o alerta chega à associação sem
   uma sessão válida é assunto da especificação do SOS; esta só garante que
   nada aqui esconde ou trava o botão.
+
+Decisões tomadas na implementação (`app/lib/sessao/cliente_da_sessao.dart`):
+
+- A renovação dos 5 minutos acontece antes do próximo pedido, e não num
+  relógio à parte: sem pedido, não há o que renovar. Assim "quando a rede
+  volta, renova antes do primeiro pedido" sai de graça.
+- Se a renovação dos 5 minutos falha por rede e o token de acesso ainda não
+  venceu, o pedido vai com ele. Com o token vencido, o pedido nem sai.
+- Um pedido que recebe `401` com um token que outro pedido já trocou usa o
+  par novo, sem renovar de novo.
+- Um segundo `401` logo depois da renovação volta para quem pediu e não
+  tira ninguém da conta: só o `401` da renovação faz isso.
+- Com a sessão terminada pela API, o app volta para Entrar de qualquer tela,
+  menos do SOS, de "Alerta enviado" e dos primeiros socorros.
 
 ### 3.5 Vários aparelhos
 
