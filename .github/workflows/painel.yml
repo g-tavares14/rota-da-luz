@@ -8,6 +8,11 @@ on:
       - "painel/**"
       - ".github/workflows/painel.yml"
 
+# O token do GITHUB_TOKEN só lê o código: as checagens não escrevem nada no
+# repositório.
+permissions:
+  contents: read
+
 jobs:
   painel:
     runs-on: ubuntu-latest

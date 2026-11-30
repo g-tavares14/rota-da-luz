@@ -8,6 +8,11 @@ on:
       - "app/**"
       - ".github/workflows/app.yml"
 
+# O token do GITHUB_TOKEN só lê o código: as checagens não escrevem nada no
+# repositório.
+permissions:
+  contents: read
+
 jobs:
   app:
     runs-on: ubuntu-latest
