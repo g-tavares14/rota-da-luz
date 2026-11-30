@@ -90,9 +90,9 @@ app/lib/
 Cada aba guarda o próprio histórico. "Começar" e "Já tenho conta" levam à
 mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
 
-Provisório até as próximas entregas: "Receber código" vai direto para o
-cadastro (a tela do código ainda não existe) e "Continuar" no cadastro vai
-direto para o app (permissões e perfil salvo ainda não existem).
+Provisório até as próximas entregas: a tela "Digite o código" ainda não
+confere o código na API (qualquer código completo segue para o cadastro), e
+"Continuar" no cadastro ainda não salva o perfil.
 
 SOS só visual por enquanto: segurar o botão abre "Alerta enviado", mas nada é
 enviado; os números 193, 192 e 190 mostram um aviso em vez de ligar; nome,
@@ -107,9 +107,10 @@ nas próximas entregas.
 
 ### Pedidos à API
 
-O `ClienteApi` (`app/lib/api/cliente_api.dart`) faz os pedidos em JSON. As
-telas ainda não o usam; a primeira é a Entrar, na F1.7. Tudo o que dá errado
-vira uma `FalhaDaApi`, com a `mensagem` pronta para a tela:
+O `ClienteApi` (`app/lib/api/cliente_api.dart`) faz os pedidos em JSON. A tela
+Entrar já usa o cliente (via `VerificacaoApi`) para pedir o código em
+`POST /v1/verifications`; as outras telas entram nas próximas entregas. Tudo o
+que dá errado vira uma `FalhaDaApi`, com a `mensagem` pronta para a tela:
 
 - `ErroDaApi`: a API respondeu `{"error": "...", "message": "..."}`. O app
   decide o que fazer pelo `codigo` (o `error`), nunca pelo texto.
