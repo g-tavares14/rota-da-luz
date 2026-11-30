@@ -188,7 +188,9 @@ valer. Se a resposta se perder, o app pode repetir o pedido com o token
 antigo a qualquer hora, enquanto não usar o token de acesso do par novo: falta
 de internet nunca derruba a sessão. Depois que o par novo foi usado, o token
 antigo só renova nos 2 minutos da troca; mais tarde, derruba a sessão, porque
-o app já recebeu a troca e só uma cópia roubada chegaria. O de renovação
+o app já recebeu a troca e só uma cópia roubada chegaria. Se o pedido
+repetido com o token antigo trocou um par e esse par aparecer depois, duas
+pontas tinham o antigo, e a sessão também cai (decisão 0020). O de renovação
 ganha mais 90 dias sem uso, mas a sessão termina 1 ano depois do login.
 
 O primeiro pedido com cada token de acesso grava `access_used_at` na sessão;
