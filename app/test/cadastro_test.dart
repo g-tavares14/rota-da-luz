@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/api/cliente_api.dart';
 import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/opcao_em_cartao.dart';
+import 'package:rota_da_luz/componentes/tela_protegida.dart';
 import 'package:rota_da_luz/modelos/perfil.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/sessao/cofre.dart';
@@ -129,6 +130,8 @@ void main() {
       expect(find.text(rotulo), findsOneWidget, reason: rotulo);
     }
     expect(find.textContaining('Só usamos este número'), findsOneWidget);
+    // A tela mostra o CPF: sem captura de tela no Android.
+    expect(find.byType(TelaProtegida), findsOneWidget);
   });
 
   testWidgets('aponta o que falta preencher e não chama a API', (tester) async {

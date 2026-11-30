@@ -172,7 +172,11 @@ nesta versão.
   certificado sem internet e para o SOS ter o contato.
 - O perfil fica no banco local do app (F3.1). O celular guarda só o **CPF
   mascarado**; o inteiro não volta da API. Nada disso vai para o log. No
-  Android, o `allowBackup="false"` (decisão 0016) deixa tudo fora do backup.
+  Android, o `allowBackup="false"` (decisão 0016) e as regras de extração
+  (`data_extraction_rules.xml`, Android 12 ou mais novo) deixam tudo fora do
+  backup e da troca de aparelho.
+- No Android, a tela do cadastro, que mostra o CPF digitado, bloqueia a
+  captura de tela e a miniatura nos apps recentes (`TelaProtegida`).
 - **"Sair deste celular" apaga a cópia** junto com os tokens.
 - Quando a API diz que a sessão acabou (`401` na renovação), a cópia fica,
   como a fila de envio: o SOS continua com o contato. Se outra conta entrar

@@ -4,11 +4,16 @@ package config
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"strconv"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Ambientes aceitos em APP_ENV.
@@ -62,7 +67,6 @@ const cpfKeyBytes = 32
 
 // Valores usados quando a variável de ambiente não está definida.
 const (
-	defaultEnv         = EnvDevelopment
 	defaultPort        = "8080"
 	defaultSMTPHost    = "localhost"
 	defaultSMTPPort    = "1025"
@@ -80,7 +84,7 @@ func Load() (Config, error) {
 // Existe separada de Load para os testes não mexerem no ambiente real.
 func LoadFrom(lookup func(string) string) (Config, error) {
 	cfg := Config{
-		Env:          valueOrDefault(lookup("APP_ENV"), defaultEnv),
+		Env:          lookup("APP_ENV"),
 		Port:         valueOrDefault(lookup("PORT"), defaultPort),
 		DatabaseURL:  lookup("DATABASE_URL"),
 		SMSProvider:  lookup("SMS_PROVIDER"),
@@ -91,6 +95,11 @@ func LoadFrom(lookup func(string) string) (Config, error) {
 		CodeSecret:   lookup("CODE_SECRET"),
 	}
 
+	// Sem padrão de propósito: um deploy que esquecesse a variável subiria
+	// em desenvolvimento, com a chave pública dos CPFs e os códigos no log.
+	if cfg.Env == "" {
+		return Config{}, fmt.Errorf("config: APP_ENV não definida; use %q no computador ou %q no servidor", EnvDevelopment, EnvProduction)
+	}
 	if cfg.Env != EnvDevelopment && cfg.Env != EnvProduction {
 		return Config{}, fmt.Errorf("config: APP_ENV=%q, use %q ou %q", cfg.Env, EnvDevelopment, EnvProduction)
 	}
@@ -154,12 +163,66 @@ func checkProduction(cfg Config) error {
 	if cfg.DevCPFKey {
 		return fmt.Errorf("config: em produção, CPF_KEY é obrigatória: %d bytes aleatórios em base64", cpfKeyBytes)
 	}
+	if err := checkDatabaseTLS(cfg.DatabaseURL); err != nil {
+		return err
+	}
 	switch cfg.SMSProvider {
 	case SMSConsole, SMSMailpit:
 		return fmt.Errorf("config: SMS_PROVIDER=%q é só para desenvolvimento; ainda não há provedor de SMS para produção", cfg.SMSProvider)
 	default:
 		return fmt.Errorf("config: SMS_PROVIDER=%q desconhecido", cfg.SMSProvider)
 	}
+}
+
+// checkDatabaseTLS exige, em produção, que a conexão com o banco use TLS e
+// confira o certificado e o nome do servidor (sslmode=verify-full). Sem
+// isso, quem estiver no caminho lê os dados pessoais e a senha do banco.
+// Banco no próprio servidor (localhost ou socket Unix, como o proxy do
+// provedor de nuvem) fica de fora: o tráfego não sai da máquina.
+func checkDatabaseTLS(databaseURL string) error {
+	conn, err := pgconn.ParseConfig(databaseURL)
+	if err != nil {
+		// Não mostra o erro do pgx: ele pode repetir a senha da URL.
+		return errors.New("config: DATABASE_URL não é uma conexão do PostgreSQL válida")
+	}
+	if localDatabase(conn) || verifiesServer(conn) {
+		return nil
+	}
+	return errors.New("config: em produção, a DATABASE_URL precisa de sslmode=verify-full (TLS conferindo o certificado do banco)")
+}
+
+// localDatabase diz se todos os endereços do banco ficam na própria máquina.
+func localDatabase(conn *pgconn.Config) bool {
+	hosts := []string{conn.Host}
+	for _, f := range conn.Fallbacks {
+		hosts = append(hosts, f.Host)
+	}
+	for _, host := range hosts {
+		if strings.HasPrefix(host, "/") || host == "localhost" {
+			continue
+		}
+		if addr, err := netip.ParseAddr(host); err == nil && addr.IsLoopback() {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// verifiesServer diz se toda tentativa de conexão usa TLS conferindo o
+// certificado e o nome do servidor. sslmode=prefer e allow tentam também
+// sem TLS (Fallbacks); require e verify-ca não conferem o nome.
+func verifiesServer(conn *pgconn.Config) bool {
+	tries := []*tls.Config{conn.TLSConfig}
+	for _, f := range conn.Fallbacks {
+		tries = append(tries, f.TLSConfig)
+	}
+	for _, t := range tries {
+		if t == nil || t.InsecureSkipVerify || t.ServerName == "" {
+			return false
+		}
+	}
+	return true
 }
 
 // parseCPFKey lê a chave dos CPFs em base64. O erro não mostra o valor, que

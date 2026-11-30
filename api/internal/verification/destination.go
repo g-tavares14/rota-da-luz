@@ -120,6 +120,25 @@ func validEmailDomain(domain string) bool {
 	return true
 }
 
+// LimitKey é a chave que os limites de envio contam para um destino já
+// normalizado. No e-mail, tira o "+sufixo" antes do @: ana+1@email.com e
+// ana+2@email.com chegam na mesma caixa e contam juntos, senão daria para
+// lotar a caixa de alguém trocando o sufixo. O código continua indo para o
+// endereço digitado; a chave só serve para contar.
+func LimitKey(channel Channel, value string) string {
+	if channel != ChannelEmail {
+		return value
+	}
+	local, domain, ok := strings.Cut(value, "@")
+	if !ok {
+		return value
+	}
+	if base, _, found := strings.Cut(local, "+"); found && base != "" {
+		return base + "@" + domain
+	}
+	return value
+}
+
 // Masked devolve o destino escondido para mostrar na tela:
 // "(12) 9****-4567" ou "a***@email.com".
 func (d Destination) Masked() string {

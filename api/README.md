@@ -66,7 +66,7 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 
 | Variável        | Padrão                                       | O que é                                                    |
 | --------------- | -------------------------------------------- | ---------------------------------------------------------- |
-| `APP_ENV`       | `development`                                | `development` ou `production`                              |
+| `APP_ENV`       | (obrigatória)                                | `development` ou `production`                              |
 | `PORT`          | `8080`                                       | porta HTTP da API                                          |
 | `DATABASE_URL`  | (obrigatória)                                | conexão com o PostgreSQL, `postgres://...`                 |
 | `SMS_PROVIDER`  | `mailpit`                                    | SMS falso: `mailpit` (log + Mailpit) ou `console` (só log) |
@@ -79,7 +79,9 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 | `CPF_KEY`       | fixa, só para desenvolvimento                | chave dos CPFs: 32 bytes em base64 (segredo)               |
 
 Em `production` a API não sobe com o SMS falso, sem uma `CODE_SECRET` de
-pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP. A `CPF_KEY`
+pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP e no banco: a
+`DATABASE_URL` precisa de `sslmode=verify-full`, a não ser que o banco esteja
+na mesma máquina (`localhost` ou socket Unix, como o proxy do provedor). A `CPF_KEY`
 não pode se perder: sem ela, os CPFs guardados não abrem mais. Ainda não
 existe provedor de SMS de verdade (a Zenvia entra depois), então por enquanto
 ela só roda em `development`.
@@ -111,8 +113,10 @@ gofmt -l .                           # lista arquivos fora do formato
 { "channel": "sms", "destination": "(12) 99123-4567", "purpose": "app_login" }
 ```
 
-`channel` é `sms` ou `email`; `purpose` é `app_login` (app do peregrino) ou
-`panel_login` (segundo passo do painel). Resposta `201`:
+`channel` é `sms` ou `email`; `purpose` só aceita `app_login` (app do
+peregrino). O código do painel (`panel_login`) só nasce pelas rotas do painel,
+depois da senha certa (decisão 0014); aqui ele dá `400 invalid_request`.
+Resposta `201`:
 
 ```json
 {
@@ -188,7 +192,9 @@ valer. Se a resposta se perder, o app pode repetir o pedido com o token
 antigo a qualquer hora, enquanto não usar o token de acesso do par novo: falta
 de internet nunca derruba a sessão. Depois que o par novo foi usado, o token
 antigo só renova nos 2 minutos da troca; mais tarde, derruba a sessão, porque
-o app já recebeu a troca e só uma cópia roubada chegaria. O de renovação
+o app já recebeu a troca e só uma cópia roubada chegaria. Se o pedido
+repetido com o token antigo trocou um par e esse par aparecer depois, duas
+pontas tinham o antigo, e a sessão também cai (decisão 0020). O de renovação
 ganha mais 90 dias sem uso, mas a sessão termina 1 ano depois do login.
 
 O primeiro pedido com cada token de acesso grava `access_used_at` na sessão;

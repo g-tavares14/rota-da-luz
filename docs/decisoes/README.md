@@ -28,6 +28,7 @@ onde vale e como conferir. Quem revisa um PR usa este registro
 | 0017 | [Antifraude dos carimbos vai para revisão manual](0017-antifraude-revisao-manual.md)           | aceita               | 2026-11-19 |
 | 0018 | [Qualidade barrada no PR](0018-qualidade-no-ci.md)                                             | aceita               | 2026-11-25 |
 | 0019 | [O cadastro pede o CPF](0019-cpf-no-cadastro.md)                                               | substituída por 0021 | 2026-11-28 |
+| 0020 | [Reuso detectado no pedido repetido](0020-reuso-no-pedido-repetido.md)                         | aceita               | 2026-11-30 |
 | 0021 | [O CPF entra na API e não sai inteiro](0021-cpf-so-entra.md)                                   | aceita               | 2026-11-30 |
 
 ## Como registrar uma decisão
