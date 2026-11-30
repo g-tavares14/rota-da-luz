@@ -6,7 +6,7 @@
 -- (ana+1@email.com conta como ana@email.com); o celular, igual ao destino.
 -- As verificações que já existem somem em 24 h e ficam com o próprio destino.
 ALTER TABLE verifications ADD COLUMN limit_key text;
-UPDATE verifications SET limit_key = destination;
+UPDATE verifications SET limit_key = destination WHERE limit_key IS NULL;
 ALTER TABLE verifications ALTER COLUMN limit_key SET NOT NULL;
 
 -- Limites por destino e busca do último envio. O índice antigo, por
