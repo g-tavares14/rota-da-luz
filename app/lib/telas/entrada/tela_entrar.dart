@@ -13,6 +13,7 @@ import '../../componentes/formatadores.dart';
 import '../../componentes/layout_de_formulario.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
+import 'tela_codigo.dart';
 
 /// "Entre com seu celular": a mesma tela serve para quem está chegando e
 /// para quem já tem conta. Não tem senha; o código chega por SMS (ou e-mail).
@@ -32,6 +33,11 @@ class _TelaEntrarState extends State<TelaEntrar> {
   bool _enviando = false;
   String? _erroDoCampo;
   String? _erroDaApi;
+
+  /// O último código pedido, para voltar à tela dele se a pessoa pedir de
+  /// novo para o mesmo destino antes de poder reenviar.
+  ({CanalDeVerificacao canal, String chave, VerificacaoEnviada enviada})?
+  _ultimoPedido;
 
   @override
   void dispose() {
@@ -102,12 +108,29 @@ class _TelaEntrarState extends State<TelaEntrar> {
 
     final VerificacaoEnviada enviada;
     try {
-      enviada = await widget.verificacao.pedirCodigo(
-        canal: canal,
-        destino: destino,
-      );
+      enviada = await _pedir(canal, destino);
     } on FalhaDaApi catch (falha) {
       if (!mounted) return;
+      final ultimo = _ultimoPedido;
+      if (falha is ErroDaApi &&
+          falha.codigo == 'resend_too_soon' &&
+          ultimo != null &&
+          ultimo.canal == canal &&
+          ultimo.chave == _chaveDoDestino(canal, destino)) {
+        // O código pedido há menos de 60 s ainda vale: volta para a tela
+        // dele em vez de deixar a pessoa sem como digitá-lo.
+        setState(() => _enviando = false);
+        final reenviarEm = falha.reenviarEm;
+        await _abrirCodigo(
+          ultimo.enviada,
+          reenviarEm == null
+              ? ultimo.enviada.esperaParaReenviar()
+              : esperaAte(reenviarEm),
+          canal,
+          destino,
+        );
+        return;
+      }
       setState(() {
         _enviando = false;
         if (falha is ErroDaApi && _ehErroDoCampo(falha.codigo)) {
@@ -124,8 +147,47 @@ class _TelaEntrarState extends State<TelaEntrar> {
 
     if (!mounted) return;
     setState(() => _enviando = false);
-    await context.push(Rotas.codigo, extra: enviada);
+    await _abrirCodigo(enviada, enviada.esperaParaReenviar(), canal, destino);
   }
+
+  /// Pede o código e guarda o pedido em [_ultimoPedido]. A tela do código
+  /// também reenvia por aqui.
+  Future<VerificacaoEnviada> _pedir(
+    CanalDeVerificacao canal,
+    String destino,
+  ) async {
+    final enviada = await widget.verificacao.pedirCodigo(
+      canal: canal,
+      destino: destino,
+    );
+    _ultimoPedido = (
+      canal: canal,
+      chave: _chaveDoDestino(canal, destino),
+      enviada: enviada,
+    );
+    return enviada;
+  }
+
+  Future<void> _abrirCodigo(
+    VerificacaoEnviada enviada,
+    Duration espera,
+    CanalDeVerificacao canal,
+    String destino,
+  ) => context.push(
+    Rotas.codigo,
+    extra: PedidoDeCodigo(
+      enviada: enviada,
+      espera: espera,
+      reenviar: () => _pedir(canal, destino),
+    ),
+  );
+
+  /// O destino sem formatação, para comparar dois pedidos.
+  static String _chaveDoDestino(CanalDeVerificacao canal, String destino) =>
+      switch (canal) {
+        CanalDeVerificacao.sms => destino.replaceAll(RegExp(r'\D'), ''),
+        CanalDeVerificacao.email => destino.trim().toLowerCase(),
+      };
 
   void _trocarModo() {
     setState(() {

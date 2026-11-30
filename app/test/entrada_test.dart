@@ -218,6 +218,72 @@ void main() {
       expect(find.byType(TelaCodigo), findsOneWidget);
     });
 
+    testWidgets(
+      'pedir de novo o mesmo número antes de 60 s volta para o código',
+      (tester) async {
+        var chamadas = 0;
+        final api = criarApi((_) async {
+          chamadas++;
+          if (chamadas == 1) return _jsonResposta(201, _verificacaoOk());
+          return _jsonResposta(429, {
+            'error': 'resend_too_soon',
+            'message': 'Espere 0:42 para pedir outro código.',
+            'resend_at': DateTime.now()
+                .toUtc()
+                .add(const Duration(seconds: 42))
+                .toIso8601String(),
+          });
+        });
+        await abrir(tester, Rotas.entrar, api: api);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('campo-celular')),
+          '12991234567',
+        );
+        await tocar(tester, find.text('Receber código por SMS'));
+        expect(find.byType(TelaCodigo), findsOneWidget);
+        await tocar(tester, find.text('Trocar número'));
+        expect(find.byType(TelaEntrar), findsOneWidget);
+
+        await tocar(tester, find.text('Receber código por SMS'));
+        expect(chamadas, 2);
+        expect(find.byType(TelaCodigo), findsOneWidget);
+        expect(
+          find.text('Enviamos 6 números por SMS para (12)\u{00A0}9****-4567.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('0:42'), findsOneWidget);
+      },
+    );
+
+    testWidgets('com outro número, o 429 aparece no alerta', (tester) async {
+      var chamadas = 0;
+      final api = criarApi((_) async {
+        chamadas++;
+        if (chamadas == 1) return _jsonResposta(201, _verificacaoOk());
+        return _jsonResposta(429, {
+          'error': 'resend_too_soon',
+          'message': 'Espere 0:42 para pedir outro código.',
+        });
+      });
+      await abrir(tester, Rotas.entrar, api: api);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('campo-celular')),
+        '12991234567',
+      );
+      await tocar(tester, find.text('Receber código por SMS'));
+      await tocar(tester, find.text('Trocar número'));
+      await tester.enterText(
+        find.byKey(const ValueKey('campo-celular')),
+        '12991230000',
+      );
+      await tocar(tester, find.text('Receber código por SMS'));
+
+      expect(find.byType(TelaEntrar), findsOneWidget);
+      expect(find.text('Espere 0:42 para pedir outro código.'), findsOneWidget);
+    });
+
     testWidgets('erro de validação da API aparece no campo e some ao editar', (
       tester,
     ) async {

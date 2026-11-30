@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/api/cliente_api.dart';
+import 'package:rota_da_luz/api/falha_da_api.dart';
+import 'package:rota_da_luz/api/verificacao_api.dart';
 import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/campo_de_codigo.dart';
 import 'package:rota_da_luz/componentes/reenvio_de_codigo.dart';
@@ -165,6 +167,94 @@ void main() {
       // Começa a contar de novo.
       expect(find.textContaining('0:03'), findsOneWidget);
       expect(find.text('Reenviar código'), findsNothing);
+    });
+
+    group('Reenviar código na API', () {
+      VerificacaoEnviada enviadaCom(Duration espera) => VerificacaoEnviada(
+        id: 'nova',
+        canal: CanalDeVerificacao.sms,
+        destinoMascarado: '(12) 9****-4567',
+        expiraEm: DateTime.now().add(const Duration(minutes: 10)),
+        reenviarEm: DateTime.now().add(espera),
+      );
+
+      Future<void> abrirComReenvio(
+        WidgetTester tester,
+        Future<VerificacaoEnviada> Function() reenviar,
+      ) => abrirTela(
+        tester,
+        TelaCodigo(
+          destino: '(12) 9****-4567',
+          esperaParaReenviar: Duration.zero,
+          reenviar: reenviar,
+        ),
+      );
+
+      testWidgets('pede outro código e conta a espera da resposta', (
+        tester,
+      ) async {
+        var pedidos = 0;
+        await abrirComReenvio(tester, () async {
+          pedidos++;
+          return enviadaCom(const Duration(seconds: 30));
+        });
+
+        await tocar(tester, find.text('Reenviar código'));
+        expect(pedidos, 1);
+        expect(
+          find.text('Enviamos um novo código para (12) 9****-4567.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('0:30'), findsOneWidget);
+        expect(find.text('Reenviar código'), findsNothing);
+      });
+
+      testWidgets('falha no envio avisa e deixa tentar de novo na hora', (
+        tester,
+      ) async {
+        await abrirComReenvio(
+          tester,
+          () async => throw const ErroDaApi(
+            status: 503,
+            codigo: 'send_failed',
+            mensagem:
+                'Não conseguimos enviar o código agora. '
+                'Tente de novo ou use o e-mail.',
+          ),
+        );
+
+        await tocar(tester, find.text('Reenviar código'));
+        expect(
+          find.text(
+            'Não conseguimos enviar o código agora. '
+            'Tente de novo ou use o e-mail.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Enviamos um novo código'), findsNothing);
+        expect(find.text('Reenviar código'), findsOneWidget);
+      });
+
+      testWidgets('resend_too_soon conta a espera que a API mandou', (
+        tester,
+      ) async {
+        await abrirComReenvio(
+          tester,
+          () async => throw ErroDaApi(
+            status: 429,
+            codigo: 'resend_too_soon',
+            mensagem: 'Espere 0:20 para pedir outro código.',
+            reenviarEm: DateTime.now().add(const Duration(seconds: 20)),
+          ),
+        );
+
+        await tocar(tester, find.text('Reenviar código'));
+        expect(
+          find.text('Espere 0:20 para pedir outro código.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Reenviar em 0:20'), findsOneWidget);
+      });
     });
 
     testWidgets('a paleta Noite também monta a tela', (tester) async {

@@ -38,10 +38,10 @@ abstract final class Rotas {
   static const pacote = '/pacote';
   static const largada = '/largada';
 
-  /// Use [codigoPara] para montar o endereço com o destino.
+  /// A tela Entrar abre esta rota com um `PedidoDeCodigo` no `extra`.
   static const codigo = '/codigo';
 
-  /// Tela do código, dizendo para onde ele foi (celular formatado ou e-mail).
+  /// Tela do código só com o destino, sem pedido na API (exemplos e testes).
   static String codigoPara(String destino, {bool porEmail = false}) => Uri(
     path: codigo,
     queryParameters: {'para': destino, 'via': porEmail ? 'email' : 'sms'},
@@ -108,11 +108,12 @@ GoRouter criarRoteador({
         path: Rotas.codigo,
         builder: (context, state) {
           final extra = state.extra;
-          if (extra is VerificacaoEnviada) {
+          if (extra is PedidoDeCodigo) {
             return TelaCodigo(
-              destino: extra.destinoMascarado,
-              porEmail: extra.canal == CanalDeVerificacao.email,
-              esperaParaReenviar: extra.esperaParaReenviar(),
+              destino: extra.enviada.destinoMascarado,
+              porEmail: extra.enviada.canal == CanalDeVerificacao.email,
+              esperaParaReenviar: extra.espera,
+              reenviar: extra.reenviar,
             );
           }
           final parametros = state.uri.queryParameters;

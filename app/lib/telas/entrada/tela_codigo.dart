@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../api/falha_da_api.dart';
+import '../../api/verificacao_api.dart';
 import '../../componentes/cabecalho_de_etapa.dart';
 import '../../componentes/campo_de_codigo.dart';
 import '../../componentes/campo_de_texto.dart';
@@ -10,23 +12,46 @@ import '../../componentes/reenvio_de_codigo.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
 
+/// O que a tela Entrar passa para a tela do código: o código que a API
+/// enviou, quanto esperar para pedir outro e como pedir.
+class PedidoDeCodigo {
+  const PedidoDeCodigo({
+    required this.enviada,
+    required this.espera,
+    required this.reenviar,
+  });
+
+  final VerificacaoEnviada enviada;
+  final Duration espera;
+
+  /// Pede outro código para o mesmo destino (`POST /v1/verifications`).
+  final Future<VerificacaoEnviada> Function() reenviar;
+}
+
 /// "Digite o código": confere o código de 6 números que chegou por SMS
 /// (ou por e-mail).
 ///
-/// Nesta entrega a tela é só visual: nada é enviado de verdade, e qualquer
+/// O "Reenviar código" pede outro código na API quando a tela recebe
+/// [reenviar]. A confirmação ainda não fala com a API (F1.8): qualquer
 /// código completo segue para o cadastro.
 class TelaCodigo extends StatefulWidget {
   const TelaCodigo({
     super.key,
     required this.destino,
     this.porEmail = false,
-    this.esperaParaReenviar = const Duration(seconds: 60),
+    this.esperaParaReenviar = intervaloDeReenvio,
+    this.reenviar,
   });
 
-  /// Para onde o código foi, já formatado: "(12) 99123-4567" ou o e-mail.
+  /// Para onde o código foi, como a API devolveu (`masked_destination`):
+  /// "(12) 9****-4567" ou "a***@email.com".
   final String destino;
   final bool porEmail;
   final Duration esperaParaReenviar;
+
+  /// Pede outro código na API. Sem ele (telas de exemplo), o reenvio só
+  /// recomeça a contagem.
+  final Future<VerificacaoEnviada> Function()? reenviar;
 
   static const tamanhoDoCodigo = 6;
 
@@ -37,6 +62,12 @@ class TelaCodigo extends StatefulWidget {
 class _TelaCodigoState extends State<TelaCodigo> {
   final _codigo = TextEditingController();
   String? _erro;
+
+  /// Espera do relógio de reenvio. Cada [_rodadaDoReenvio] nova recomeça a
+  /// contagem com ela.
+  late Duration _espera = widget.esperaParaReenviar;
+  int _rodadaDoReenvio = 0;
+  bool _reenviando = false;
 
   @override
   void dispose() {
@@ -67,15 +98,45 @@ class _TelaCodigoState extends State<TelaCodigo> {
     if (_erro != null) setState(() => _erro = null);
   }
 
-  void _reenviar() {
+  Future<void> _reenviar() async {
     setState(() => _erro = null);
+    final reenviar = widget.reenviar;
+    if (reenviar == null) {
+      _avisar('Enviamos um novo código para ${widget.destino}.');
+      return;
+    }
+    if (_reenviando) return;
+    _reenviando = true;
+    try {
+      final enviada = await reenviar();
+      if (!mounted) return;
+      _recomecarContagem(enviada.esperaParaReenviar());
+      _avisar('Enviamos um novo código para ${widget.destino}.');
+    } on FalhaDaApi catch (falha) {
+      if (!mounted) return;
+      // Com `resend_too_soon` a API diz quando dá para pedir de novo; nos
+      // outros erros o link volta na hora para tentar de novo.
+      final reenviarEm = falha is ErroDaApi ? falha.reenviarEm : null;
+      _recomecarContagem(
+        reenviarEm == null ? Duration.zero : esperaAte(reenviarEm),
+      );
+      _avisar(falha.mensagem);
+    } finally {
+      _reenviando = false;
+    }
+  }
+
+  void _recomecarContagem(Duration espera) {
+    setState(() {
+      _espera = espera;
+      _rodadaDoReenvio++;
+    });
+  }
+
+  void _avisar(String texto) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Enviamos um novo código para ${widget.destino}.'),
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(texto)));
   }
 
   void _trocarDestino() {
@@ -122,7 +183,8 @@ class _TelaCodigoState extends State<TelaCodigo> {
         ),
         const SizedBox(height: MedidasRota.espacoM),
         ReenvioDeCodigo(
-          espera: widget.esperaParaReenviar,
+          key: ValueKey(_rodadaDoReenvio),
+          espera: _espera,
           aoReenviar: _reenviar,
         ),
         const SizedBox(height: MedidasRota.espacoP),
