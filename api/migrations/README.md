@@ -18,4 +18,7 @@ Nunca edite uma migração que já foi para a `main`: crie outra.
 | `00002_create_accounts_sessions.sql`    | contas do app e sessões           |
 | `00003_add_sessions_access_used_at.sql` | primeiro uso do token de acesso   |
 | `00004_create_profiles.sql`             | perfil do peregrino (cadastro)    |
-| `00005_add_accounts_last_seen_at.sql`   | último uso da conta               |
+| `00005_add_accounts_last_seen_at.sql`            | último uso da conta                                  |
+| `00006_add_verifications_limit_key.sql`          | chave dos limites de envio sem `+sufixo` do e-mail   |
+| `00007_add_sessions_orphaned_refresh_hash.sql`   | par tirado do lugar na renovação repetida            |
+| `00008_add_scale_indexes.sql`                    | índices do orçamento de SMS e da limpeza de sessões  |
