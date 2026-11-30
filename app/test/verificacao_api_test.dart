@@ -154,10 +154,23 @@ void main() {
     );
 
     test('arredonda para cima em segundos', () {
-      final agora = DateTime.utc(2027, 3, 10, 9, 0, 0, 400);
+      final agora = DateTime.utc(2027, 3, 10, 9, 0, 30, 400);
       expect(
         enviada.esperaParaReenviar(agora: agora),
-        const Duration(seconds: 60),
+        const Duration(seconds: 30),
+      );
+    });
+
+    test('nunca passa de 60 s, mesmo com o relógio do celular atrasado', () {
+      final atrasado = DateTime.utc(2027, 3, 10, 8, 50);
+      expect(enviada.esperaParaReenviar(agora: atrasado), intervaloDeReenvio);
+    });
+
+    test('compara horários em fusos diferentes', () {
+      final local = DateTime.utc(2027, 3, 10, 9, 0, 45).toLocal();
+      expect(
+        enviada.esperaParaReenviar(agora: local),
+        const Duration(seconds: 15),
       );
     });
 

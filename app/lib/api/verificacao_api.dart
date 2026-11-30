@@ -17,6 +17,27 @@ enum CanalDeVerificacao {
   };
 }
 
+/// Intervalo mínimo entre dois pedidos de código para o mesmo destino
+/// (seção 3.4 da especificação da verificação).
+const intervaloDeReenvio = Duration(seconds: 60);
+
+/// Quanto falta até [reenviarEm] (o `resend_at` da API), de zero até
+/// [intervaloDeReenvio].
+///
+/// A conta usa o relógio do celular, que pode estar errado. O limite de
+/// [intervaloDeReenvio] evita um relógio atrasado mostrar uma espera maior
+/// do que a da API. Com o relógio adiantado a espera sai menor, e a API
+/// responde `resend_too_soon` com o tempo certo na mensagem.
+///
+/// Arredonda para cima em segundos para não mostrar 0:59 logo depois do
+/// pedido.
+Duration esperaAte(DateTime reenviarEm, {DateTime? agora}) {
+  final diferenca = reenviarEm.difference(agora ?? DateTime.now());
+  if (diferenca <= Duration.zero) return Duration.zero;
+  if (diferenca >= intervaloDeReenvio) return intervaloDeReenvio;
+  return Duration(seconds: (diferenca.inMilliseconds / 1000).ceil());
+}
+
 /// Resposta de `POST /v1/verifications`: um código foi enviado para o destino.
 class VerificacaoEnviada {
   const VerificacaoEnviada({
@@ -36,15 +57,9 @@ class VerificacaoEnviada {
   final DateTime expiraEm;
   final DateTime reenviarEm;
 
-  /// Quanto tempo falta até liberar o "Reenviar código".
-  ///
-  /// Arredonda para cima em segundos para não mostrar 0:59 logo depois do
-  /// pedido. Se o prazo já passou, devolve [Duration.zero].
-  Duration esperaParaReenviar({DateTime? agora}) {
-    final diferenca = reenviarEm.difference((agora ?? DateTime.now()).toUtc());
-    if (diferenca <= Duration.zero) return Duration.zero;
-    return Duration(seconds: (diferenca.inMilliseconds / 1000).ceil());
-  }
+  /// Quanto tempo falta até liberar o "Reenviar código". Veja [esperaAte].
+  Duration esperaParaReenviar({DateTime? agora}) =>
+      esperaAte(reenviarEm, agora: agora);
 
   /// Lê o JSON da API. Devolve `null` se faltar algum campo ou vier errado.
   static VerificacaoEnviada? ler(Json corpo) {
