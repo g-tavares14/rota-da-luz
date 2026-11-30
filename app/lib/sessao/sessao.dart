@@ -33,6 +33,11 @@ class Sessao extends ChangeNotifier {
       if (texto != null) guardadas = Credenciais.lerGuardadas(texto);
       final textoDoPerfil = await cofre.ler(chaveDoPerfil);
       if (textoDoPerfil != null) perfil = Perfil.lerGuardado(textoDoPerfil);
+      if (perfil != null && perfil.paraGuardar() != textoDoPerfil) {
+        // Cópia de uma versão antiga, com o CPF inteiro (antes da decisão
+        // 0021): grava de novo só com o que o app guarda hoje.
+        await cofre.gravar(chaveDoPerfil, perfil.paraGuardar());
+      }
     } on Exception catch (erro) {
       // Pode acontecer no Android quando a chave do Keystore se perde. Sem os
       // tokens, a pessoa entra de novo com o código.

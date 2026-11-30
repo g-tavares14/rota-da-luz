@@ -27,7 +27,10 @@ onde vale e como conferir. Quem revisa um PR usa este registro
 | 0016 | [Dados pessoais: guardar pouco e apagar cedo (LGPD)](0016-dados-pessoais-lgpd.md)              | aceita               | 2026-11-25 |
 | 0017 | [Antifraude dos carimbos vai para revisão manual](0017-antifraude-revisao-manual.md)           | aceita               | 2026-11-19 |
 | 0018 | [Qualidade barrada no PR](0018-qualidade-no-ci.md)                                             | aceita               | 2026-11-25 |
-| 0019 | [O cadastro pede o CPF](0019-cpf-no-cadastro.md)                                               | aceita               | 2026-11-28 |
+| 0019 | [O cadastro pede o CPF](0019-cpf-no-cadastro.md)                                               | substituída por 0021 | 2026-11-28 |
+| 0020 | [Reuso detectado no pedido repetido](0020-reuso-no-pedido-repetido.md)                         | aceita               | 2026-11-30 |
+| 0021 | [O CPF entra na API e não sai inteiro](0021-cpf-so-entra.md)                                   | aceita               | 2026-11-30 |
+| 0022 | [Orçamento de SMS para a API inteira](0022-orcamento-de-sms.md)                                | aceita               | 2026-11-30 |
 | 0023 | [Limites dos códigos por IP real, finalidade e erros](0023-limites-dos-codigos.md)             | aceita               | 2026-11-30 |
 
 ## Como registrar uma decisão

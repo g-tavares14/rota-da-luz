@@ -75,11 +75,21 @@ func requestCode(codes Codes, log *slog.Logger) http.HandlerFunc {
 			return
 		}
 
+		// Esta rota é pública e só pede códigos do app. O código do painel
+		// só nasce depois da senha certa, pelas rotas do painel (decisão
+		// 0014); aceitá-lo aqui deixaria qualquer um mandar códigos para o
+		// celular da equipe e gastar o limite de envios dele.
+		purpose := verification.Purpose(body.Purpose)
+		if purpose != verification.PurposeAppLogin {
+			writeJSON(w, log, http.StatusBadRequest, errorResponse{Error: "invalid_request", Message: msgInvalidRequest})
+			return
+		}
+
 		channel := verification.Channel(body.Channel)
 		sent, err := codes.RequestCode(r.Context(), verification.Request{
 			Channel:     channel,
 			Destination: body.Destination,
-			Purpose:     verification.Purpose(body.Purpose),
+			Purpose:     purpose,
 			IP:          clientIP(r),
 		})
 		if err != nil {

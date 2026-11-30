@@ -56,6 +56,11 @@ func (r *Verifications) Create(
 		if err != nil {
 			return err
 		}
+		if v.Channel == verification.ChannelSMS {
+			if err := loadSMSUsage(ctx, tx, &history); err != nil {
+				return err
+			}
+		}
 		if err := check(history); err != nil {
 			return err
 		}
@@ -73,7 +78,7 @@ func (r *Verifications) Create(
 	if err != nil {
 		var tooMany *verification.TooManyCodesError
 		var tooSoon *verification.ResendTooSoonError
-		if errors.As(err, &tooMany) || errors.As(err, &tooSoon) {
+		if errors.As(err, &tooMany) || errors.As(err, &tooSoon) || errors.Is(err, verification.ErrSMSBudgetExhausted) {
 			return verification.Verification{}, err
 		}
 		return verification.Verification{}, fmt.Errorf("postgres: gravar verificação: %w", err)
@@ -160,6 +165,43 @@ func loadHistory(ctx context.Context, tx pgx.Tx, limitKey string, purpose verifi
 		return h, fmt.Errorf("histórico da rede do IP: %w", err)
 	}
 	return h, nil
+}
+
+// loadSMSUsage conta os SMS da API inteira na última hora e nas últimas 24
+// horas, para o orçamento (decisão 0022). Sem trava global: pedidos
+// simultâneos de destinos e IPs diferentes podem passar juntos do último
+// lugar, o que a decisão aceita.
+func loadSMSUsage(ctx context.Context, tx pgx.Tx, h *verification.History) error {
+	err := tx.QueryRow(ctx, `
+		SELECT count(*) FILTER (WHERE created_at > $2::timestamptz - interval '1 hour'), count(*)
+		FROM verifications
+		WHERE channel = $1 AND created_at > $2::timestamptz - make_interval(secs => $3)`,
+		verification.ChannelSMS, h.Now, verification.Retention.Seconds(),
+	).Scan(&h.SMSLastHour, &h.SMSLastDay)
+	if err != nil {
+		return fmt.Errorf("uso do orçamento de SMS: %w", err)
+	}
+	return nil
+}
+
+// SMSConversion conta os celulares que receberam SMS entre 70 e 10 minutos
+// atrás e quantos deles confirmaram um código (seção 3.8). Os 10 minutos
+// finais ficam de fora porque o código ainda vale. SMS que o provedor
+// recusou não contam: o provedor fora do ar não é SMS pumping.
+func (r *Verifications) SMSConversion(ctx context.Context) (verification.Conversion, error) {
+	var c verification.Conversion
+	err := r.pool.QueryRow(ctx, `
+		SELECT count(DISTINCT destination), count(DISTINCT destination) FILTER (WHERE status = $2)
+		FROM verifications
+		WHERE channel = $1 AND status NOT IN ($3, $4)
+			AND created_at > now() - interval '70 minutes'
+			AND created_at <= now() - interval '10 minutes'`,
+		verification.ChannelSMS, verification.StatusConfirmed, verification.StatusFailed, verification.StatusSending,
+	).Scan(&c.Destinations, &c.Confirmed)
+	if err != nil {
+		return c, fmt.Errorf("postgres: conversão dos SMS: %w", err)
+	}
+	return c, nil
 }
 
 // MarkSent implementa verification.Repository.

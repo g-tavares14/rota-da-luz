@@ -1,6 +1,7 @@
 package verification
 
 import (
+	"fmt"
 	"net/netip"
 	"time"
 )
@@ -29,6 +30,10 @@ type Limits struct {
 	// MaxAttempts é quantas vezes cada código pode ser tentado, contando a
 	// certa (seção 3.3).
 	MaxAttempts int
+	// Orçamento de SMS da API inteira, por hora e por dia (seção 3.8,
+	// decisão 0022).
+	SMSPerHour int
+	SMSPerDay  int
 }
 
 // DefaultLimits são os valores da especificação.
@@ -42,6 +47,8 @@ var DefaultLimits = Limits{
 	PerIPv6Hour:        20,
 	PerIPv6NetworkHour: 100,
 	MaxAttempts:        5,
+	SMSPerHour:         200,
+	SMSPerDay:          1000,
 }
 
 // Retention é quanto tempo as verificações ficam no banco antes da limpeza
@@ -72,10 +79,17 @@ type History struct {
 	// NetworkRequests são as datas dos pedidos da rede /48 do IP na última
 	// hora, na mesma ordem. Só no IPv6.
 	NetworkRequests []time.Time
+	// SMSLastHour e SMSLastDay são quantos SMS a API inteira pediu na
+	// última hora e nas últimas 24 horas. Só são lidos nos pedidos por SMS;
+	// nos de e-mail ficam em zero.
+	SMSLastHour int
+	SMSLastDay  int
 }
 
 // Check decide se um pedido novo pode ser enviado. Devolve
-// *TooManyCodesError ou *ResendTooSoonError quando não pode.
+// *TooManyCodesError, *ResendTooSoonError ou ErrSMSBudgetExhausted (junto
+// com ErrSendFailed) quando não pode. Os limites do destino e do IP vêm
+// antes do orçamento: quem passou deles recebe o tempo de espera.
 func (l Limits) Check(h History) error {
 	retryAt := latest(
 		limitFreesAt(h.DestinationRequests, h.Now, time.Hour, l.PerDestinationHour),
@@ -94,6 +108,10 @@ func (l Limits) Check(h History) error {
 			return &ResendTooSoonError{ResendAt: resendAt, Wait: resendAt.Sub(h.Now)}
 		}
 	}
+
+	if h.SMSLastHour >= l.SMSPerHour || h.SMSLastDay >= l.SMSPerDay {
+		return fmt.Errorf("%w: %w", ErrSendFailed, ErrSMSBudgetExhausted)
+	}
 	return nil
 }
 
@@ -103,6 +121,55 @@ func (l Limits) perIPHour(ip netip.Addr) int {
 		return l.PerIPv4Hour
 	}
 	return l.PerIPv6Hour
+}
+
+// smsBudgetAlertPercent é o uso do orçamento de SMS a partir do qual cada
+// envio escreve um aviso no log (decisão 0022).
+const smsBudgetAlertPercent = 80
+
+// BudgetUse é o uso de uma janela do orçamento de SMS depois de um envio.
+type BudgetUse struct {
+	// Window é "hour" ou "day".
+	Window string
+	Used   int
+	Budget int
+}
+
+// Exhausted diz se o envio usou o último lugar da janela (ou passou dele,
+// com pedidos simultâneos).
+func (u BudgetUse) Exhausted() bool { return u.Used >= u.Budget }
+
+// High diz se o uso chegou a 80% da janela.
+func (u BudgetUse) High() bool { return u.Used*100 >= u.Budget*smsBudgetAlertPercent }
+
+// SMSBudgetUse devolve o uso de cada janela do orçamento contando o SMS que
+// acabou de ser gravado, com o histórico lido antes de gravar.
+func (l Limits) SMSBudgetUse(h History) []BudgetUse {
+	return []BudgetUse{
+		{Window: "hour", Used: h.SMSLastHour + 1, Budget: l.SMSPerHour},
+		{Window: "day", Used: h.SMSLastDay + 1, Budget: l.SMSPerDay},
+	}
+}
+
+// Conversion é quantos celulares receberam SMS numa janela e quantos deles
+// confirmaram um código (seção 3.8).
+type Conversion struct {
+	Destinations int
+	Confirmed    int
+}
+
+// Mínimo de celulares e de conversão do alerta de SMS pumping (decisão
+// 0022).
+const (
+	conversionMinDestinations = 20
+	conversionMinPercent      = 30
+)
+
+// Low diz se a conversão está baixa o bastante para ser SMS pumping: pelo
+// menos 20 celulares e menos de 30% confirmados.
+func (c Conversion) Low() bool {
+	return c.Destinations >= conversionMinDestinations &&
+		c.Confirmed*100 < c.Destinations*conversionMinPercent
 }
 
 // limitFreesAt devolve quando o limite de max pedidos na janela volta a ter

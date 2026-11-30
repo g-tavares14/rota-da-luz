@@ -28,6 +28,10 @@ import (
 // nenhuma fica mais de 25 h no banco.
 const cleanupInterval = time.Hour
 
+// conversionInterval é de quanto em quanto tempo a API confere a conversão
+// dos SMS (decisão 0022).
+const conversionInterval = time.Hour
+
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
@@ -97,6 +101,7 @@ func run(log *slog.Logger) error {
 		"sessões":      sessions,
 		"contas":       postgres.NewAccounts(db),
 	})
+	go watchSMSConversion(ctx, log, repo)
 
 	router := httpapi.NewRouter(
 		db,
@@ -143,6 +148,36 @@ func cleanupLoop(ctx context.Context, log *slog.Logger, cleaners map[string]clea
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+		}
+	}
+}
+
+// conversionCounter conta a conversão dos SMS. Implementação em
+// internal/postgres.
+type conversionCounter interface {
+	SMSConversion(ctx context.Context) (verification.Conversion, error)
+}
+
+// watchSMSConversion escreve um aviso no log quando muitos SMS são enviados
+// e poucos códigos confirmados, o sinal de SMS pumping (decisão 0022). Roda
+// a cada conversionInterval, até o ctx ser cancelado.
+func watchSMSConversion(ctx context.Context, log *slog.Logger, counter conversionCounter) {
+	ticker := time.NewTicker(conversionInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+
+		conversion, err := counter.SMSConversion(ctx)
+		switch {
+		case err != nil && ctx.Err() == nil:
+			log.ErrorContext(ctx, "falha ao conferir a conversão dos SMS", slog.Any("error", err))
+		case err == nil && conversion.Low():
+			log.WarnContext(ctx, "poucos códigos de SMS confirmados: pode ser SMS pumping",
+				slog.Int("destinations", conversion.Destinations), slog.Int("confirmed", conversion.Confirmed))
 		}
 	}
 }

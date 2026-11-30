@@ -96,6 +96,11 @@ var (
 // mensagem. O pedido conta no limite mesmo assim (seção 4.4).
 var ErrSendFailed = errors.New("verificação: falha no envio")
 
+// ErrSMSBudgetExhausted indica que o orçamento de SMS da API inteira acabou
+// (decisão 0022). Vem sempre junto com ErrSendFailed, para a rota responder
+// como a uma falha do provedor e sugerir o e-mail. Nada é gravado.
+var ErrSMSBudgetExhausted = errors.New("verificação: orçamento de SMS esgotado")
+
 // ResendTooSoonError indica que ainda não passou a espera de reenvio desde o
 // último código enviado para o destino.
 type ResendTooSoonError struct {

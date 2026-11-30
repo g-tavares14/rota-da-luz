@@ -34,6 +34,11 @@ type Stored struct {
 	// AccessUsed diz que o token de acesso do par atual já abriu alguma
 	// rota: prova de que o app recebeu a resposta da última troca.
 	AccessUsed bool
+	// Orphaned diz que o token que chegou é o par que um pedido repetido
+	// com o token anterior (RefreshRetry) tirou do lugar. Quem o tem
+	// recebeu aquela troca, então o anterior foi usado por outra ponta
+	// (decisão 0020).
+	Orphaned bool
 }
 
 // RefreshAction é o que a renovação faz com a sessão travada.
@@ -52,7 +57,8 @@ const (
 	RefreshRetry
 	// RefreshRevoke é o token anterior depois da folga, com o par atual já
 	// usado: o app recebeu a troca, então quem manda o anterior tem uma
-	// cópia. A sessão é revogada.
+	// cópia. Também é o par tirado do lugar por um RefreshRetry: duas
+	// pontas renovaram com o mesmo token. A sessão é revogada.
 	RefreshRevoke
 )
 
@@ -63,13 +69,17 @@ const (
 //
 // Falta de internet nunca derruba a sessão (seção 3.4): enquanto o par
 // atual não foi usado, nada prova que o app o recebeu, e o anterior renova
-// a qualquer hora.
+// a qualquer hora. Mas, se depois disso chegar o par que esse pedido
+// repetido tirou do lugar, as duas pontas tinham o token anterior, e a
+// sessão é revogada (decisão 0020).
 func (p Policy) DecideRefresh(s Stored, now time.Time) (RefreshAction, error) {
 	switch {
 	case s.Revoked:
 		return 0, ErrSessionRevoked
 	case !now.Before(s.ExpiresAt) || !now.Before(s.RefreshExpiresAt):
 		return 0, ErrSessionExpired
+	case s.Orphaned:
+		return RefreshRevoke, ErrSessionRevoked
 	case !s.Previous:
 		return RefreshRotate, nil
 	case !s.AccessUsed:

@@ -35,11 +35,10 @@ type meAccount struct {
 	ProfileComplete bool    `json:"profile_complete"`
 }
 
-// meProfile é o perfil com o CPF inteiro. Só o dono da conta pode receber
-// esta resposta (decisão 0019).
+// meProfile é o perfil do dono da conta. Do CPF, só a forma mascarada: o
+// inteiro não sai da API, nem para o dono (decisão 0021).
 type meProfile struct {
 	FullName         string           `json:"full_name"`
-	CPF              string           `json:"cpf"`
 	CPFMasked        string           `json:"cpf_masked"`
 	EmergencyContact emergencyContact `json:"emergency_contact"`
 	TravelMode       string           `json:"travel_mode"`
@@ -88,7 +87,6 @@ func writeMe(w http.ResponseWriter, log *slog.Logger, account session.AccountDet
 	if p != nil {
 		body.Profile = &meProfile{
 			FullName:         p.FullName,
-			CPF:              p.CPF,
 			CPFMasked:        p.CPFMasked,
 			EmergencyContact: emergencyContact(p.EmergencyContact),
 			TravelMode:       string(p.TravelMode),

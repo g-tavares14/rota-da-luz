@@ -3,6 +3,7 @@ package verification
 import (
 	"errors"
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
 )
@@ -160,6 +161,98 @@ func TestLimitsCheck(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLimitsCheckSMSBudget(t *testing.T) {
+	now := time.Date(2027, 3, 10, 9, 0, 0, 0, time.UTC)
+	full := DefaultLimits.PerDestinationHour
+	cases := []struct {
+		name        string
+		history     History
+		wantBudget  bool
+		wantTooMany bool
+	}{
+		{"e-mail não conta", History{Now: now}, false, false},
+		{"um lugar na hora", History{Now: now, SMSLastHour: 199, SMSLastDay: 199}, false, false},
+		{"hora esgotada", History{Now: now, SMSLastHour: 200, SMSLastDay: 200}, true, false},
+		{"um lugar no dia", History{Now: now, SMSLastHour: 10, SMSLastDay: 999}, false, false},
+		{"dia esgotado", History{Now: now, SMSLastHour: 10, SMSLastDay: 1000}, true, false},
+		{"passou do orçamento com pedidos simultâneos", History{Now: now, SMSLastHour: 203, SMSLastDay: 203}, true, false},
+		// Quem passou do limite do destino recebe o tempo de espera, e não
+		// a sugestão do e-mail.
+		{"limite do destino vem antes", History{
+			Now:                 now,
+			DestinationRequests: slices.Repeat([]time.Time{now.Add(-time.Minute)}, full),
+			SMSLastHour:         200,
+		}, false, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			err := DefaultLimits.Check(c.history)
+			var tooMany *TooManyCodesError
+			switch {
+			case c.wantBudget:
+				if !errors.Is(err, ErrSMSBudgetExhausted) || !errors.Is(err, ErrSendFailed) {
+					t.Errorf("erro = %v, esperado o orçamento esgotado junto com a falha no envio", err)
+				}
+			case c.wantTooMany:
+				if !errors.As(err, &tooMany) {
+					t.Errorf("erro = %v, esperado TooManyCodesError", err)
+				}
+			default:
+				if err != nil {
+					t.Errorf("erro inesperado: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestSMSBudgetUse(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		history       History
+		wantHigh      [2]bool
+		wantExhausted [2]bool
+	}{
+		{"primeiro SMS", History{}, [2]bool{}, [2]bool{}},
+		{"antes dos 80% da hora", History{SMSLastHour: 158, SMSLastDay: 158}, [2]bool{}, [2]bool{}},
+		{"80% da hora", History{SMSLastHour: 159, SMSLastDay: 159}, [2]bool{true, false}, [2]bool{}},
+		{"último lugar da hora", History{SMSLastHour: 199, SMSLastDay: 199}, [2]bool{true, false}, [2]bool{true, false}},
+		{"80% do dia", History{SMSLastHour: 5, SMSLastDay: 799}, [2]bool{false, true}, [2]bool{}},
+		{"passou do dia", History{SMSLastHour: 5, SMSLastDay: 1001}, [2]bool{false, true}, [2]bool{false, true}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			uses := DefaultLimits.SMSBudgetUse(c.history)
+			if len(uses) != 2 || uses[0].Window != "hour" || uses[1].Window != "day" {
+				t.Fatalf("janelas = %+v, esperado hour e day", uses)
+			}
+			for i, use := range uses {
+				if use.High() != c.wantHigh[i] || use.Exhausted() != c.wantExhausted[i] {
+					t.Errorf("%s: High = %v e Exhausted = %v, esperado %v e %v",
+						use.Window, use.High(), use.Exhausted(), c.wantHigh[i], c.wantExhausted[i])
+				}
+			}
+		})
+	}
+}
+
+func TestConversionLow(t *testing.T) {
+	for _, c := range []struct {
+		conversion Conversion
+		want       bool
+	}{
+		{Conversion{}, false},
+		{Conversion{Destinations: 19, Confirmed: 0}, false},
+		{Conversion{Destinations: 20, Confirmed: 5}, true},
+		{Conversion{Destinations: 20, Confirmed: 6}, false},
+		{Conversion{Destinations: 100, Confirmed: 29}, true},
+		{Conversion{Destinations: 100, Confirmed: 80}, false},
+	} {
+		if got := c.conversion.Low(); got != c.want {
+			t.Errorf("%+v: Low = %v, esperado %v", c.conversion, got, c.want)
+		}
 	}
 }
 

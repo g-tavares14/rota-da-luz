@@ -66,7 +66,7 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 
 | Variável          | Padrão                                       | O que é                                                    |
 | ----------------- | -------------------------------------------- | ---------------------------------------------------------- |
-| `APP_ENV`         | `development`                                | `development` ou `production`                              |
+| `APP_ENV`         | (obrigatória)                                | `development` ou `production`                              |
 | `PORT`            | `8080`                                       | porta HTTP da API                                          |
 | `DATABASE_URL`    | (obrigatória)                                | conexão com o PostgreSQL, `postgres://...`                 |
 | `SMS_PROVIDER`    | `mailpit`                                    | SMS falso: `mailpit` (log + Mailpit) ou `console` (só log) |
@@ -80,7 +80,9 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 | `TRUSTED_PROXIES` | vazio                                        | IPs e redes dos proxies da frente, separados por vírgula   |
 
 Em `production` a API não sobe com o SMS falso, sem uma `CODE_SECRET` de
-pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP. A `CPF_KEY`
+pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP e no banco: a
+`DATABASE_URL` precisa de `sslmode=verify-full`, a não ser que o banco esteja
+na mesma máquina (`localhost` ou socket Unix, como o proxy do provedor). A `CPF_KEY`
 não pode se perder: sem ela, os CPFs guardados não abrem mais. Ainda não
 existe provedor de SMS de verdade (a Zenvia entra depois), então por enquanto
 ela só roda em `development`.
@@ -106,14 +108,29 @@ gofmt -l .                           # lista arquivos fora do formato
 | `GET /v1/me`                               | devolve a conta dona do token, com o perfil (rota protegida)          |
 | `PUT /v1/me/profile`                       | salva o perfil e completa a conta (rota protegida)                    |
 
+### Prazos e sobrecarga
+
+Cada instância atende até 512 pedidos `/v1` ao mesmo tempo. Com tudo ocupado,
+a API responde na hora, sem fila:
+
+```json
+{ "error": "overloaded", "message": "Muita gente usando agora. Tentamos de novo daqui a pouco." }
+```
+
+com status `503` e `Retry-After: 5`. O `/health` fica fora desse limite. O
+pedido inteiro tem 15 s para chegar, a resposta 20 s para sair, a conexão
+parada fecha em 60 s e os cabeçalhos têm até 16 KiB.
+
 ### `POST /v1/verifications`
 
 ```json
 { "channel": "sms", "destination": "(12) 99123-4567", "purpose": "app_login" }
 ```
 
-`channel` é `sms` ou `email`; `purpose` é `app_login` (app do peregrino) ou
-`panel_login` (segundo passo do painel). Resposta `201`:
+`channel` é `sms` ou `email`; `purpose` só aceita `app_login` (app do
+peregrino). O código do painel (`panel_login`) só nasce pelas rotas do painel,
+depois da senha certa (decisão 0014); aqui ele dá `400 invalid_request`.
+Resposta `201`:
 
 ```json
 {
@@ -150,6 +167,13 @@ conexões que vêm de lá a API lê o `X-Forwarded-For`, da direita para a
 esquerda, até o primeiro endereço que não é de proxy. Sem a variável, vale o
 endereço da conexão, e todo mundo atrás do balanceador dividiria o limite.
 A API recusa `0.0.0.0/0` e `::/0`.
+
+O `503 send_failed` também responde ao pedido por SMS quando o orçamento de
+SMS da API inteira acabou: 200 por hora e 1.000 por dia
+([decisão 0022](../docs/decisoes/0022-orcamento-de-sms.md)). O uso acima de
+80% de uma janela vai para o log como aviso, e o último lugar como erro. De
+hora em hora, a API também avisa no log quando 20 celulares ou mais
+receberam SMS e menos de 30% confirmaram o código.
 
 ### `POST /v1/verifications/{id}/confirmation`
 
@@ -198,7 +222,9 @@ valer. Se a resposta se perder, o app pode repetir o pedido com o token
 antigo a qualquer hora, enquanto não usar o token de acesso do par novo: falta
 de internet nunca derruba a sessão. Depois que o par novo foi usado, o token
 antigo só renova nos 2 minutos da troca; mais tarde, derruba a sessão, porque
-o app já recebeu a troca e só uma cópia roubada chegaria. O de renovação
+o app já recebeu a troca e só uma cópia roubada chegaria. Se o pedido
+repetido com o token antigo trocou um par e esse par aparecer depois, duas
+pontas tinham o antigo, e a sessão também cai (decisão 0020). O de renovação
 ganha mais 90 dias sem uso, mas a sessão termina 1 ano depois do login.
 
 O primeiro pedido com cada token de acesso grava `access_used_at` na sessão;
@@ -255,7 +281,6 @@ Resposta `200`, com `Cache-Control: no-store`:
   },
   "profile": {
     "full_name": "Ana Paula Ribeiro",
-    "cpf": "52998224725",
     "cpf_masked": "•••.982.247-••",
     "emergency_contact": {
       "name": "Marcos (irmão)",
@@ -269,9 +294,9 @@ Resposta `200`, com `Cache-Control: no-store`:
 
 A conta nasce do destino que recebeu o código, então vem com `phone` (em
 E.164) ou com `email`, e o outro é `null`. `profile` é `null` enquanto a
-conta não tem perfil. O CPF inteiro só volta aqui e no `PUT`, para o dono da
-conta. Um perfil que não dá para ler (banco fora, ou `CPF_KEY` trocada)
-responde `500 internal_error`, nunca `null`.
+conta não tem perfil. Do CPF, só sai `cpf_masked`, aqui e no `PUT`: o
+inteiro não volta nem para o dono da conta (decisão 0021). Um perfil que não
+dá para ler (banco fora) responde `500 internal_error`, nunca `null`.
 
 ### `PUT /v1/me/profile`
 
@@ -311,6 +336,28 @@ Nada do perfil vai para o log.
 
 As regras e as mensagens de cada campo estão na
 [especificação](../docs/cadastro/README.md#7-api).
+
+## Registro de pedidos
+
+Cada pedido, menos o `/health`, vira uma linha JSON no log:
+
+```json
+{ "level": "INFO", "msg": "pedido", "method": "POST", "route": "POST /v1/verifications/{id}/confirmation", "status": 422, "duration_ms": 12, "network": "203.0.113.0/24" }
+```
+
+`route` é a rota, sem os ids; `network` é a rede de quem pediu (/24 no IPv4,
+/48 no IPv6), nunca o IP inteiro. Corpo, token e destino do código nunca
+entram (decisão 0016). Respostas `5xx` saem com `level: ERROR`.
+
+Sinais de ataque para alertar no provedor de logs:
+
+| Sinal                                                     | O que pode ser                     |
+| --------------------------------------------------------- | ---------------------------------- |
+| muitos `422` em `.../confirmation`                        | força bruta do código              |
+| muitos `429` em `POST /v1/verifications`, ou muitos `201` | abuso de SMS (pumping)             |
+| muitos `401` em `POST /v1/sessions/refresh`               | tokens roubados ou inventados      |
+| `session_revoked` com aviso de reuso no log               | token de renovação copiado         |
+| muitos `503` com `overloaded`                             | rajada ou ataque de negação        |
 
 ## Como a API está organizada
 

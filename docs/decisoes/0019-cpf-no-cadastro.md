@@ -1,6 +1,6 @@
 # 0019. O cadastro pede o CPF, guardado cifrado
 
-- **Estado:** aceita
+- **Estado:** substituída por 0021
 - **Data:** 2026-11-28
 - **Vale para:** app/, painel/, api/
 - **Origem:** issue #26 (F1.4), escolha do Guilherme em 2026-11-28;
