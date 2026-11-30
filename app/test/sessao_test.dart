@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rota_da_luz/modelos/perfil.dart';
 import 'package:rota_da_luz/sessao/cofre.dart';
 import 'package:rota_da_luz/sessao/credenciais.dart';
 import 'package:rota_da_luz/sessao/sessao.dart';
@@ -163,6 +164,101 @@ void main() {
       // Entrar de novo tira a marca.
       await sessao.abrir(credenciais);
       expect(sessao.terminouPelaApi, isFalse);
+    });
+
+    group('cópia do perfil', () {
+      const perfil = Perfil(
+        contaId: '5f1c',
+        nomeCompleto: 'Ana Paula Ribeiro',
+        cpf: '52998224725',
+        cpfMascarado: '•••.982.247-••',
+        contatoNome: 'Marcos (irmão)',
+        contatoCelular: '+5512998765432',
+        modo: ModoDeViagem.aPe,
+      );
+
+      test('guardar marca o cadastro como feito e volta ao reabrir', () async {
+        final cofre = CofreNaMemoria();
+        final sessao = Sessao(cofre: cofre);
+        await sessao.abrir(credenciais);
+
+        await sessao.guardarPerfil(perfil);
+
+        expect(sessao.cadastroCompleto, isTrue);
+        final reaberta = await Sessao.carregar(cofre);
+        expect(reaberta.cadastroCompleto, isTrue);
+        expect(reaberta.perfil?.nomeCompleto, 'Ana Paula Ribeiro');
+        expect(reaberta.perfil?.cpf, '52998224725');
+      });
+
+      test(
+        'fica quando a API termina a sessão (o SOS usa o contato)',
+        () async {
+          final cofre = CofreNaMemoria();
+          final sessao = Sessao(cofre: cofre);
+          await sessao.abrir(credenciais);
+          await sessao.guardarPerfil(perfil);
+
+          await sessao.terminarPelaApi();
+
+          expect(sessao.perfil?.contatoNome, 'Marcos (irmão)');
+          expect(cofre.valores.keys, [Sessao.chaveDoPerfil]);
+        },
+      );
+
+      test('a mesma conta entrando de novo mantém a cópia', () async {
+        final cofre = CofreNaMemoria();
+        final sessao = Sessao(cofre: cofre);
+        await sessao.abrir(credenciais);
+        await sessao.guardarPerfil(perfil);
+        await sessao.terminarPelaApi();
+
+        await sessao.abrir(credenciais);
+
+        expect(sessao.perfil, isNotNull);
+      });
+
+      test('outra conta entrando apaga a cópia da anterior', () async {
+        final cofre = CofreNaMemoria();
+        final sessao = Sessao(cofre: cofre);
+        await sessao.abrir(credenciais);
+        await sessao.guardarPerfil(perfil);
+        await sessao.terminarPelaApi();
+
+        await sessao.abrir(
+          Credenciais(
+            tokenDeAcesso: 'rdl_at_outra',
+            acessoVenceEm: credenciais.acessoVenceEm,
+            tokenDeRenovacao: 'rdl_rt_outra',
+            renovacaoVenceEm: credenciais.renovacaoVenceEm,
+            contaId: '9a9a',
+            cadastroCompleto: true,
+          ),
+        );
+
+        expect(sessao.perfil, isNull);
+        expect(cofre.valores.containsKey(Sessao.chaveDoPerfil), isFalse);
+      });
+
+      test('sair apaga os tokens e a cópia', () async {
+        final cofre = CofreNaMemoria();
+        final sessao = Sessao(cofre: cofre);
+        await sessao.abrir(credenciais);
+        await sessao.guardarPerfil(perfil);
+
+        await sessao.sair();
+
+        expect(sessao.aberta, isFalse);
+        expect(sessao.perfil, isNull);
+        expect(sessao.terminouPelaApi, isFalse);
+        expect(cofre.valores, isEmpty);
+      });
+
+      test('o texto para o log não mostra dados da pessoa', () {
+        expect(perfil.toString(), isNot(contains('Ana')));
+        expect(perfil.toString(), isNot(contains('529')));
+        expect(perfil.toString(), isNot(contains('+55')));
+      });
     });
 
     test('sem cofre, a sessão abre só na memória', () async {

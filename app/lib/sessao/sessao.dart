@@ -1,36 +1,49 @@
 import 'package:flutter/foundation.dart';
 
+import '../modelos/perfil.dart';
 import 'cofre.dart';
 import 'credenciais.dart';
 
-/// A sessão do app neste celular: se há alguém dentro e com quais tokens.
+/// A sessão do app neste celular: se há alguém dentro, com quais tokens, e
+/// a cópia do perfil.
 ///
-/// Guarda as [Credenciais] no [Cofre] e avisa os ouvintes (o roteador)
-/// quando a sessão abre, renova ou termina.
+/// Guarda as [Credenciais] e o [Perfil] no [Cofre] e avisa os ouvintes (o
+/// roteador) quando a sessão abre, renova, termina ou o cadastro é salvo.
 class Sessao extends ChangeNotifier {
-  Sessao({required this._cofre, this._credenciais});
+  Sessao({required this._cofre, this._credenciais, this._perfil});
 
   /// Chave das [Credenciais] no [Cofre].
   static const chaveNoCofre = 'sessao';
 
+  /// Chave da cópia do [Perfil] no [Cofre].
+  static const chaveDoPerfil = 'perfil';
+
   final Cofre _cofre;
   Credenciais? _credenciais;
+  Perfil? _perfil;
   bool _terminouPelaApi = false;
 
-  /// Lê a sessão que ficou guardada no celular. Sem nada guardado, ou se o
-  /// cofre não abre, a sessão começa fechada.
+  /// Lê a sessão e o perfil que ficaram guardados no celular. Sem nada
+  /// guardado, ou se o cofre não abre, a sessão começa fechada.
   static Future<Sessao> carregar(Cofre cofre) async {
     Credenciais? guardadas;
+    Perfil? perfil;
     try {
       final texto = await cofre.ler(chaveNoCofre);
       if (texto != null) guardadas = Credenciais.lerGuardadas(texto);
+      final textoDoPerfil = await cofre.ler(chaveDoPerfil);
+      if (textoDoPerfil != null) perfil = Perfil.lerGuardado(textoDoPerfil);
     } on Exception catch (erro) {
       // Pode acontecer no Android quando a chave do Keystore se perde. Sem os
       // tokens, a pessoa entra de novo com o código.
       debugPrint('Sessão guardada não pôde ser lida: ${erro.runtimeType}');
     }
-    return Sessao(cofre: cofre, credenciais: guardadas);
+    return Sessao(cofre: cofre, credenciais: guardadas, perfil: perfil);
   }
+
+  /// A cópia do perfil, ou `null` se este celular não tem nenhuma. Fica
+  /// quando a API termina a sessão, para o SOS ter o contato.
+  Perfil? get perfil => _perfil;
 
   /// Os tokens e a conta, ou `null` se ninguém entrou neste celular.
   Credenciais? get credenciais => _credenciais;
@@ -48,6 +61,11 @@ class Sessao extends ChangeNotifier {
   /// Grava no cofre antes de avisar, para o par não se perder se o app
   /// fechar logo depois.
   Future<void> abrir(Credenciais credenciais) async {
+    if (_perfil case final perfil? when perfil.contaId != credenciais.contaId) {
+      // Outra conta entrou neste celular: a cópia da anterior sai.
+      await _apagar(chaveDoPerfil);
+      _perfil = null;
+    }
     await _gravar(credenciais);
     _credenciais = credenciais;
     _terminouPelaApi = false;
@@ -66,14 +84,47 @@ class Sessao extends ChangeNotifier {
   /// A API disse que a sessão acabou: apaga os tokens. Só uma resposta da
   /// API chega aqui, nunca a falta de internet (decisão 0013).
   Future<void> terminarPelaApi() async {
-    try {
-      await _cofre.apagar(chaveNoCofre);
-    } on Exception catch (erro) {
-      debugPrint('Sessão não pôde ser apagada: ${erro.runtimeType}');
-    }
+    await _apagar(chaveNoCofre);
     _credenciais = null;
     _terminouPelaApi = true;
     notifyListeners();
+  }
+
+  /// Guarda a cópia do perfil que a API devolveu e marca o cadastro como
+  /// feito.
+  Future<void> guardarPerfil(Perfil perfil) async {
+    try {
+      await _cofre.gravar(chaveDoPerfil, perfil.paraGuardar());
+    } on Exception catch (erro) {
+      // A API já tem o perfil; sem a cópia, o Perfil mostra menos coisas.
+      debugPrint('Perfil não pôde ser gravado: ${erro.runtimeType}');
+    }
+    _perfil = perfil;
+    final credenciais = _credenciais;
+    if (credenciais != null && !credenciais.cadastroCompleto) {
+      await _gravar(credenciais.comCadastroCompleto());
+      _credenciais = credenciais.comCadastroCompleto();
+    }
+    notifyListeners();
+  }
+
+  /// "Sair deste celular": apaga os tokens e a cópia do perfil. O pacote
+  /// offline e as preferências ficam.
+  Future<void> sair() async {
+    await _apagar(chaveNoCofre);
+    await _apagar(chaveDoPerfil);
+    _credenciais = null;
+    _perfil = null;
+    _terminouPelaApi = false;
+    notifyListeners();
+  }
+
+  Future<void> _apagar(String chave) async {
+    try {
+      await _cofre.apagar(chave);
+    } on Exception catch (erro) {
+      debugPrint('Cofre não pôde apagar "$chave": ${erro.runtimeType}');
+    }
   }
 
   Future<void> _gravar(Credenciais credenciais) async {

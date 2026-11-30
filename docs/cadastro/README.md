@@ -7,9 +7,11 @@ ficar completa. Os diagramas UML estão em [diagramas.md](diagramas.md).
 
 **Estado:** implementada na API (F1.5): as regras dos campos (seção 1), o CPF
 cifrado (2.2), o banco (6), `PUT /v1/me/profile` e o perfil no `GET /v1/me`
-(7), a `CPF_KEY` (8) e a limpeza das contas sem uso (5). Falta o app: a tela
-existe só visual (`app/lib/telas/entrada/tela_cadastro.dart`, passo 1 de 3) e
-passa a salvar na F1.10.
+(7), a `CPF_KEY` (8) e a limpeza das contas sem uso (5). No app (F1.10), a
+tela de cadastro (`app/lib/telas/entrada/tela_cadastro.dart`) confere os
+campos com as regras da seção 7, salva com `PUT /v1/me/profile` e guarda a
+cópia no celular (4.1, 4.2 e 4.4); o campo virou só CPF (2.1). Falta editar
+pelo Perfil (4.3).
 
 **Nomes:** rotas, campos do JSON, valores, tabelas e variáveis de ambiente
 aparecem já em inglês, como ficam na `api/` (regra do `CLAUDE.md`). O texto e
@@ -170,6 +172,11 @@ regras; `200` volta ao Perfil. Editar também pede internet nesta versão.
 - Quando a API diz que a sessão acabou (`401` na renovação), a cópia fica,
   como a fila de envio: o SOS continua com o contato. Se outra conta entrar
   neste celular, a cópia da anterior é apagada.
+
+Decisão tomada na implementação: enquanto o banco local (F3.1) não existe,
+a cópia inteira fica no `flutter_secure_storage`, numa chave própria, ao
+lado dos tokens. Quando a F3.1 chegar, o perfil sem o CPF passa para o banco
+local e o CPF continua no cofre.
 
 ## 5. Dados pessoais (LGPD)
 

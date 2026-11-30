@@ -136,13 +136,15 @@ void main() {
       expect(find.text('Faltam números: o código tem 6.'), findsOneWidget);
     });
 
-    testWidgets('com os 6 números segue para o cadastro', (tester) async {
+    testWidgets('na tela de exemplo, o código completo não sai da tela', (
+      tester,
+    ) async {
       await abrir(tester, Rotas.codigoPara('(12) 99123-4567'));
 
       await tester.enterText(campo, '481952');
       await tocar(tester, find.text('Confirmar'));
-      expect(find.byType(TelaCadastro), findsOneWidget);
-      expect(find.byType(TelaCodigo), findsNothing);
+      expect(find.byType(TelaCodigo), findsOneWidget);
+      expect(find.byType(MensagemDeErro), findsNothing);
     });
 
     testWidgets('o reenvio libera quando a contagem acaba', (tester) async {

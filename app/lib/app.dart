@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api/cliente_api.dart';
 import 'api/verificacao_api.dart';
 import 'navegacao/rotas.dart';
+import 'sessao/cliente_da_sessao.dart';
 import 'sessao/cofre.dart';
 import 'sessao/sessao.dart';
 import 'tema/tema.dart';
@@ -57,6 +58,7 @@ class _RotaDaLuzAppState extends State<RotaDaLuzApp> {
       localInicial: widget.localInicial,
       verificacao: VerificacaoApi(_api),
       sessao: _sessao,
+      clienteDaSessao: ClienteDaSessao(api: _api, sessao: _sessao),
     );
   }
 

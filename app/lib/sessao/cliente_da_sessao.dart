@@ -47,6 +47,29 @@ class ClienteDaSessao {
   Future<Json> delete(String caminho) =>
       _comToken((token) => _api.delete(caminho, token: token));
 
+  /// "Sair deste celular": revoga a sessão na API
+  /// (`DELETE /v1/sessions/current`) e apaga os tokens e a cópia do perfil.
+  ///
+  /// Apaga mesmo se o pedido falhar ou passar de [espera]: sair tem que
+  /// funcionar sem internet, e a sessão esquecida vence sozinha em 90 dias
+  /// (seção 3.6 da especificação da sessão). Não renova antes: com o token
+  /// de acesso vencido, só apaga.
+  Future<void> sair({Duration espera = const Duration(seconds: 5)}) async {
+    final credenciais = _sessao.credenciais;
+    if (credenciais != null && credenciais.acessoVenceEm.isAfter(_agora())) {
+      try {
+        await _api
+            .delete('/v1/sessions/current', token: credenciais.tokenDeAcesso)
+            .timeout(espera);
+      } on FalhaDaApi {
+        // Sem rede ou sessão já terminada: apagar aqui basta.
+      } on TimeoutException {
+        // Sinal fraco: a pessoa não espera a API para sair.
+      }
+    }
+    await _sessao.sair();
+  }
+
   Future<Json> _comToken(Future<Json> Function(String token) pedido) async {
     final guardadas = _sessao.credenciais;
     if (guardadas == null) throw semSessao;

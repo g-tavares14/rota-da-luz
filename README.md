@@ -91,8 +91,11 @@ app/lib/
 Cada aba guarda o próprio histórico. "Começar" e "Já tenho conta" levam à
 mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
 
-Provisório até as próximas entregas: "Continuar" no cadastro ainda não salva
-o perfil.
+O cadastro salva o perfil na API (`PUT /v1/me/profile`), com as mesmas
+regras e mensagens da API conferidas antes na tela
+(`app/lib/telas/entrada/regras_do_cadastro.dart`). O Perfil mostra a cópia
+guardada no celular e tem "Sair deste celular". "Editar" e "Contato de
+emergência" no Perfil ainda não abrem o formulário.
 
 SOS só visual por enquanto: segurar o botão abre "Alerta enviado", mas nada é
 enviado; os números 193, 192 e 190 mostram um aviso em vez de ligar; nome,
@@ -145,7 +148,11 @@ em `app/lib/sessao/` ([especificação da sessão](docs/sessao/README.md)).
   sessão: o app apaga os tokens e volta para Entrar com "Sua sessão
   terminou. Entre de novo com o código.", menos no SOS e nos primeiros
   socorros, que nunca dependem da sessão.
-- Os tokens nunca vão para o log.
+- O cadastro guarda uma cópia do perfil no cofre, para o Perfil e o SOS sem
+  internet. "Sair deste celular" pede `DELETE /v1/sessions/current` e apaga
+  os tokens e a cópia mesmo sem resposta. Quando a API termina a sessão, a
+  cópia fica; se outra conta entra no celular, ela sai.
+- Os tokens, o CPF e os celulares nunca vão para o log.
 
 ## Painel web da associação
 
