@@ -116,3 +116,23 @@ func TestMasked(t *testing.T) {
 		}
 	}
 }
+
+func TestLimitKey(t *testing.T) {
+	cases := []struct {
+		channel Channel
+		value   string
+		want    string
+	}{
+		{ChannelEmail, "ana+1@email.com", "ana@email.com"},
+		{ChannelEmail, "ana+loja+2@email.com", "ana@email.com"},
+		{ChannelEmail, "ana@email.com", "ana@email.com"},
+		// Sem nada antes do "+", não há caixa "base" para juntar.
+		{ChannelEmail, "+ana@email.com", "+ana@email.com"},
+		{ChannelSMS, "+5512991234567", "+5512991234567"},
+	}
+	for _, c := range cases {
+		if got := LimitKey(c.channel, c.value); got != c.want {
+			t.Errorf("LimitKey(%s, %q) = %q, esperado %q", c.channel, c.value, got, c.want)
+		}
+	}
+}
