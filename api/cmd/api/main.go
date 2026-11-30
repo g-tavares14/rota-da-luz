@@ -104,6 +104,7 @@ func run(log *slog.Logger) error {
 		session.NewService(sessions, log),
 		profile.NewService(postgres.NewProfiles(db), cpfCipher, log),
 		log,
+		httpapi.WithTrustedProxies(cfg.TrustedProxies),
 	)
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
 }

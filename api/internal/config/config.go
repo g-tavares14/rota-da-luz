@@ -7,8 +7,10 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Ambientes aceitos em APP_ENV.
@@ -55,6 +57,10 @@ type Config struct {
 	// DevCPFKey diz que CPF_KEY estava vazia e vale a chave fixa de
 	// desenvolvimento.
 	DevCPFKey bool
+	// TrustedProxies são os proxies da frente (o balanceador), de
+	// TRUSTED_PROXIES. Só deles a API aceita o X-Forwarded-For (decisão
+	// 0023). Vazia: vale o endereço da conexão.
+	TrustedProxies []netip.Prefix
 }
 
 // cpfKeyBytes é o tamanho da chave dos CPFs (AES-256).
@@ -103,6 +109,10 @@ func LoadFrom(lookup func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("config: SMTP_PORT=%q não é uma porta", lookup("SMTP_PORT"))
 	}
 	cfg.SMTPPort = port
+
+	if cfg.TrustedProxies, err = parseTrustedProxies(lookup("TRUSTED_PROXIES")); err != nil {
+		return Config{}, err
+	}
 
 	if cpfKey := lookup("CPF_KEY"); cpfKey != "" {
 		if cfg.CPFKey, err = parseCPFKey(cpfKey); err != nil {
@@ -177,4 +187,38 @@ func valueOrDefault(value, fallback string) string {
 		return fallback
 	}
 	return value
+}
+
+// parseTrustedProxies lê TRUSTED_PROXIES: endereços (192.0.2.10) e redes
+// (10.0.0.0/8) separados por vírgula. Recusa uma rede que cobre a internet
+// inteira (0.0.0.0/0 ou ::/0): confiar em todo mundo deixaria qualquer um
+// inventar o IP pelo cabeçalho e fugir do limite.
+func parseTrustedProxies(value string) ([]netip.Prefix, error) {
+	var proxies []netip.Prefix
+	for item := range strings.SplitSeq(value, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		var prefix netip.Prefix
+		if strings.Contains(item, "/") {
+			p, err := netip.ParsePrefix(item)
+			if err != nil {
+				return nil, fmt.Errorf("config: TRUSTED_PROXIES tem %q, que não é uma rede", item)
+			}
+			prefix = p.Masked()
+		} else {
+			addr, err := netip.ParseAddr(item)
+			if err != nil {
+				return nil, fmt.Errorf("config: TRUSTED_PROXIES tem %q, que não é um IP", item)
+			}
+			addr = addr.Unmap()
+			prefix = netip.PrefixFrom(addr, addr.BitLen())
+		}
+		if prefix.Bits() == 0 {
+			return nil, fmt.Errorf("config: TRUSTED_PROXIES não pode confiar na internet inteira (%s)", item)
+		}
+		proxies = append(proxies, prefix)
+	}
+	return proxies, nil
 }

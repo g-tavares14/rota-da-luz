@@ -64,19 +64,20 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 
 ## Variáveis de ambiente
 
-| Variável        | Padrão                                       | O que é                                                    |
-| --------------- | -------------------------------------------- | ---------------------------------------------------------- |
-| `APP_ENV`       | `development`                                | `development` ou `production`                              |
-| `PORT`          | `8080`                                       | porta HTTP da API                                          |
-| `DATABASE_URL`  | (obrigatória)                                | conexão com o PostgreSQL, `postgres://...`                 |
-| `SMS_PROVIDER`  | `mailpit`                                    | SMS falso: `mailpit` (log + Mailpit) ou `console` (só log) |
-| `SMTP_HOST`     | `localhost`                                  | servidor SMTP dos e-mails                                  |
-| `SMTP_PORT`     | `1025`                                       | porta do SMTP                                              |
-| `SMTP_USERNAME` | vazio                                        | login do SMTP (vazio: sem login, como no Mailpit)          |
-| `SMTP_PASSWORD` | vazio                                        | senha do SMTP (segredo)                                    |
-| `EMAIL_FROM`    | `Rota da Luz <nao-responda@rotadaluz.local>` | remetente dos e-mails                                      |
-| `CODE_SECRET`   | sorteada ao subir                            | chave do HMAC dos códigos (segredo)                        |
-| `CPF_KEY`       | fixa, só para desenvolvimento                | chave dos CPFs: 32 bytes em base64 (segredo)               |
+| Variável          | Padrão                                       | O que é                                                    |
+| ----------------- | -------------------------------------------- | ---------------------------------------------------------- |
+| `APP_ENV`         | `development`                                | `development` ou `production`                              |
+| `PORT`            | `8080`                                       | porta HTTP da API                                          |
+| `DATABASE_URL`    | (obrigatória)                                | conexão com o PostgreSQL, `postgres://...`                 |
+| `SMS_PROVIDER`    | `mailpit`                                    | SMS falso: `mailpit` (log + Mailpit) ou `console` (só log) |
+| `SMTP_HOST`       | `localhost`                                  | servidor SMTP dos e-mails                                  |
+| `SMTP_PORT`       | `1025`                                       | porta do SMTP                                              |
+| `SMTP_USERNAME`   | vazio                                        | login do SMTP (vazio: sem login, como no Mailpit)          |
+| `SMTP_PASSWORD`   | vazio                                        | senha do SMTP (segredo)                                    |
+| `EMAIL_FROM`      | `Rota da Luz <nao-responda@rotadaluz.local>` | remetente dos e-mails                                      |
+| `CODE_SECRET`     | sorteada ao subir                            | chave do HMAC dos códigos (segredo)                        |
+| `CPF_KEY`         | fixa, só para desenvolvimento                | chave dos CPFs: 32 bytes em base64 (segredo)               |
+| `TRUSTED_PROXIES` | vazio                                        | IPs e redes dos proxies da frente, separados por vírgula   |
 
 Em `production` a API não sobe com o SMS falso, sem uma `CODE_SECRET` de
 pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP. A `CPF_KEY`
@@ -138,8 +139,17 @@ para a tela:
 | 429  | `too_many_codes`         | passou do limite por hora ou por dia (vem com `retry_at`) |
 | 503  | `send_failed`            | o SMTP ou o provedor de SMS não aceitou                   |
 
-Os 429 trazem também o cabeçalho `Retry-After`, em segundos. O limite por IP
-conta o IPv6 pela rede /64 do cliente, não por endereço.
+Os 429 trazem também o cabeçalho `Retry-After`, em segundos. Os limites por
+destino contam só os pedidos da mesma finalidade, e 10 códigos errados em 24
+horas no destino também dão `too_many_codes`. Por IP, por hora: 100 por IPv4
+(pode ser CGNAT), 20 por rede /64 do IPv6 e 100 por rede /48
+([decisão 0023](../docs/decisoes/0023-limites-dos-codigos.md)).
+
+Atrás de um balanceador, ponha o endereço dele em `TRUSTED_PROXIES`: só das
+conexões que vêm de lá a API lê o `X-Forwarded-For`, da direita para a
+esquerda, até o primeiro endereço que não é de proxy. Sem a variável, vale o
+endereço da conexão, e todo mundo atrás do balanceador dividiria o limite.
+A API recusa `0.0.0.0/0` e `::/0`.
 
 ### `POST /v1/verifications/{id}/confirmation`
 

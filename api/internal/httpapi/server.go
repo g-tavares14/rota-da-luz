@@ -25,7 +25,11 @@ const (
 )
 
 // NewRouter monta todas as rotas da API.
-func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger) http.Handler {
+func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger, opts ...Option) http.Handler {
+	var o routerOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health(db, log))
 	mux.HandleFunc("POST /v1/verifications", requestCode(codes, log))
@@ -34,7 +38,7 @@ func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profile
 	mux.HandleFunc("DELETE /v1/sessions/current", requireApp(sessions, log, logout(sessions, log)))
 	mux.HandleFunc("GET /v1/me", requireApp(sessions, log, me(profiles, log)))
 	mux.HandleFunc("PUT /v1/me/profile", requireApp(sessions, log, saveProfile(profiles, log)))
-	return mux
+	return resolveClientIP(o.trustedProxies, mux)
 }
 
 // healthResponse é o corpo devolvido por GET /health.
