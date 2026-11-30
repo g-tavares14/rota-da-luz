@@ -10,7 +10,10 @@ sessão do app na confirmação do código (3.1, 3.5 e `POST
 /v1/verifications/{id}/confirmation`), com a limpeza das sessões, e as rotas
 protegidas do app, com `GET /v1/me` (seção 7), a renovação com troca
 (3.2 e `POST /v1/sessions/refresh`) e a saída (3.6 e
-`DELETE /v1/sessions/current`). Faltam o login do painel e a parte do app.
+`DELETE /v1/sessions/current`). No app, a confirmação do código guarda o
+par no `flutter_secure_storage` e o app reabre logado (3.3, em
+`app/lib/sessao/`). Faltam o login do painel e, no app, a renovação (3.4) e
+a saída (3.6).
 
 **Nomes:** rotas, campos do JSON, valores, tabelas e variáveis de ambiente
 aparecem já em inglês, como ficam na `api/` (regra do `CLAUDE.md`). O texto e
@@ -141,6 +144,19 @@ conta no meio da rota, o que é pior, e contraria a regra da seção 3.4.
   segundo plano (envio de posição, fila de carimbos) depois do primeiro
   desbloqueio, e o backup do iCloud não leva os tokens para outro aparelho.
 - Junto, o app guarda quando cada token vence, para renovar antes.
+
+Decisões tomadas na implementação:
+
+- O par, os prazos, o id da conta e o `profile_complete` vão juntos, em JSON,
+  numa chave só do cofre. Uma gravação só troca tudo: o app nunca fica com o
+  token de acesso de um par e o de renovação de outro.
+- O app lê o cofre antes da primeira tela. Com a sessão aberta, Boas-vindas,
+  Entrar e "Digite o código" levam para dentro: ao cadastro, se a conta
+  ainda não passou por ele, ou ao Caminho.
+- Se o cofre não abre na leitura (no Android, a chave do Keystore pode se
+  perder), o app começa sem sessão e a pessoa entra de novo com o código.
+  Se não abre na gravação, a sessão vale só até o app fechar, em vez de
+  perder o código que a pessoa acabou de confirmar.
 
 ### 3.4 Comportamento sem internet
 
