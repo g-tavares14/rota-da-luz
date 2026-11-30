@@ -39,17 +39,19 @@ func (r *Verifications) Create(
 	validity time.Duration,
 	check func(verification.History) error,
 ) (verification.Verification, error) {
+	// Os limites contam pela chave do destino (e-mail sem o +sufixo).
+	limitKey := verification.LimitKey(v.Channel, v.Destination)
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		// Trava por destino e por IP até o fim da transação. Sempre nesta
 		// ordem, para duas transações não esperarem uma pela outra.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockDestination, v.Destination); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockDestination, limitKey); err != nil {
 			return fmt.Errorf("trava do destino: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockIP, v.IP.String()); err != nil {
 			return fmt.Errorf("trava do IP: %w", err)
 		}
 
-		history, err := loadHistory(ctx, tx, v.Destination, v.IP.String())
+		history, err := loadHistory(ctx, tx, limitKey, v.IP.String())
 		if err != nil {
 			return err
 		}
@@ -65,10 +67,10 @@ func (r *Verifications) Create(
 		// created_at é o mesmo relógio que o histórico usou, lido depois
 		// das travas.
 		return tx.QueryRow(ctx, `
-			INSERT INTO verifications (id, channel, destination, purpose, code_hash, status, ip, created_at, expires_at)
-			VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::inet, $8::timestamptz, $8::timestamptz + make_interval(secs => $9))
+			INSERT INTO verifications (id, channel, destination, limit_key, purpose, code_hash, status, ip, created_at, expires_at)
+			VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8::inet, $9::timestamptz, $9::timestamptz + make_interval(secs => $10))
 			RETURNING created_at, expires_at`,
-			v.ID.String(), v.Channel, v.Destination, v.Purpose, v.CodeHash,
+			v.ID.String(), v.Channel, v.Destination, limitKey, v.Purpose, v.CodeHash,
 			verification.StatusSending, v.IP.String(), history.Now, validity.Seconds(),
 		).Scan(&v.CreatedAt, &v.ExpiresAt)
 	})
@@ -84,11 +86,12 @@ func (r *Verifications) Create(
 	return v, nil
 }
 
-// loadHistory lê os pedidos recentes do destino e do IP, com o relógio do
+// loadHistory lê os pedidos recentes do destino (pela chave dos limites) e
+// do IP, com o relógio do
 // banco. Usa clock_timestamp() e não now(): now() é a hora em que a
 // transação começou, antes de esperar pelas travas, e ficaria mais velho que
 // um pedido gravado por quem segurava a trava.
-func loadHistory(ctx context.Context, tx pgx.Tx, destination, ip string) (verification.History, error) {
+func loadHistory(ctx context.Context, tx pgx.Tx, limitKey, ip string) (verification.History, error) {
 	h := verification.History{}
 	if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&h.Now); err != nil {
 		return h, fmt.Errorf("relógio do banco: %w", err)
@@ -96,9 +99,9 @@ func loadHistory(ctx context.Context, tx pgx.Tx, destination, ip string) (verifi
 
 	rows, err := tx.Query(ctx, `
 		SELECT created_at, status FROM verifications
-		WHERE destination = $1 AND created_at > $2::timestamptz - make_interval(secs => $3)
+		WHERE limit_key = $1 AND created_at > $2::timestamptz - make_interval(secs => $3)
 		ORDER BY created_at DESC`,
-		destination, h.Now, verification.Retention.Seconds())
+		limitKey, h.Now, verification.Retention.Seconds())
 	if err != nil {
 		return h, fmt.Errorf("histórico do destino: %w", err)
 	}

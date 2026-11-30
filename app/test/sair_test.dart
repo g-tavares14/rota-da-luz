@@ -15,7 +15,6 @@ import 'package:rota_da_luz/telas/entrada/tela_boas_vindas.dart';
 const _perfil = Perfil(
   contaId: '5f1c',
   nomeCompleto: 'Carla Mendes',
-  cpf: '52998224725',
   cpfMascarado: '•••.982.247-••',
   contatoNome: 'Rui (pai)',
   contatoCelular: '+5512998765432',

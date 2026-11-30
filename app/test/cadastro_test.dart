@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/api/cliente_api.dart';
 import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/opcao_em_cartao.dart';
+import 'package:rota_da_luz/componentes/tela_protegida.dart';
 import 'package:rota_da_luz/modelos/perfil.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/sessao/cofre.dart';
@@ -34,7 +35,6 @@ http.Response _perfilSalvo(Map<String, Object?> enviado) {
     },
     'profile': {
       'full_name': enviado['full_name'],
-      'cpf': '52998224725',
       'cpf_masked': '•••.982.247-••',
       'emergency_contact': {'name': contato['name'], 'phone': '+5512998765432'},
       'travel_mode': enviado['travel_mode'],
@@ -130,6 +130,8 @@ void main() {
       expect(find.text(rotulo), findsOneWidget, reason: rotulo);
     }
     expect(find.textContaining('Só usamos este número'), findsOneWidget);
+    // A tela mostra o CPF: sem captura de tela no Android.
+    expect(find.byType(TelaProtegida), findsOneWidget);
   });
 
   testWidgets('aponta o que falta preencher e não chama a API', (tester) async {
@@ -200,7 +202,8 @@ void main() {
     );
     final guardado = Perfil.lerGuardado(cofre.valores[Sessao.chaveDoPerfil]!);
     expect(guardado?.nomeCompleto, 'Ana Paula Ribeiro');
-    expect(guardado?.cpf, '52998224725');
+    expect(guardado?.cpfMascarado, '•••.982.247-••');
+    expect(cofre.valores[Sessao.chaveDoPerfil], isNot(contains('52998')));
     expect(guardado?.modo, ModoDeViagem.deBike);
     expect(guardado?.contatoCelular, '+5512998765432');
   });

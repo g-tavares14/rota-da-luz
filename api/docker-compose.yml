@@ -12,8 +12,10 @@ services:
       POSTGRES_USER: rotadaluz
       POSTGRES_PASSWORD: rotadaluz
       POSTGRES_DB: rotadaluz
+    # Só no próprio computador (127.0.0.1): em 0.0.0.0, qualquer um no mesmo
+    # Wi-Fi entraria no banco com a senha acima.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -31,9 +33,10 @@ services:
     image: axllent/mailpit
     environment:
       MP_DATABASE: /data/mailpit.db
+    # Só no próprio computador: a caixa guarda todos os códigos enviados.
     ports:
-      - "1025:1025" # SMTP
-      - "8025:8025" # tela web
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # tela web
     volumes:
       - mail-data:/data
 

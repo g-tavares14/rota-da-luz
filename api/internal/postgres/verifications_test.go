@@ -220,6 +220,42 @@ func TestVerificationsConcurrentRequestsRespectLimit(t *testing.T) {
 	}
 }
 
+func TestVerificationsEmailAliasesShareLimit(t *testing.T) {
+	pool := testPool(t)
+	repo := NewVerifications(pool)
+	ctx := context.Background()
+
+	first := newVerification("ana+1@email.com")
+	first.Channel = verification.ChannelEmail
+	if _, err := repo.Create(ctx, first, 10*time.Minute, allow); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	// Outro sufixo cai na mesma caixa: o histórico vê o pedido anterior.
+	second := newVerification("ana+2@email.com")
+	second.Channel = verification.ChannelEmail
+	var seen verification.History
+	if _, err := repo.Create(ctx, second, 10*time.Minute, func(h verification.History) error {
+		seen = h
+		return nil
+	}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if len(seen.DestinationRequests) != 1 {
+		t.Errorf("pedidos do destino = %d, esperado 1 (o de ana+1)", len(seen.DestinationRequests))
+	}
+
+	// O código vai para o endereço digitado, com o sufixo.
+	var destination, limitKey string
+	if err := pool.QueryRow(ctx, `SELECT destination, limit_key FROM verifications WHERE id = $1::uuid`,
+		second.ID.String()).Scan(&destination, &limitKey); err != nil {
+		t.Fatalf("ler verificação: %v", err)
+	}
+	if destination != "ana+2@email.com" || limitKey != "ana@email.com" {
+		t.Errorf("destination = %q, limit_key = %q", destination, limitKey)
+	}
+}
+
 func TestVerificationsDeleteOld(t *testing.T) {
 	pool := testPool(t)
 	repo := NewVerifications(pool)

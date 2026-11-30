@@ -240,6 +240,11 @@ A primeira e a terceira são as mesmas que o app já mostra.
 - Limites por destino: **5 códigos por hora e 10 por dia**. Por IP: **20 por
   hora** (protege a conta de SMS de quem tenta mandar para vários números).
   Passou do limite: `429` com quando dá para tentar de novo.
+- No e-mail, o "+sufixo" antes do @ não conta como outro destino para os
+  limites e para a espera de 60 s: `ana+1@email.com` e `ana+2@email.com`
+  chegam na mesma caixa e contam como `ana@email.com`. O código vai para o
+  endereço digitado. A coluna `limit_key` guarda essa chave (revisão de
+  segurança de 2026-11-30).
 
 - Além desses, o SMS tem um orçamento para a API inteira (seção 3.8).
 

@@ -79,13 +79,10 @@ func (f *fakeProfiles) ProfileByAccount(_ context.Context, accountID uuid.UUID) 
 
 // testProfile é o perfil da especificação do cadastro (seção 7).
 var testProfile = profile.Profile{
-	Input: profile.Input{
-		FullName:         "Ana Paula Ribeiro",
-		CPF:              "52998224725",
-		EmergencyContact: profile.Contact{Name: "Marcos (irmão)", Phone: "+5512998765432"},
-		TravelMode:       profile.TravelWalk,
-	},
-	CPFMasked: "•••.982.247-••",
+	FullName:         "Ana Paula Ribeiro",
+	CPFMasked:        "•••.982.247-••",
+	EmergencyContact: profile.Contact{Name: "Marcos (irmão)", Phone: "+5512998765432"},
+	TravelMode:       profile.TravelWalk,
 	// A hora sai em UTC mesmo que o banco devolva em outro fuso.
 	UpdatedAt: time.Date(2027, 3, 10, 6, 5, 0, 0, time.FixedZone("-03", -3*60*60)),
 }
@@ -93,7 +90,6 @@ var testProfile = profile.Profile{
 // testProfileJSON é o testProfile como a API devolve.
 var testProfileJSON = map[string]any{
 	"full_name":         "Ana Paula Ribeiro",
-	"cpf":               "52998224725",
 	"cpf_masked":        "•••.982.247-••",
 	"emergency_contact": map[string]any{"name": "Marcos (irmão)", "phone": "+5512998765432"},
 	"travel_mode":       "walk",
