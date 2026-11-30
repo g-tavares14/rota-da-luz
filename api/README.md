@@ -158,6 +158,13 @@ para a tela:
 Os 429 trazem também o cabeçalho `Retry-After`, em segundos. O limite por IP
 conta o IPv6 pela rede /64 do cliente, não por endereço.
 
+O `503 send_failed` também responde ao pedido por SMS quando o orçamento de
+SMS da API inteira acabou: 200 por hora e 1.000 por dia
+([decisão 0022](../docs/decisoes/0022-orcamento-de-sms.md)). O uso acima de
+80% de uma janela vai para o log como aviso, e o último lugar como erro. De
+hora em hora, a API também avisa no log quando 20 celulares ou mais
+receberam SMS e menos de 30% confirmaram o código.
+
 ### `POST /v1/verifications/{id}/confirmation`
 
 ```json

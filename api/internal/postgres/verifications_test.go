@@ -283,3 +283,99 @@ func TestVerificationsDeleteOld(t *testing.T) {
 		t.Errorf("a recente sumiu ou mudou: %s", got)
 	}
 }
+
+// createAt grava uma verificação no canal e estado pedidos, com created_at
+// recuado em ago.
+func createAt(t *testing.T, pool *pgxpool.Pool, repo *Verifications, channel verification.Channel, destination string, status verification.Status, ago time.Duration) {
+	t.Helper()
+	ctx := context.Background()
+	v := newVerification(destination)
+	v.Channel = channel
+	if _, err := repo.Create(ctx, v, 10*time.Minute, allow); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if _, err := pool.Exec(ctx,
+		`UPDATE verifications SET status = $2, created_at = now() - make_interval(secs => $3) WHERE id = $1::uuid`,
+		v.ID.String(), status, ago.Seconds()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestVerificationsSMSUsage(t *testing.T) {
+	pool := testPool(t)
+	repo := NewVerifications(pool)
+	ctx := context.Background()
+
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230001", verification.StatusSent, 10*time.Minute)
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230002", verification.StatusFailed, 20*time.Minute)
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230003", verification.StatusSent, 2*time.Hour)
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230004", verification.StatusSent, 25*time.Hour)
+	createAt(t, pool, repo, verification.ChannelEmail, "ana@email.com", verification.StatusSent, 5*time.Minute)
+
+	// Os que falharam contam; os de mais de 24 horas e os e-mails, não.
+	var seen verification.History
+	sms := newVerification("+5512991230005")
+	if _, err := repo.Create(ctx, sms, 10*time.Minute, func(h verification.History) error {
+		seen = h
+		return nil
+	}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if seen.SMSLastHour != 2 || seen.SMSLastDay != 3 {
+		t.Errorf("uso = %d na hora e %d no dia, esperado 2 e 3", seen.SMSLastHour, seen.SMSLastDay)
+	}
+
+	// No e-mail, o orçamento nem é lido.
+	mail := newVerification("bia@email.com")
+	mail.Channel = verification.ChannelEmail
+	if _, err := repo.Create(ctx, mail, 10*time.Minute, func(h verification.History) error {
+		seen = h
+		return nil
+	}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if seen.SMSLastHour != 0 || seen.SMSLastDay != 0 {
+		t.Errorf("uso no e-mail = %d e %d, esperado zero", seen.SMSLastHour, seen.SMSLastDay)
+	}
+
+	// Orçamento esgotado: o erro volta como está e nada é gravado.
+	limits := verification.DefaultLimits
+	limits.SMSPerHour = 3
+	blocked := newVerification("+5512991230006")
+	_, err := repo.Create(ctx, blocked, 10*time.Minute, limits.Check)
+	if !errors.Is(err, verification.ErrSMSBudgetExhausted) || !errors.Is(err, verification.ErrSendFailed) {
+		t.Fatalf("erro = %v, esperado o orçamento esgotado", err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM verifications WHERE id = $1::uuid`, blocked.ID.String()).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Error("gravou o pedido barrado pelo orçamento")
+	}
+}
+
+func TestVerificationsSMSConversion(t *testing.T) {
+	pool := testPool(t)
+	repo := NewVerifications(pool)
+
+	// Dentro da janela (70 a 10 minutos atrás): três celulares, um deles
+	// com dois pedidos, e um que confirmou.
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230001", verification.StatusReplaced, 40*time.Minute)
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230001", verification.StatusConfirmed, 30*time.Minute)
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230002", verification.StatusSent, 30*time.Minute)
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230003", verification.StatusBlocked, 60*time.Minute)
+	// Fora da conta: o provedor recusou, ainda vale, antigo demais e e-mail.
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230004", verification.StatusFailed, 30*time.Minute)
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230005", verification.StatusSent, 5*time.Minute)
+	createAt(t, pool, repo, verification.ChannelSMS, "+5512991230006", verification.StatusConfirmed, 2*time.Hour)
+	createAt(t, pool, repo, verification.ChannelEmail, "ana@email.com", verification.StatusConfirmed, 30*time.Minute)
+
+	got, err := repo.SMSConversion(context.Background())
+	if err != nil {
+		t.Fatalf("SMSConversion: %v", err)
+	}
+	if want := (verification.Conversion{Destinations: 3, Confirmed: 1}); got != want {
+		t.Errorf("conversão = %+v, esperado %+v", got, want)
+	}
+}

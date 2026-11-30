@@ -30,6 +30,7 @@ onde vale e como conferir. Quem revisa um PR usa este registro
 | 0019 | [O cadastro pede o CPF](0019-cpf-no-cadastro.md)                                               | substituída por 0021 | 2026-11-28 |
 | 0020 | [Reuso detectado no pedido repetido](0020-reuso-no-pedido-repetido.md)                         | aceita               | 2026-11-30 |
 | 0021 | [O CPF entra na API e não sai inteiro](0021-cpf-so-entra.md)                                   | aceita               | 2026-11-30 |
+| 0022 | [Orçamento de SMS para a API inteira](0022-orcamento-de-sms.md)                                | aceita               | 2026-11-30 |
 
 ## Como registrar uma decisão
 
