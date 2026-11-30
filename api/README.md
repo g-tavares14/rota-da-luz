@@ -79,7 +79,9 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 | `CPF_KEY`       | fixa, só para desenvolvimento                | chave dos CPFs: 32 bytes em base64 (segredo)               |
 
 Em `production` a API não sobe com o SMS falso, sem uma `CODE_SECRET` de
-pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP. A `CPF_KEY`
+pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP e no banco: a
+`DATABASE_URL` precisa de `sslmode=verify-full`, a não ser que o banco esteja
+na mesma máquina (`localhost` ou socket Unix, como o proxy do provedor). A `CPF_KEY`
 não pode se perder: sem ela, os CPFs guardados não abrem mais. Ainda não
 existe provedor de SMS de verdade (a Zenvia entra depois), então por enquanto
 ela só roda em `development`.
