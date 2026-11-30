@@ -44,19 +44,27 @@ void main() {
     });
   });
 
-  group('FormatadorCpfOuPassaporte', () {
+  group('FormatadorCpf', () {
     test('formata CPF', () {
-      expect(
-        FormatadorCpfOuPassaporte.formatar('12345678909'),
-        '123.456.789-09',
-      );
-      expect(FormatadorCpfOuPassaporte.formatar('1234'), '123.4');
+      expect(FormatadorCpf.formatar('12345678909'), '123.456.789-09');
+      expect(FormatadorCpf.formatar('1234'), '123.4');
+      expect(FormatadorCpf.formatar('123456789091234'), '123.456.789-09');
     });
 
-    test('passaporte fica como foi digitado, em maiúsculas', () {
-      expect(FormatadorCpfOuPassaporte.formatar('fx123456'), 'FX123456');
-      expect(digitar(const FormatadorCpfOuPassaporte(), 'ab12').text, 'AB12');
+    test('letras não entram (o passaporte saiu do cadastro)', () {
+      expect(digitar(const FormatadorCpf(), 'ab12').text, '12');
     });
+  });
+
+  test('cpfValido confere os dígitos verificadores', () {
+    expect(cpfValido('529.982.247-25'), isTrue);
+    expect(cpfValido('52998224725'), isTrue);
+    expect(cpfValido('529.982.247-24'), isFalse);
+    expect(cpfValido('529.982.247-2'), isFalse);
+    // Passam na conta, mas não existem.
+    for (var d = 0; d <= 9; d++) {
+      expect(cpfValido('$d' * 11), isFalse, reason: '$d' * 11);
+    }
   });
 
   test('telefoneCompleto aceita celular com 9 e fixo com 8 números', () {

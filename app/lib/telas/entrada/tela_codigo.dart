@@ -42,7 +42,7 @@ typedef ConfirmarCodigo = Future<void> Function(
 /// chama [reenviar], e o código novo passa a ser o conferido.
 ///
 /// Sem [confirmar] (telas de exemplo, abertas por [Rotas.codigoPara]),
-/// qualquer código completo segue para o cadastro sem falar com a API.
+/// "Confirmar" só confere se o código está completo.
 class TelaCodigo extends StatefulWidget {
   const TelaCodigo({
     super.key,
@@ -123,12 +123,8 @@ class _TelaCodigoState extends State<TelaCodigo> {
 
     final confirmar = widget.confirmar;
     final verificacaoId = _verificacaoId;
-    if (confirmar == null || verificacaoId == null) {
-      // Tela de exemplo, sem API. Troca no lugar desta tela para o "voltar"
-      // do cadastro não cair de novo no código.
-      context.pushReplacement(Rotas.cadastro);
-      return;
-    }
+    // Tela de exemplo, sem verificação para conferir.
+    if (confirmar == null || verificacaoId == null) return;
 
     setState(() => _confirmando = true);
     try {

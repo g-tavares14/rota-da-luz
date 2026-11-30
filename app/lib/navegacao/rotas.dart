@@ -1,8 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api/perfil_api.dart';
 import '../api/verificacao_api.dart';
 import '../dados/caminhada_exemplo.dart';
+import '../sessao/cliente_da_sessao.dart';
 import '../sessao/sessao.dart';
 import '../telas/abas/tela_caminho.dart';
 import '../telas/abas/tela_carimbos.dart';
@@ -105,12 +107,15 @@ String telaDeQuemEntrou(Sessao sessao) =>
 /// Segue a [sessao]: quem já entrou não vê as telas de entrada. Assim o app
 /// reabre logado, e o código certo leva ao cadastro (conta nova) ou ao
 /// Caminho (conta antiga). Quando a API termina a sessão, o app volta para
-/// Entrar, menos nas telas de segurança.
+/// Entrar, menos nas telas de segurança. O cadastro precisa da sessão para
+/// salvar: sem ela, também leva a Entrar.
 GoRouter criarRoteador({
   String localInicial = Rotas.boasVindas,
   required VerificacaoApi verificacao,
   required Sessao sessao,
+  required ClienteDaSessao clienteDaSessao,
 }) {
+  final perfilApi = PerfilApi(clienteDaSessao);
   final chaveRaiz = GlobalKey<NavigatorState>(debugLabel: 'raiz');
   return GoRouter(
     navigatorKey: chaveRaiz,
@@ -126,6 +131,7 @@ GoRouter criarRoteador({
           !_telasDeSeguranca.contains(local)) {
         return Rotas.entrar;
       }
+      if (!sessao.aberta && local == Rotas.cadastro) return Rotas.entrar;
       return null;
     },
     routes: [
@@ -135,7 +141,12 @@ GoRouter criarRoteador({
       ),
       GoRoute(
         path: Rotas.cadastro,
-        builder: (context, state) => const TelaCadastro(),
+        builder: (context, state) => TelaCadastro(
+          salvar: (dados) async {
+            final perfil = await perfilApi.salvar(dados);
+            await sessao.guardarPerfil(perfil);
+          },
+        ),
       ),
       GoRoute(
         path: Rotas.entrar,
