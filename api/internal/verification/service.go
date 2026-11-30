@@ -107,6 +107,12 @@ func (s *Service) RequestCode(ctx context.Context, req Request) (Sent, error) {
 	if err != nil {
 		return Sent{}, err
 	}
+	// history guarda o que o banco leu, para o aviso do orçamento de SMS.
+	var history History
+	check := func(h History) error {
+		history = h
+		return s.limits.Check(h)
+	}
 	id := uuid.NewV4()
 	v, err := s.repo.Create(ctx, Verification{
 		ID:          id,
@@ -116,9 +122,12 @@ func (s *Service) RequestCode(ctx context.Context, req Request) (Sent, error) {
 		CodeHash:    s.hasher.Hash(id, code),
 		Status:      StatusSending,
 		IP:          req.IP,
-	}, s.limits.Validity, s.limits.Check)
+	}, s.limits.Validity, check)
 	if err != nil {
 		return Sent{}, err
+	}
+	if dest.Channel == ChannelSMS {
+		s.logSMSBudget(ctx, history)
 	}
 
 	// Daqui em diante o pedido já está gravado: se o app desistir no meio
@@ -151,6 +160,22 @@ func (s *Service) RequestCode(ctx context.Context, req Request) (Sent, error) {
 		ExpiresAt:         v.ExpiresAt,
 		ResendAt:          v.CreatedAt.Add(s.limits.ResendWait),
 	}, nil
+}
+
+// logSMSBudget avisa no log quando o orçamento de SMS passa de 80% numa
+// janela, e dá erro quando chega a 100% (decisão 0022). Avisa a cada envio
+// acima da marca, e não só no que a cruza: dois pedidos simultâneos podem
+// pular o número exato. São no máximo 20% do orçamento em avisos.
+func (s *Service) logSMSBudget(ctx context.Context, h History) {
+	for _, use := range s.limits.SMSBudgetUse(h) {
+		attrs := []any{slog.String("window", use.Window), slog.Int("used", use.Used), slog.Int("budget", use.Budget)}
+		switch {
+		case use.Exhausted():
+			s.log.ErrorContext(ctx, "orçamento de SMS esgotado", attrs...)
+		case use.High():
+			s.log.WarnContext(ctx, "orçamento de SMS acima de 80%", attrs...)
+		}
+	}
 }
 
 func (s *Service) send(ctx context.Context, dest Destination, data messageData) error {

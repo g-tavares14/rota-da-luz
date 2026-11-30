@@ -1,6 +1,7 @@
 package verification
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -257,6 +258,63 @@ func TestRequestCodeRespectsLimits(t *testing.T) {
 	}
 	if len(f.sms.to) != 0 {
 		t.Error("enviou SMS mesmo fora do limite")
+	}
+}
+
+func TestRequestCodeSMSBudgetExhausted(t *testing.T) {
+	f := newFixture()
+	f.repo.history = History{SMSLastHour: 200, SMSLastDay: 200}
+
+	_, err := f.svc.RequestCode(context.Background(), Request{
+		Channel: ChannelSMS, Destination: "12991234567", Purpose: PurposeAppLogin, IP: testIP,
+	})
+
+	if !errors.Is(err, ErrSendFailed) || !errors.Is(err, ErrSMSBudgetExhausted) {
+		t.Fatalf("erro = %v, esperado o orçamento esgotado junto com a falha no envio", err)
+	}
+	if len(f.sms.to) != 0 || len(f.repo.created) != 0 {
+		t.Error("enviou ou gravou um SMS com o orçamento esgotado")
+	}
+}
+
+func TestRequestCodeLogsSMSBudget(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		channel Channel
+		dest    string
+		history History
+		want    []string
+		notWant []string
+	}{
+		{"longe dos 80%", ChannelSMS, "12991234567", History{SMSLastHour: 10, SMSLastDay: 10}, nil, []string{"orçamento"}},
+		{"80% da hora", ChannelSMS, "12991234567", History{SMSLastHour: 159, SMSLastDay: 159},
+			[]string{`"level":"WARN","msg":"orçamento de SMS acima de 80%","window":"hour","used":160,"budget":200`}, []string{`"window":"day"`}},
+		{"último lugar do dia", ChannelSMS, "12991234567", History{SMSLastHour: 5, SMSLastDay: 999},
+			[]string{`"level":"ERROR","msg":"orçamento de SMS esgotado","window":"day","used":1000,"budget":1000`}, []string{`"window":"hour"`}},
+		{"e-mail não usa o orçamento", ChannelEmail, "ana@email.com", History{SMSLastHour: 199, SMSLastDay: 999}, nil, []string{"orçamento"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture()
+			var logs bytes.Buffer
+			f.svc.log = slog.New(slog.NewJSONHandler(&logs, nil))
+			f.repo.history = c.history
+
+			if _, err := f.svc.RequestCode(context.Background(), Request{
+				Channel: c.channel, Destination: c.dest, Purpose: PurposeAppLogin, IP: testIP,
+			}); err != nil {
+				t.Fatalf("RequestCode: %v", err)
+			}
+			for _, want := range c.want {
+				if !strings.Contains(logs.String(), want) {
+					t.Errorf("log sem %s:\n%s", want, logs.String())
+				}
+			}
+			for _, notWant := range c.notWant {
+				if strings.Contains(logs.String(), notWant) {
+					t.Errorf("log com %s:\n%s", notWant, logs.String())
+				}
+			}
+		})
 	}
 }
 
