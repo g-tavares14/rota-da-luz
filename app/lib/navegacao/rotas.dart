@@ -307,7 +307,10 @@ GoRouter criarRoteador({
             routes: [
               GoRoute(
                 path: Rotas.perfil,
-                builder: (context, state) => const TelaPerfil(),
+                builder: (context, state) => TelaPerfil(
+                  perfil: sessao.perfil,
+                  sair: sessao.aberta ? clienteDaSessao.sair : null,
+                ),
               ),
             ],
           ),
