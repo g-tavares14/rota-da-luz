@@ -17,17 +17,43 @@ type DBChecker interface {
 	Ping(ctx context.Context) error
 }
 
-// Tempos do servidor.
+// Tempos e tamanhos do servidor. Sem prazo para ler o corpo e para
+// escrever, um cliente que manda um byte por minuto segura a conexão e a
+// goroutine para sempre (slowloris).
 const (
 	healthPingTimeout = 2 * time.Second
 	readHeaderTimeout = 5 * time.Second
-	shutdownTimeout   = 10 * time.Second
+	// readTimeout é o prazo para ler o pedido inteiro, cabeçalhos e corpo.
+	readTimeout = 15 * time.Second
+	// writeTimeout vai da leitura dos cabeçalhos até o fim da resposta. É
+	// maior que o pedido mais lento: o envio do código espera até 10 s pelo
+	// provedor e mais 5 s pela gravação do resultado.
+	writeTimeout = 20 * time.Second
+	// idleTimeout fecha a conexão parada entre dois pedidos.
+	idleTimeout = 60 * time.Second
+	// maxHeaderBytes limita os cabeçalhos; o maior que o app manda é o
+	// Authorization, com menos de 100 bytes.
+	maxHeaderBytes  = 16 << 10
+	shutdownTimeout = 10 * time.Second
 )
 
-// NewRouter monta todas as rotas da API.
+// NewRouter monta todas as rotas da API. As rotas /v1 passam pelo limite
+// de pedidos ao mesmo tempo (limitInFlight); o /health fica de fora, para o
+// balanceador não tirar do ar uma instância que só está cheia.
 func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger) http.Handler {
+	healthRoute := http.NewServeMux()
+	healthRoute.HandleFunc("GET /health", health(db, log))
+
+	root := http.NewServeMux()
+	// Com o próprio mux, outro método no /health continua dando 405.
+	root.Handle("/health", healthRoute)
+	root.Handle("/", limitInFlight(maxInFlight, log, apiRoutes(codes, sessions, profiles, log)))
+	return root
+}
+
+// apiRoutes monta as rotas /v1.
+func apiRoutes(codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", health(db, log))
 	mux.HandleFunc("POST /v1/verifications", requestCode(codes, log))
 	mux.HandleFunc("POST /v1/verifications/{id}/confirmation", confirmCode(codes, log))
 	mux.HandleFunc("POST /v1/sessions/refresh", refreshSession(sessions, log))
@@ -71,12 +97,7 @@ func writeJSON(w http.ResponseWriter, log *slog.Logger, status int, body any) {
 // ou SIGTERM). Aí para de aceitar conexões novas e espera as requisições em
 // andamento terminarem, por até shutdownTimeout.
 func Run(ctx context.Context, addr string, handler http.Handler, log *slog.Logger) error {
-	server := &http.Server{
-		Addr:              addr,
-		Handler:           handler,
-		ReadHeaderTimeout: readHeaderTimeout,
-		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelError),
-	}
+	server := newServer(addr, handler, log)
 
 	serverErr := make(chan error, 1)
 	go func() {
@@ -104,4 +125,18 @@ func Run(ctx context.Context, addr string, handler http.Handler, log *slog.Logge
 	}
 	log.Info("API desligada")
 	return nil
+}
+
+// newServer monta o servidor HTTP com os prazos e limites acima.
+func newServer(addr string, handler http.Handler, log *slog.Logger) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
+		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelError),
+	}
 }
