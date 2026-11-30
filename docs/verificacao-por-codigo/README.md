@@ -8,8 +8,10 @@ implementados na API (`api/internal/verification`), e a confirmação certa já
 abre a sessão do app ([docs/sessao](../sessao/README.md)). No app, a tela
 "Entrar" (`app/lib/telas/entrada/tela_entrar.dart`) já pede o código em
 `POST /v1/verifications`, mostra os erros da API e abre "Digite o código" com
-o destino mascarado e o relógio de reenvio; a confirmação e o reenvio em
-`app/lib/telas/entrada/tela_codigo.dart` entram na F1.8.
+o destino mascarado e o relógio de reenvio. Lá, "Reenviar código" pede outro
+código na API. Quem volta para Entrar e pede de novo para o mesmo destino
+antes de 60 s cai de novo em "Digite o código", com o código já enviado. A
+confirmação em `app/lib/telas/entrada/tela_codigo.dart` entra na F1.8.
 
 **Nomes na API:** este documento foi escrito com nomes em português, mas na
 `api/` rotas, campos do JSON, valores e variáveis de ambiente ficam em inglês
