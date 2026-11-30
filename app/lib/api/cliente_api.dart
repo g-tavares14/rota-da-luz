@@ -112,7 +112,11 @@ class ClienteApi {
 
     final corpo = _decodificar(resposta.bodyBytes);
     if (status >= 200 && status < 300 && corpo is Json) return corpo;
-    throw ErroDaApi.ler(status, corpo) ??
+    throw ErroDaApi.ler(
+          status,
+          corpo,
+          retryAfter: resposta.headers[HttpHeaders.retryAfterHeader],
+        ) ??
         const SemResposta(MotivoSemResposta.respostaEstranha);
   }
 

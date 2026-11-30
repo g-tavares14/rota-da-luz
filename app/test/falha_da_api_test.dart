@@ -36,7 +36,28 @@ void main() {
       expect(erro.reenviarEm, DateTime.utc(2027, 3, 10, 9, 1));
       expect(erro.tentarEm, DateTime.utc(2027, 3, 10, 10));
       expect(erro.tentativasRestantes, 3);
+      expect(erro.esperarPor, isNull);
     });
+
+    test(
+      'lê o cabeçalho Retry-After em segundos e ignora valores inválidos',
+      () {
+        final sobrecarregada = ErroDaApi.ler(503, {
+          'error': 'overloaded',
+          'message': 'Muita gente usando agora.',
+        }, retryAfter: ' 5 ')!;
+        expect(sobrecarregada.esperarPor, const Duration(seconds: 5));
+        expect(sobrecarregada.passageira, isTrue);
+
+        for (final invalido in ['', '0', '-3', 'amanhã']) {
+          final erro = ErroDaApi.ler(503, {
+            'error': 'overloaded',
+            'message': 'Muita gente usando agora.',
+          }, retryAfter: invalido)!;
+          expect(erro.esperarPor, isNull);
+        }
+      },
+    );
 
     test('um extra errado não esconde a mensagem', () {
       final erro = ErroDaApi.ler(429, {

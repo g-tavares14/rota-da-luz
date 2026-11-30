@@ -42,11 +42,19 @@ class ServidorFalso {
   }
 
   /// Responde com [status] e [corpo]. Um [corpo] que não é texto vira JSON.
-  void responderCom(int status, Object? corpo, {String? redirecionarPara}) {
+  void responderCom(
+    int status,
+    Object? corpo, {
+    String? redirecionarPara,
+    String? retryAfter,
+  }) {
     responder = (pedido) async {
       final resposta = pedido.response..statusCode = status;
       if (redirecionarPara != null) {
         resposta.headers.set(HttpHeaders.locationHeader, redirecionarPara);
+      }
+      if (retryAfter != null) {
+        resposta.headers.set(HttpHeaders.retryAfterHeader, retryAfter);
       }
       if (corpo is String) {
         resposta.headers.contentType = ContentType.html;
@@ -209,6 +217,28 @@ void main() {
         cliente.post('/v1/sessions/refresh', corpo: {}),
         throwsA(
           isA<ErroDaApi>().having((e) => e.passageira, 'passageira', isTrue),
+        ),
+      );
+    });
+
+    test('503 overloaded traz o Retry-After em esperarPor', () async {
+      servidor.responderCom(503, {
+        'error': 'overloaded',
+        'message': 'Muita gente usando agora.',
+      }, retryAfter: '5');
+
+      await expectLater(
+        cliente.get('/v1/me'),
+        throwsA(
+          isA<ErroDaApi>()
+              .having((e) => e.status, 'status', 503)
+              .having((e) => e.codigo, 'codigo', 'overloaded')
+              .having((e) => e.passageira, 'passageira', isTrue)
+              .having(
+                (e) => e.esperarPor,
+                'esperarPor',
+                const Duration(seconds: 5),
+              ),
         ),
       );
     });
