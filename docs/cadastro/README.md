@@ -19,17 +19,17 @@ as mensagens de tela ficam em português.
 
 ## Resumo das decisões
 
-| Assunto                 | Decisão                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| O que o cadastro pede   | nome completo, CPF, contato de emergência (nome e celular) e se vai a pé ou de bike                     |
-| CPF                     | obrigatório, com dígito conferido; sem passaporte ([decisão 0019](../decisoes/0019-cpf-no-cadastro.md)) |
-| Como o CPF fica         | cifrado no banco (AES-256-GCM, `CPF_KEY`); o painel vê só uma parte                                     |
-| Contato de emergência   | celular do Brasil, de outra pessoa; só usado no SOS                                                     |
-| Quando a conta completa | no primeiro `PUT /v1/me/profile` válido; `profile_complete` não volta a `false`                         |
-| Sem internet            | salvar pede internet; a tela guarda o que foi digitado e tenta de novo                                  |
-| Cópia no celular        | o app guarda o perfil para mostrar sem internet e para o SOS; "Sair deste celular" apaga                |
-| Prazo (LGPD)            | o perfil vive com a conta; conta sem uso por 2 anos é apagada com ele                                   |
-| Ficha de saúde          | fica fora: é dado sensível e entra com a especificação do SOS                                           |
+| Assunto                 | Decisão                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| O que o cadastro pede   | nome completo, CPF, contato de emergência (nome e celular) e se vai a pé ou de bike                  |
+| CPF                     | obrigatório, com dígito conferido; sem passaporte ([decisão 0021](../decisoes/0021-cpf-so-entra.md)) |
+| Como o CPF fica         | cifrado no banco (AES-256-GCM, `CPF_KEY`); a API só devolve uma parte, ao dono e ao painel           |
+| Contato de emergência   | celular do Brasil, de outra pessoa; só usado no SOS                                                  |
+| Quando a conta completa | no primeiro `PUT /v1/me/profile` válido; `profile_complete` não volta a `false`                      |
+| Sem internet            | salvar pede internet; a tela guarda o que foi digitado e tenta de novo                               |
+| Cópia no celular        | o app guarda o perfil para mostrar sem internet e para o SOS; "Sair deste celular" apaga             |
+| Prazo (LGPD)            | o perfil vive com a conta; conta sem uso por 2 anos é apagada com ele                                |
+| Ficha de saúde          | fica fora: é dado sensível e entra com a especificação do SOS                                        |
 
 ## 1. O que o cadastro guarda
 
@@ -63,7 +63,8 @@ obrigatórios.
 ## 2. CPF
 
 O cadastro **pede o CPF**, obrigatório
-([decisão 0019](../decisoes/0019-cpf-no-cadastro.md)). Não aceita passaporte
+([decisão 0021](../decisoes/0021-cpf-so-entra.md), que substituiu a
+[0019](../decisoes/0019-cpf-no-cadastro.md)). Não aceita passaporte
 nem outro documento.
 
 - **Para quê:** confirmar quem é a pessoa quando o nome não basta. Na
@@ -99,12 +100,15 @@ passaporte", que aceita letras. Na F1.10 ele vira só CPF.
   cifrado de uma conta não abre se for copiado para outra linha.
 - O primeiro byte do texto cifrado diz a versão da chave, para dar para trocar
   de chave depois sem perder o que já está guardado.
-- **Ao lado, a forma mascarada**, que é o que o painel vê: `•••.982.247-••`,
-  os seis números do meio, como no desenho do painel e como o governo publica
-  CPF.
+- **Ao lado, a forma mascarada**, que é a única que sai da API, para o
+  painel e para o próprio peregrino: `•••.982.247-••`, os seis números do
+  meio, como no desenho do painel e como o governo publica CPF.
 - Por que cifrar se o banco já é protegido: uma cópia de backup, um dump para
   depurar ou um acesso indevido ao banco não mostram o CPF em texto. O custo é
   uma chave a mais para guardar e nunca perder.
+- **O CPF inteiro não sai da API**, nem para o dono da conta
+  ([decisão 0021](../decisoes/0021-cpf-so-entra.md)): um token roubado não
+  entrega o número. A API só abre o texto cifrado se uma decisão nova pedir.
 - Ninguém da equipe vê o número inteiro nesta versão. Se a associação
   precisar (passar o CPF a bombeiros, por exemplo), entra por uma decisão
   nova, com registro de quem viu.
@@ -157,17 +161,18 @@ novo passa por eles é assunto das especificações deles (fase 3).
 ### 4.3 Editar
 
 "Editar" e "Contato de emergência", no Perfil, abrem o mesmo formulário,
-preenchido com a cópia do celular. Salvar usa o mesmo `PUT` e as mesmas
-regras; `200` volta ao Perfil. Editar também pede internet nesta versão.
+preenchido com a cópia do celular, menos o CPF: o celular só tem a forma
+mascarada, e o campo vem vazio, com ela como dica. Salvar usa o mesmo `PUT`
+e as mesmas regras; `200` volta ao Perfil. Editar também pede internet
+nesta versão.
 
 ### 4.4 Cópia no celular
 
 - O app guarda o perfil que a API devolveu, para mostrar o Perfil e o
   certificado sem internet e para o SOS ter o contato.
-- O perfil fica no banco local do app (F3.1). O **CPF** fica
-  no `flutter_secure_storage`, como os tokens (Keychain e Keystore), e não no
-  banco local. Nada disso vai para o log. No Android, o `allowBackup="false"`
-  (decisão 0016) deixa tudo fora do backup.
+- O perfil fica no banco local do app (F3.1). O celular guarda só o **CPF
+  mascarado**; o inteiro não volta da API. Nada disso vai para o log. No
+  Android, o `allowBackup="false"` (decisão 0016) deixa tudo fora do backup.
 - **"Sair deste celular" apaga a cópia** junto com os tokens.
 - Quando a API diz que a sessão acabou (`401` na renovação), a cópia fica,
   como a fila de envio: o SOS continua com o contato. Se outra conta entrar
@@ -175,8 +180,7 @@ regras; `200` volta ao Perfil. Editar também pede internet nesta versão.
 
 Decisão tomada na implementação: enquanto o banco local (F3.1) não existe,
 a cópia inteira fica no `flutter_secure_storage`, numa chave própria, ao
-lado dos tokens. Quando a F3.1 chegar, o perfil sem o CPF passa para o banco
-local e o CPF continua no cofre.
+lado dos tokens. Quando a F3.1 chegar, ela passa para o banco local.
 
 ## 5. Dados pessoais (LGPD)
 
@@ -191,8 +195,8 @@ local e o CPF continua no cofre.
   peregrino pede (art. 7º, V); o contato de emergência, para proteger a vida
   do peregrino (art. 7º, VII).
 - **Quem vê**:
-  - o próprio peregrino, no Perfil, com o CPF inteiro (precisa dele para
-    conferir e editar);
+  - o próprio peregrino, no Perfil, com o CPF mascarado; para editar,
+    digita o CPF de novo;
   - a equipe do painel vê o nome e o modo nas listas, e o CPF só mascarado;
     o contato de emergência, só na tela da Ocorrência de um SOS
     (especificações do painel e do SOS). A busca por CPF na lista de
@@ -259,7 +263,6 @@ cadastro e a edição são o mesmo pedido, e repetir dá no mesmo.
   },
   "profile": {
     "full_name": "Ana Paula Ribeiro",
-    "cpf": "52998224725",
     "cpf_masked": "•••.982.247-••",
     "emergency_contact": {
       "name": "Marcos (irmão)",
@@ -271,7 +274,8 @@ cadastro e a edição são o mesmo pedido, e repetir dá no mesmo.
 }
 ```
 
-O CPF inteiro só volta para o dono da conta, nesta rota e no `GET /v1/me`.
+Nenhuma resposta traz o CPF inteiro, nem para o dono da conta: só
+`cpf_masked` ([decisão 0021](../decisoes/0021-cpf-so-entra.md)).
 
 Campo inválido ou faltando: `422`, com uma mensagem por campo, que o app
 mostra embaixo de cada um:
@@ -309,9 +313,8 @@ Os outros erros são os de sempre: `400 invalid_request` (JSON quebrado),
 ### `GET /v1/me`
 
 Ganha `profile` ao lado de `account`, no formato acima, ou `null` enquanto a
-conta não tem perfil. Se o perfil existe e não dá para ler (banco fora, ou o
-CPF não abre com a `CPF_KEY`), a resposta é `500 internal_error`, e não
-`null`: o app não pode pedir de novo um cadastro que já foi feito.
+conta não tem perfil. Se o perfil existe e não dá para ler (banco fora), a
+resposta é `500 internal_error`, e não `null`: o app não pode pedir de novo um cadastro que já foi feito.
 
 ## 8. Configuração
 
@@ -333,7 +336,8 @@ fora dele.
 - Um CPF com letras, como o passaporte da tela antiga, é recusado.
 - O CPF cifrado abre com a chave e o id da conta certos, e não abre com
   o id de outra conta. A coluna nunca tem o número em texto.
-- A máscara sai no formato da seção 2.2.
+- A máscara sai no formato da seção 2.2, e nenhuma resposta traz o CPF
+  inteiro.
 - Primeiro `PUT` liga `profile_complete`; o segundo troca o perfil e mantém
   `true`.
 - Contato igual ao celular da conta é recusado; conta de e-mail aceita
