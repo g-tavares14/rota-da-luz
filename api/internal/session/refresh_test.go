@@ -80,6 +80,9 @@ func TestDecideRefresh(t *testing.T) {
 		{"revogada, pelo anterior", with(func(s *Stored) { s.Revoked = true; s.Previous = true; s.RotatedAt = now }), 0, ErrSessionRevoked},
 		{"90 dias sem uso", with(func(s *Stored) { s.RefreshExpiresAt = now }), 0, ErrSessionExpired},
 		{"prazo máximo", with(func(s *Stored) { s.ExpiresAt = now.Add(-time.Second) }), 0, ErrSessionExpired},
+		// Decisão 0020: o par tirado do lugar por um pedido repetido.
+		{"par tirado do lugar", with(func(s *Stored) { s.Orphaned = true; s.Previous = true }), RefreshRevoke, ErrSessionRevoked},
+		{"par tirado do lugar, sessão já revogada", with(func(s *Stored) { s.Orphaned = true; s.Revoked = true }), 0, ErrSessionRevoked},
 		{"vencida, pelo anterior", with(func(s *Stored) { s.ExpiresAt = now; s.Previous = true; s.RotatedAt = now.Add(-time.Hour) }), 0, ErrSessionExpired},
 	}
 	for _, tc := range cases {
@@ -219,6 +222,22 @@ func TestServiceRefreshErrors(t *testing.T) {
 		}
 		if !strings.Contains(logs.String(), id.String()) || !strings.Contains(logs.String(), `"level":"WARN"`) {
 			t.Errorf("log = %s, esperado um aviso com o id da sessão", logs.String())
+		}
+	})
+
+	t.Run("par tirado do lugar fica no log", func(t *testing.T) {
+		now := time.Date(2027, 3, 10, 10, 0, 0, 0, time.UTC)
+		id := uuid.NewV4()
+		repo := &fakeRepo{stored: Stored{
+			ID: id, ExpiresAt: now.Add(time.Hour), RefreshExpiresAt: now.Add(time.Hour),
+			Previous: true, Orphaned: true,
+		}}
+		service, logs := newTestService(repo)
+		if _, err := service.Refresh(context.Background(), tokens.Refresh); !errors.Is(err, ErrSessionRevoked) {
+			t.Fatalf("erro = %v, esperado ErrSessionRevoked", err)
+		}
+		if !strings.Contains(logs.String(), "tirado do lugar") || !strings.Contains(logs.String(), id.String()) {
+			t.Errorf("log = %s, esperado o aviso do par tirado do lugar com o id da sessão", logs.String())
 		}
 	})
 
