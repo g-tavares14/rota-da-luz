@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'api/cliente_api.dart';
 import 'api/verificacao_api.dart';
 import 'navegacao/rotas.dart';
+import 'sessao/cofre.dart';
+import 'sessao/sessao.dart';
 import 'tema/tema.dart';
 
 /// Raiz do app: tema, idioma e navegação.
@@ -13,6 +15,7 @@ class RotaDaLuzApp extends StatefulWidget {
     this.modoTema = ThemeMode.system,
     this.localInicial = Rotas.boasVindas,
     this.api,
+    this.sessao,
   });
 
   /// Por enquanto segue o modo escuro do celular. A troca automática para a
@@ -24,6 +27,10 @@ class RotaDaLuzApp extends StatefulWidget {
   /// sair.
   final ClienteApi? api;
 
+  /// Sessão já lida do celular (`main.dart`). Quando não é passada, o app
+  /// começa sem ninguém dentro e guarda a sessão só na memória.
+  final Sessao? sessao;
+
   @override
   State<RotaDaLuzApp> createState() => _RotaDaLuzAppState();
 }
@@ -33,6 +40,8 @@ class _RotaDaLuzAppState extends State<RotaDaLuzApp> {
 
   /// Se o [_api] foi criado aqui, e por isso é fechado aqui.
   late final bool _criouApi;
+  late final Sessao _sessao;
+  late final bool _criouSessao;
   late final GoRouter _roteador;
 
   @override
@@ -41,15 +50,20 @@ class _RotaDaLuzAppState extends State<RotaDaLuzApp> {
     final api = widget.api;
     _criouApi = api == null;
     _api = api ?? ClienteApi();
+    final sessao = widget.sessao;
+    _criouSessao = sessao == null;
+    _sessao = sessao ?? Sessao(cofre: CofreNaMemoria());
     _roteador = criarRoteador(
       localInicial: widget.localInicial,
       verificacao: VerificacaoApi(_api),
+      sessao: _sessao,
     );
   }
 
   @override
   void dispose() {
     _roteador.dispose();
+    if (_criouSessao) _sessao.dispose();
     if (_criouApi) _api.fechar();
     super.dispose();
   }
