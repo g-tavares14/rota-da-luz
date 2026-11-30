@@ -9,6 +9,7 @@ import '../../componentes/campo_de_texto.dart';
 import '../../componentes/formatadores.dart';
 import '../../componentes/layout_de_formulario.dart';
 import '../../componentes/opcao_em_cartao.dart';
+import '../../componentes/tela_protegida.dart';
 import '../../modelos/perfil.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
@@ -118,122 +119,125 @@ class _TelaCadastroState extends State<TelaCadastro> {
   Widget build(BuildContext context) {
     final p = PaletaRota.of(context);
     final aviso = _aviso;
-    return Form(
-      key: _formulario,
-      child: LayoutDeFormulario(
-        cabecalho: const CabecalhoDeEtapa(passo: 1),
-        titulo: 'Seus dados',
-        subtitulo: 'Uma tela só. O nome sai igual no certificado.',
-        conteudo: [
-          const RotuloDeCampo('Nome completo'),
-          CampoDeTexto(
-            key: const ValueKey('campo-nome'),
-            controlador: _nome,
-            rotuloAcessivel: 'Nome completo',
-            dica: 'Como no documento',
-            teclado: TextInputType.name,
-            maiusculas: TextCapitalization.words,
-            preenchimentoAutomatico: const [AutofillHints.name],
-            validador: (valor) => conferirNomeCompleto(valor ?? ''),
-            erro: _errosDaApi['full_name'],
-            somenteLeitura: _salvando,
-            aoMudar: _limparErro('full_name'),
-          ),
-          const SizedBox(height: MedidasRota.espacoG),
-          const RotuloDeCampo('CPF'),
-          CampoDeTexto(
-            key: const ValueKey('campo-cpf'),
-            controlador: _cpf,
-            rotuloAcessivel: 'CPF',
-            dica: '000.000.000-00',
-            teclado: TextInputType.number,
-            mono: true,
-            formatadores: const [FormatadorCpf()],
-            validador: (valor) => conferirCpf(valor ?? ''),
-            erro: _errosDaApi['cpf'],
-            somenteLeitura: _salvando,
-            aoMudar: _limparErro('cpf'),
-          ),
-          const SizedBox(height: MedidasRota.espacoG),
-          const RotuloDeCampo('Contato de emergência'),
-          CampoDeTexto(
-            key: const ValueKey('campo-contato-nome'),
-            controlador: _contatoNome,
-            rotuloAcessivel: 'Nome do contato de emergência',
-            dica: 'Nome e parentesco',
-            teclado: TextInputType.name,
-            maiusculas: TextCapitalization.words,
-            validador: (valor) => conferirNomeDoContato(valor ?? ''),
-            erro: _errosDaApi['emergency_contact.name'],
-            somenteLeitura: _salvando,
-            aoMudar: _limparErro('emergency_contact.name'),
-          ),
-          const SizedBox(height: MedidasRota.espacoM),
-          CampoDeTexto(
-            key: const ValueKey('campo-contato-celular'),
-            controlador: _contatoCelular,
-            rotuloAcessivel: 'Celular do contato de emergência com DDD',
-            dica: '(00) 00000-0000',
-            teclado: TextInputType.phone,
-            formatadores: [
-              FilteringTextInputFormatter.allow(RegExp(r'[\d()\s-]')),
-              const FormatadorTelefone(),
-            ],
-            acaoDoTeclado: TextInputAction.done,
-            validador: (valor) => conferirCelularDoContato(valor ?? ''),
-            erro: _errosDaApi['emergency_contact.phone'],
-            somenteLeitura: _salvando,
-            aoMudar: _limparErro('emergency_contact.phone'),
-          ),
-          const SizedBox(height: MedidasRota.espacoP),
-          Text(
-            'Só usamos este número se você acionar o SOS. Avise essa pessoa '
-            'de que ela é o seu contato.',
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: p.textoSecundario),
-          ),
-          const SizedBox(height: MedidasRota.espacoG),
-          const RotuloDeCampo('Como você vai fazer a rota?'),
-          Row(
-            children: [
-              Expanded(
-                child: OpcaoEmCartao(
-                  key: const ValueKey('opcao-a-pe'),
-                  rotulo: ModoDeViagem.aPe.rotulo,
-                  icone: Icons.directions_walk,
-                  selecionada: _modo == ModoDeViagem.aPe,
-                  aoTocar: () => setState(() => _modo = ModoDeViagem.aPe),
-                ),
-              ),
-              const SizedBox(width: MedidasRota.espacoM - 4),
-              Expanded(
-                child: OpcaoEmCartao(
-                  key: const ValueKey('opcao-de-bike'),
-                  rotulo: ModoDeViagem.deBike.rotulo,
-                  icone: Icons.directions_bike,
-                  selecionada: _modo == ModoDeViagem.deBike,
-                  aoTocar: () => setState(() => _modo = ModoDeViagem.deBike),
-                ),
-              ),
-            ],
-          ),
-          if (aviso != null) ...[
+    // A tela mostra o CPF digitado: sem captura e sem miniatura (Android).
+    return TelaProtegida(
+      child: Form(
+        key: _formulario,
+        child: LayoutDeFormulario(
+          cabecalho: const CabecalhoDeEtapa(passo: 1),
+          titulo: 'Seus dados',
+          subtitulo: 'Uma tela só. O nome sai igual no certificado.',
+          conteudo: [
+            const RotuloDeCampo('Nome completo'),
+            CampoDeTexto(
+              key: const ValueKey('campo-nome'),
+              controlador: _nome,
+              rotuloAcessivel: 'Nome completo',
+              dica: 'Como no documento',
+              teclado: TextInputType.name,
+              maiusculas: TextCapitalization.words,
+              preenchimentoAutomatico: const [AutofillHints.name],
+              validador: (valor) => conferirNomeCompleto(valor ?? ''),
+              erro: _errosDaApi['full_name'],
+              somenteLeitura: _salvando,
+              aoMudar: _limparErro('full_name'),
+            ),
+            const SizedBox(height: MedidasRota.espacoG),
+            const RotuloDeCampo('CPF'),
+            CampoDeTexto(
+              key: const ValueKey('campo-cpf'),
+              controlador: _cpf,
+              rotuloAcessivel: 'CPF',
+              dica: '000.000.000-00',
+              teclado: TextInputType.number,
+              mono: true,
+              formatadores: const [FormatadorCpf()],
+              validador: (valor) => conferirCpf(valor ?? ''),
+              erro: _errosDaApi['cpf'],
+              somenteLeitura: _salvando,
+              aoMudar: _limparErro('cpf'),
+            ),
+            const SizedBox(height: MedidasRota.espacoG),
+            const RotuloDeCampo('Contato de emergência'),
+            CampoDeTexto(
+              key: const ValueKey('campo-contato-nome'),
+              controlador: _contatoNome,
+              rotuloAcessivel: 'Nome do contato de emergência',
+              dica: 'Nome e parentesco',
+              teclado: TextInputType.name,
+              maiusculas: TextCapitalization.words,
+              validador: (valor) => conferirNomeDoContato(valor ?? ''),
+              erro: _errosDaApi['emergency_contact.name'],
+              somenteLeitura: _salvando,
+              aoMudar: _limparErro('emergency_contact.name'),
+            ),
             const SizedBox(height: MedidasRota.espacoM),
-            Semantics(
-              liveRegion: true,
-              child: AvisoDeAlerta(
-                key: const ValueKey('erro-cadastro'),
-                texto: aviso,
+            CampoDeTexto(
+              key: const ValueKey('campo-contato-celular'),
+              controlador: _contatoCelular,
+              rotuloAcessivel: 'Celular do contato de emergência com DDD',
+              dica: '(00) 00000-0000',
+              teclado: TextInputType.phone,
+              formatadores: [
+                FilteringTextInputFormatter.allow(RegExp(r'[\d()\s-]')),
+                const FormatadorTelefone(),
+              ],
+              acaoDoTeclado: TextInputAction.done,
+              validador: (valor) => conferirCelularDoContato(valor ?? ''),
+              erro: _errosDaApi['emergency_contact.phone'],
+              somenteLeitura: _salvando,
+              aoMudar: _limparErro('emergency_contact.phone'),
+            ),
+            const SizedBox(height: MedidasRota.espacoP),
+            Text(
+              'Só usamos este número se você acionar o SOS. Avise essa pessoa '
+              'de que ela é o seu contato.',
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: p.textoSecundario),
+            ),
+            const SizedBox(height: MedidasRota.espacoG),
+            const RotuloDeCampo('Como você vai fazer a rota?'),
+            Row(
+              children: [
+                Expanded(
+                  child: OpcaoEmCartao(
+                    key: const ValueKey('opcao-a-pe'),
+                    rotulo: ModoDeViagem.aPe.rotulo,
+                    icone: Icons.directions_walk,
+                    selecionada: _modo == ModoDeViagem.aPe,
+                    aoTocar: () => setState(() => _modo = ModoDeViagem.aPe),
+                  ),
+                ),
+                const SizedBox(width: MedidasRota.espacoM - 4),
+                Expanded(
+                  child: OpcaoEmCartao(
+                    key: const ValueKey('opcao-de-bike'),
+                    rotulo: ModoDeViagem.deBike.rotulo,
+                    icone: Icons.directions_bike,
+                    selecionada: _modo == ModoDeViagem.deBike,
+                    aoTocar: () => setState(() => _modo = ModoDeViagem.deBike),
+                  ),
+                ),
+              ],
+            ),
+            if (aviso != null) ...[
+              const SizedBox(height: MedidasRota.espacoM),
+              Semantics(
+                liveRegion: true,
+                child: AvisoDeAlerta(
+                  key: const ValueKey('erro-cadastro'),
+                  texto: aviso,
+                ),
               ),
+            ],
+          ],
+          rodape: [
+            FilledButton(
+              onPressed: _salvando ? null : _continuar,
+              child: Text(_salvando ? 'Salvando...' : 'Continuar'),
             ),
           ],
-        ],
-        rodape: [
-          FilledButton(
-            onPressed: _salvando ? null : _continuar,
-            child: Text(_salvando ? 'Salvando...' : 'Continuar'),
-          ),
-        ],
+        ),
       ),
     );
   }

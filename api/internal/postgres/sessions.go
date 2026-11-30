@@ -141,8 +141,8 @@ func (r *Sessions) RefreshApp(
 }
 
 // lockAppSessionByRefresh lê com FOR UPDATE a sessão do app que tem o hash
-// como token de renovação atual ou anterior, com a conta dona. Os dois são
-// únicos no banco (veja a migração 00002).
+// como token de renovação atual, anterior ou tirado do lugar (decisão 0020),
+// com a conta dona. Os três são únicos no banco (migrações 00002 e 00007).
 func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte) (session.Stored, session.Account, error) {
 	var stored session.Stored
 	var account session.Account
@@ -151,14 +151,16 @@ func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte)
 	err := tx.QueryRow(ctx, `
 		SELECT s.id::text, s.revoked_at IS NOT NULL, s.expires_at, s.refresh_expires_at,
 		       s.rotated_at, s.refresh_hash <> $1, s.access_used_at IS NOT NULL,
+		       s.orphaned_refresh_hash IS NOT DISTINCT FROM $1,
 		       a.id::text, a.profile_complete
 		FROM sessions s
 		JOIN accounts a ON a.id = s.account_id
-		WHERE s.audience = 'app' AND (s.refresh_hash = $1 OR s.previous_refresh_hash = $1)
+		WHERE s.audience = 'app'
+		  AND (s.refresh_hash = $1 OR s.previous_refresh_hash = $1 OR s.orphaned_refresh_hash = $1)
 		FOR UPDATE OF s`,
 		refreshHash,
 	).Scan(&sessionID, &stored.Revoked, &stored.ExpiresAt, &stored.RefreshExpiresAt,
-		&rotatedAt, &stored.Previous, &stored.AccessUsed, &accountID, &account.ProfileComplete)
+		&rotatedAt, &stored.Previous, &stored.AccessUsed, &stored.Orphaned, &accountID, &account.ProfileComplete)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return stored, account, err
 	}
@@ -180,7 +182,8 @@ func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte)
 
 // rotateAppSession grava o par novo. Na troca normal (rotate), o token de
 // renovação atual vira o anterior e rotated_at marca a hora; no pedido
-// repetido com o anterior, o anterior e rotated_at ficam como estão. O par
+// repetido com o anterior, o anterior e rotated_at ficam como estão, e o
+// token de renovação atual vira o tirado do lugar (decisão 0020). O par
 // novo ainda não foi usado (access_used_at nulo). O token de renovação
 // ganha mais 90 dias sem uso, sem passar do prazo máximo da sessão.
 func rotateAppSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, next session.Rotation, rotate bool, now time.Time) (session.Expiry, error) {
@@ -188,6 +191,7 @@ func rotateAppSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, next session
 	err := tx.QueryRow(ctx, `
 		UPDATE sessions SET
 			previous_refresh_hash = CASE WHEN $4 THEN refresh_hash ELSE previous_refresh_hash END,
+			orphaned_refresh_hash = CASE WHEN $4 THEN orphaned_refresh_hash ELSE refresh_hash END,
 			rotated_at = CASE WHEN $4 THEN $5::timestamptz ELSE rotated_at END,
 			token_hash = $2,
 			access_used_at = NULL,

@@ -190,6 +190,27 @@ func TestRequestCodeErrors(t *testing.T) {
 	}
 }
 
+func TestRequestCodeAcceptsOnlyAppLogin(t *testing.T) {
+	for _, purpose := range []string{"panel_login", "", "outra"} {
+		t.Run(purpose, func(t *testing.T) {
+			codes := &fakeCodes{}
+			rec := postVerification(t, codes,
+				`{"channel":"sms","destination":"(12) 99123-4567","purpose":"`+purpose+`"}`)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, esperado 400", rec.Code)
+			}
+			if got := decode[errorResponse](t, rec); got.Error != "invalid_request" {
+				t.Errorf("error = %q, esperado invalid_request", got.Error)
+			}
+			// O serviço nem é chamado: o pedido não conta no limite do destino.
+			if codes.got != (verification.Request{}) {
+				t.Errorf("o serviço recebeu o pedido %+v", codes.got)
+			}
+		})
+	}
+}
+
 func TestRequestCodeRejectsHugeBody(t *testing.T) {
 	big := `{"channel":"sms","destination":"` + strings.Repeat("1", maxRequestBody) + `"}`
 
