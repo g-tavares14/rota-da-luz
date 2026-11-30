@@ -32,7 +32,10 @@ class CampoDeTexto extends StatelessWidget {
     this.acaoDoTeclado = TextInputAction.next,
     this.maiusculas = TextCapitalization.none,
     this.validador,
+    this.erro,
+    this.habilitado = true,
     this.mono = false,
+    this.aoMudar,
     this.aoEnviar,
   });
 
@@ -48,8 +51,13 @@ class CampoDeTexto extends StatelessWidget {
   final TextCapitalization maiusculas;
   final FormFieldValidator<String>? validador;
 
+  /// Mensagem de erro mostrada embaixo do campo (com o anel laranja).
+  final String? erro;
+  final bool habilitado;
+
   /// Usa a fonte Mono (documentos e códigos).
   final bool mono;
+  final ValueChanged<String>? aoMudar;
   final ValueChanged<String>? aoEnviar;
 
   @override
@@ -65,6 +73,7 @@ class CampoDeTexto extends StatelessWidget {
       label: rotuloAcessivel,
       child: TextFormField(
         controller: controlador,
+        enabled: habilitado,
         style: estiloBase,
         keyboardType: teclado,
         inputFormatters: formatadores,
@@ -72,6 +81,8 @@ class CampoDeTexto extends StatelessWidget {
         textInputAction: acaoDoTeclado,
         textCapitalization: maiusculas,
         validator: validador,
+        forceErrorText: erro,
+        onChanged: aoMudar,
         onFieldSubmitted: aoEnviar,
         decoration: InputDecoration(hintText: dica, errorMaxLines: 3),
       ),

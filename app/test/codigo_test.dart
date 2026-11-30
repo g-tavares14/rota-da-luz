@@ -1,5 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rota_da_luz/api/cliente_api.dart';
 import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/campo_de_codigo.dart';
 import 'package:rota_da_luz/componentes/reenvio_de_codigo.dart';
@@ -16,9 +21,13 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  Future<void> abrir(WidgetTester tester, String rota) async {
+  Future<void> abrir(
+    WidgetTester tester,
+    String rota, {
+    ClienteApi? api,
+  }) async {
     usarTelaDeReferencia(tester);
-    await tester.pumpWidget(RotaDaLuzApp(localInicial: rota));
+    await tester.pumpWidget(RotaDaLuzApp(localInicial: rota, api: api));
     await tester.pumpAndSettle();
   }
 
@@ -173,10 +182,43 @@ void main() {
   });
 
   group('Entrar → código', () {
-    testWidgets('Receber código abre a tela do código com o número', (
+    ClienteApi apiQueResponde({
+      required String canal,
+      required String mascarado,
+    }) {
+      final cliente = ClienteApi(
+        endereco: Uri.parse('http://teste.local'),
+        clienteHttp: MockClient((_) async {
+          final agora = DateTime.now().toUtc();
+          return http.Response(
+            jsonEncode({
+              'id': '0b8e7c1e-4d3a-4f6b-9a2c-1d2e3f4a5b6c',
+              'channel': canal,
+              'masked_destination': mascarado,
+              'expires_at': agora
+                  .add(const Duration(minutes: 10))
+                  .toIso8601String(),
+              'resend_at': agora
+                  .add(const Duration(seconds: 60))
+                  .toIso8601String(),
+            }),
+            201,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+      addTearDown(cliente.fechar);
+      return cliente;
+    }
+
+    testWidgets('Receber código abre a tela do código com o número mascarado', (
       tester,
     ) async {
-      await abrir(tester, Rotas.entrar);
+      await abrir(
+        tester,
+        Rotas.entrar,
+        api: apiQueResponde(canal: 'sms', mascarado: '(12) 9****-4567'),
+      );
 
       await tester.enterText(
         find.byKey(const ValueKey('campo-celular')),
@@ -185,7 +227,7 @@ void main() {
       await tocar(tester, find.text('Receber código por SMS'));
       expect(find.byType(TelaCodigo), findsOneWidget);
       expect(
-        find.text('Enviamos 6 números por SMS para (12)\u{00A0}99123-4567.'),
+        find.text('Enviamos 6 números por SMS para (12)\u{00A0}9****-4567.'),
         findsOneWidget,
       );
 
@@ -195,10 +237,14 @@ void main() {
       expect(find.text('(12) 99123-4567'), findsOneWidget);
     });
 
-    testWidgets('por e-mail leva o e-mail para a tela do código', (
+    testWidgets('por e-mail leva o e-mail mascarado para a tela do código', (
       tester,
     ) async {
-      await abrir(tester, Rotas.entrar);
+      await abrir(
+        tester,
+        Rotas.entrar,
+        api: apiQueResponde(canal: 'email', mascarado: 'a***@email.com'),
+      );
 
       await tocar(tester, find.text('Prefiro usar e-mail'));
       await tester.enterText(
@@ -207,7 +253,7 @@ void main() {
       );
       await tocar(tester, find.text('Receber código por e-mail'));
       expect(
-        find.text('Enviamos 6 números por e-mail para ana@email.com.'),
+        find.text('Enviamos 6 números por e-mail para a***@email.com.'),
         findsOneWidget,
       );
     });

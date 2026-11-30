@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api/verificacao_api.dart';
 import '../dados/caminhada_exemplo.dart';
 import '../telas/abas/tela_caminho.dart';
 import '../telas/abas/tela_carimbos.dart';
@@ -82,7 +83,10 @@ abstract final class Rotas {
 /// Por enquanto o app sempre abre na tela de boas-vindas. Quando o cadastro
 /// salvar o perfil, um `redirect` aqui manda quem já tem conta direto para
 /// [Rotas.caminho].
-GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
+GoRouter criarRoteador({
+  String localInicial = Rotas.boasVindas,
+  required VerificacaoApi verificacao,
+}) {
   final chaveRaiz = GlobalKey<NavigatorState>(debugLabel: 'raiz');
   return GoRouter(
     navigatorKey: chaveRaiz,
@@ -98,11 +102,19 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
       ),
       GoRoute(
         path: Rotas.entrar,
-        builder: (context, state) => const TelaEntrar(),
+        builder: (context, state) => TelaEntrar(verificacao: verificacao),
       ),
       GoRoute(
         path: Rotas.codigo,
         builder: (context, state) {
+          final extra = state.extra;
+          if (extra is VerificacaoEnviada) {
+            return TelaCodigo(
+              destino: extra.destinoMascarado,
+              porEmail: extra.canal == CanalDeVerificacao.email,
+              esperaParaReenviar: extra.esperaParaReenviar(),
+            );
+          }
           final parametros = state.uri.queryParameters;
           return TelaCodigo(
             destino: parametros['para'] ?? 'o seu celular',
