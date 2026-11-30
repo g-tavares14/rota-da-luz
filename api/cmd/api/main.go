@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/g-tavares14/rota-da-luz/api/internal/config"
 	"github.com/g-tavares14/rota-da-luz/api/internal/email"
 	"github.com/g-tavares14/rota-da-luz/api/internal/httpapi"
@@ -96,12 +98,12 @@ func run(log *slog.Logger) error {
 	log.Info("enviadores prontos", slog.String("sms", cfg.SMSProvider), slog.String("smtp", cfg.SMTPHost))
 
 	sessions := postgres.NewSessions(db)
-	go cleanupLoop(ctx, log, map[string]cleaner{
+	go cleanupLoop(ctx, log, db, map[string]cleaner{
 		"verificações": repo,
 		"sessões":      sessions,
 		"contas":       postgres.NewAccounts(db),
 	})
-	go watchSMSConversion(ctx, log, repo)
+	go watchSMSConversion(ctx, log, db, repo)
 
 	router := httpapi.NewRouter(
 		db,
@@ -129,19 +131,26 @@ type cleaner interface {
 }
 
 // cleanupLoop roda a limpeza de cada tabela ao subir e depois a cada
-// cleanupInterval, até o ctx ser cancelado.
-func cleanupLoop(ctx context.Context, log *slog.Logger, cleaners map[string]cleaner) {
+// cleanupInterval, até o ctx ser cancelado. Usa trava de sessão no
+// PostgreSQL para que apenas uma instância execute a limpeza por vez.
+func cleanupLoop(ctx context.Context, log *slog.Logger, db *pgxpool.Pool, cleaners map[string]cleaner) {
 	ticker := time.NewTicker(cleanupInterval)
 	defer ticker.Stop()
 	for {
-		for name, c := range cleaners {
-			deleted, err := c.DeleteOld(ctx)
-			switch {
-			case err != nil && ctx.Err() == nil:
-				log.ErrorContext(ctx, "falha na limpeza", slog.String("table", name), slog.Any("error", err))
-			case deleted > 0:
-				log.InfoContext(ctx, "dados antigos apagados", slog.String("table", name), slog.Int64("count", deleted))
+		_, err := postgres.TryWithLock(ctx, db, postgres.LockCleanup, func(ctx context.Context) error {
+			for name, c := range cleaners {
+				deleted, err := c.DeleteOld(ctx)
+				switch {
+				case err != nil && ctx.Err() == nil:
+					log.ErrorContext(ctx, "falha na limpeza", slog.String("table", name), slog.Any("error", err))
+				case deleted > 0:
+					log.InfoContext(ctx, "dados antigos apagados", slog.String("table", name), slog.Int64("count", deleted))
+				}
 			}
+			return nil
+		})
+		if err != nil && ctx.Err() == nil {
+			log.ErrorContext(ctx, "falha ao coordenar a limpeza", slog.Any("error", err))
 		}
 
 		select {
@@ -160,8 +169,9 @@ type conversionCounter interface {
 
 // watchSMSConversion escreve um aviso no log quando muitos SMS são enviados
 // e poucos códigos confirmados, o sinal de SMS pumping (decisão 0022). Roda
-// a cada conversionInterval, até o ctx ser cancelado.
-func watchSMSConversion(ctx context.Context, log *slog.Logger, counter conversionCounter) {
+// a cada conversionInterval numa única instância por vez, até o ctx ser
+// cancelado.
+func watchSMSConversion(ctx context.Context, log *slog.Logger, db *pgxpool.Pool, counter conversionCounter) {
 	ticker := time.NewTicker(conversionInterval)
 	defer ticker.Stop()
 	for {
@@ -171,13 +181,19 @@ func watchSMSConversion(ctx context.Context, log *slog.Logger, counter conversio
 		case <-ticker.C:
 		}
 
-		conversion, err := counter.SMSConversion(ctx)
-		switch {
-		case err != nil && ctx.Err() == nil:
-			log.ErrorContext(ctx, "falha ao conferir a conversão dos SMS", slog.Any("error", err))
-		case err == nil && conversion.Low():
-			log.WarnContext(ctx, "poucos códigos de SMS confirmados: pode ser SMS pumping",
-				slog.Int("destinations", conversion.Destinations), slog.Int("confirmed", conversion.Confirmed))
+		_, err := postgres.TryWithLock(ctx, db, postgres.LockSMSConversion, func(ctx context.Context) error {
+			conversion, err := counter.SMSConversion(ctx)
+			switch {
+			case err != nil && ctx.Err() == nil:
+				log.ErrorContext(ctx, "falha ao conferir a conversão dos SMS", slog.Any("error", err))
+			case err == nil && conversion.Low():
+				log.WarnContext(ctx, "poucos códigos de SMS confirmados: pode ser SMS pumping",
+					slog.Int("destinations", conversion.Destinations), slog.Int("confirmed", conversion.Confirmed))
+			}
+			return nil
+		})
+		if err != nil && ctx.Err() == nil {
+			log.ErrorContext(ctx, "falha ao coordenar a checagem de conversão dos SMS", slog.Any("error", err))
 		}
 	}
 }

@@ -260,14 +260,21 @@ func (r *Sessions) RevokeApp(ctx context.Context, id uuid.UUID, reason session.R
 // session.Retention (LGPD) e devolve quantas apagou. Uma sessão do app vence
 // no prazo máximo ou quando o token de renovação vence sem uso.
 func (r *Sessions) DeleteOld(ctx context.Context) (int64, error) {
-	tag, err := r.pool.Exec(ctx, `
+	deleted, err := deleteInBatches(ctx, r.pool, deleteBatchSize, `
 		DELETE FROM sessions
-		WHERE revoked_at < now() - make_interval(secs => $1)
-		   OR expires_at < now() - make_interval(secs => $1)
-		   OR refresh_expires_at < now() - make_interval(secs => $1)`,
+		WHERE ctid IN (
+			SELECT ctid FROM sessions
+			WHERE revoked_at < now() - make_interval(secs => $1)
+			   OR expires_at < now() - make_interval(secs => $1)
+			   OR refresh_expires_at < now() - make_interval(secs => $1)
+			LIMIT $2
+		)
+		AND (revoked_at < now() - make_interval(secs => $1)
+		  OR expires_at < now() - make_interval(secs => $1)
+		  OR refresh_expires_at < now() - make_interval(secs => $1))`,
 		session.Retention.Seconds())
 	if err != nil {
-		return 0, fmt.Errorf("postgres: limpar sessões: %w", err)
+		return deleted, fmt.Errorf("postgres: limpar sessões: %w", err)
 	}
-	return tag.RowsAffected(), nil
+	return deleted, nil
 }

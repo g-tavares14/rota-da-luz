@@ -285,11 +285,17 @@ func setStatus(ctx context.Context, db execer, id uuid.UUID, status verification
 // DeleteOld apaga as verificações mais velhas que verification.Retention
 // (LGPD, seção 3.7) e devolve quantas apagou.
 func (r *Verifications) DeleteOld(ctx context.Context) (int64, error) {
-	tag, err := r.pool.Exec(ctx, `
-		DELETE FROM verifications WHERE created_at < now() - make_interval(secs => $1)`,
+	deleted, err := deleteInBatches(ctx, r.pool, deleteBatchSize, `
+		DELETE FROM verifications
+		WHERE ctid IN (
+			SELECT ctid FROM verifications
+			WHERE created_at < now() - make_interval(secs => $1)
+			LIMIT $2
+		)
+		AND created_at < now() - make_interval(secs => $1)`,
 		verification.Retention.Seconds())
 	if err != nil {
-		return 0, fmt.Errorf("postgres: limpar verificações: %w", err)
+		return deleted, fmt.Errorf("postgres: limpar verificações: %w", err)
 	}
-	return tag.RowsAffected(), nil
+	return deleted, nil
 }
