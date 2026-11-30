@@ -18,8 +18,9 @@ type Repository interface {
 	ByAccount(ctx context.Context, accountID uuid.UUID) (Stored, error)
 }
 
-// Service cuida do cadastro. É a única camada que vê o CPF em texto: o
-// repositório só recebe e devolve o CPF cifrado.
+// Service cuida do cadastro. É a única camada que vê o CPF em texto, e só
+// na gravação: o repositório recebe o CPF cifrado, e a leitura devolve só o
+// mascarado (decisão 0021).
 type Service struct {
 	repo   Repository
 	cipher *CPFCipher
@@ -58,29 +59,28 @@ func (s *Service) SaveProfile(ctx context.Context, account session.AccountDetail
 	// Só o id: nada do perfil vai para o log (seção 5).
 	s.log.InfoContext(ctx, "perfil salvo", slog.String("account_id", account.ID.String()))
 	account.ProfileComplete = true
-	return account, Profile{Input: in, CPFMasked: masked, UpdatedAt: updatedAt}, nil
+	return account, Profile{
+		FullName:         in.FullName,
+		CPFMasked:        masked,
+		EmergencyContact: in.EmergencyContact,
+		TravelMode:       in.TravelMode,
+		UpdatedAt:        updatedAt,
+	}, nil
 }
 
-// ProfileByAccount lê o perfil da conta, com o CPF aberto. Sem perfil:
-// ErrNotFound. Qualquer outro erro é falha do banco ou um CPF que não abre
-// com a CPF_KEY.
+// ProfileByAccount lê o perfil da conta, com o CPF só mascarado: o cifrado
+// nem é aberto. Sem perfil: ErrNotFound. Qualquer outro erro é falha do
+// banco.
 func (s *Service) ProfileByAccount(ctx context.Context, accountID uuid.UUID) (Profile, error) {
 	stored, err := s.repo.ByAccount(ctx, accountID)
 	if err != nil {
 		return Profile{}, err
 	}
-	cpf, err := s.cipher.Decrypt(accountID, stored.CPFEncrypted)
-	if err != nil {
-		return Profile{}, err
-	}
 	return Profile{
-		Input: Input{
-			FullName:         stored.FullName,
-			CPF:              cpf,
-			EmergencyContact: stored.EmergencyContact,
-			TravelMode:       stored.TravelMode,
-		},
-		CPFMasked: stored.CPFMasked,
-		UpdatedAt: stored.UpdatedAt,
+		FullName:         stored.FullName,
+		CPFMasked:        stored.CPFMasked,
+		EmergencyContact: stored.EmergencyContact,
+		TravelMode:       stored.TravelMode,
+		UpdatedAt:        stored.UpdatedAt,
 	}, nil
 }
