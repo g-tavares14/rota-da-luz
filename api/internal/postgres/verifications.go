@@ -51,7 +51,7 @@ func (r *Verifications) Create(
 			return fmt.Errorf("trava do IP: %w", err)
 		}
 
-		history, err := loadHistory(ctx, tx, limitKey, v.IP.String())
+		history, err := loadHistory(ctx, tx, limitKey, v.Purpose, v.IP.String())
 		if err != nil {
 			return err
 		}
@@ -81,33 +81,42 @@ func (r *Verifications) Create(
 	return v, nil
 }
 
-// loadHistory lê os pedidos recentes do destino (pela chave dos limites) e
-// do IP, com o relógio do
-// banco. Usa clock_timestamp() e não now(): now() é a hora em que a
-// transação começou, antes de esperar pelas travas, e ficaria mais velho que
-// um pedido gravado por quem segurava a trava.
-func loadHistory(ctx context.Context, tx pgx.Tx, limitKey, ip string) (verification.History, error) {
+// loadHistory lê os pedidos recentes do destino (pela chave dos limites e
+// pela finalidade) e do IP, com o relógio do banco. Usa clock_timestamp() e
+// não now(): now() é a hora em que a transação começou, antes de esperar
+// pelas travas, e ficaria mais velho que um pedido gravado por quem
+// segurava a trava.
+func loadHistory(ctx context.Context, tx pgx.Tx, limitKey string, purpose verification.Purpose, ip string) (verification.History, error) {
 	h := verification.History{}
 	if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&h.Now); err != nil {
 		return h, fmt.Errorf("relógio do banco: %w", err)
 	}
 
 	rows, err := tx.Query(ctx, `
-		SELECT created_at, status FROM verifications
-		WHERE limit_key = $1 AND created_at > $2::timestamptz - make_interval(secs => $3)
+		SELECT created_at, status, attempts FROM verifications
+		WHERE limit_key = $1 AND purpose = $4 AND created_at > $2::timestamptz - make_interval(secs => $3)
 		ORDER BY created_at DESC`,
-		limitKey, h.Now, verification.Retention.Seconds())
+		limitKey, h.Now, verification.Retention.Seconds(), purpose)
 	if err != nil {
 		return h, fmt.Errorf("histórico do destino: %w", err)
 	}
 	for rows.Next() {
 		var createdAt time.Time
 		var status verification.Status
-		if err := rows.Scan(&createdAt, &status); err != nil {
+		var attempts int
+		if err := rows.Scan(&createdAt, &status, &attempts); err != nil {
 			rows.Close()
 			return h, fmt.Errorf("histórico do destino: %w", err)
 		}
 		h.DestinationRequests = append(h.DestinationRequests, createdAt)
+		// A tentativa certa também conta em attempts.
+		wrong := attempts
+		if status == verification.StatusConfirmed {
+			wrong--
+		}
+		if wrong > 0 {
+			h.WrongCodes = append(h.WrongCodes, verification.WrongCodes{RequestedAt: createdAt, Count: wrong})
+		}
 		if h.LastSentAt.IsZero() && status != verification.StatusFailed {
 			h.LastSentAt = createdAt
 		}

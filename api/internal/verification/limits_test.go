@@ -133,3 +133,38 @@ func TestLimitsCheck(t *testing.T) {
 		})
 	}
 }
+
+func TestLimitsCheckWrongCodes(t *testing.T) {
+	now := time.Date(2027, 3, 10, 9, 0, 0, 0, time.UTC)
+	ago := func(d time.Duration) time.Time { return now.Add(-d) }
+	cases := []struct {
+		name      string
+		wrong     []WrongCodes
+		wantRetry time.Time
+	}{
+		{"nenhum erro", nil, time.Time{}},
+		{"9 erros", []WrongCodes{{ago(time.Hour), 4}, {ago(3 * time.Hour), 5}}, time.Time{}},
+		{"10 erros", []WrongCodes{{ago(time.Hour), 5}, {ago(3 * time.Hour), 5}}, ago(3 * time.Hour).Add(24 * time.Hour)},
+		{"passa de 10 no meio", []WrongCodes{{ago(time.Hour), 2}, {ago(2 * time.Hour), 5}, {ago(3 * time.Hour), 5}, {ago(4 * time.Hour), 5}},
+			ago(3 * time.Hour).Add(24 * time.Hour)},
+		{"os de mais de 24 h não contam", []WrongCodes{{ago(time.Hour), 5}, {ago(24 * time.Hour), 5}}, time.Time{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			err := DefaultLimits.Check(History{Now: now, WrongCodes: c.wrong})
+			var tooMany *TooManyCodesError
+			if c.wantRetry.IsZero() {
+				if err != nil {
+					t.Errorf("erro inesperado: %v", err)
+				}
+				return
+			}
+			if !errors.As(err, &tooMany) {
+				t.Fatalf("erro = %v, esperado TooManyCodesError", err)
+			}
+			if !tooMany.RetryAt.Equal(c.wantRetry) || tooMany.Wait != c.wantRetry.Sub(now) {
+				t.Errorf("RetryAt = %v (espera %v), esperado %v", tooMany.RetryAt, tooMany.Wait, c.wantRetry)
+			}
+		})
+	}
+}

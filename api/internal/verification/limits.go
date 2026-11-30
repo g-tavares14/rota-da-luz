@@ -2,15 +2,21 @@ package verification
 
 import "time"
 
-// Limits são os prazos e limites de envio (seções 3.2 a 3.4).
+// Limits são os prazos e limites de envio (seções 3.2 a 3.4, decisão
+// 0023).
 type Limits struct {
 	// Validity é quanto tempo o código vale.
 	Validity time.Duration
 	// ResendWait é a espera para pedir outro código para o mesmo destino.
 	ResendWait time.Duration
-	// Quantos códigos cada destino pode pedir por hora e por dia.
+	// Quantos códigos cada destino pode pedir por hora e por dia, contando
+	// só a mesma finalidade.
 	PerDestinationHour int
 	PerDestinationDay  int
+	// WrongCodesDay é quantos códigos errados o destino pode somar em 24
+	// horas, na mesma finalidade, antes de parar de receber códigos novos
+	// (seção 3.3).
+	WrongCodesDay int
 	// Quantos códigos cada IP pode pedir por hora.
 	PerIPHour int
 	// MaxAttempts é quantas vezes cada código pode ser tentado, contando a
@@ -24,6 +30,7 @@ var DefaultLimits = Limits{
 	ResendWait:         60 * time.Second,
 	PerDestinationHour: 5,
 	PerDestinationDay:  10,
+	WrongCodesDay:      10,
 	PerIPHour:          20,
 	MaxAttempts:        5,
 }
@@ -37,12 +44,15 @@ const Retention = 24 * time.Hour
 type History struct {
 	// Now é o relógio do banco.
 	Now time.Time
-	// DestinationRequests são as datas dos pedidos para o destino nas
-	// últimas 24 horas, do mais novo para o mais antigo. Pedidos que
-	// falharam contam também.
+	// DestinationRequests são as datas dos pedidos para o destino, na mesma
+	// finalidade, nas últimas 24 horas, do mais novo para o mais antigo.
+	// Pedidos que falharam contam também.
 	DestinationRequests []time.Time
-	// LastSentAt é a data do último pedido para o destino que não falhou
-	// (zero se não houver).
+	// WrongCodes são os códigos errados de cada pedido desses que teve
+	// algum, na mesma ordem.
+	WrongCodes []WrongCodes
+	// LastSentAt é a data do último pedido para o destino, na mesma
+	// finalidade, que não falhou (zero se não houver).
 	LastSentAt time.Time
 	// IPRequests são as datas dos pedidos do IP na última hora, do mais
 	// novo para o mais antigo.
@@ -56,6 +66,7 @@ func (l Limits) Check(h History) error {
 		limitFreesAt(h.DestinationRequests, h.Now, time.Hour, l.PerDestinationHour),
 		limitFreesAt(h.DestinationRequests, h.Now, 24*time.Hour, l.PerDestinationDay),
 		limitFreesAt(h.IPRequests, h.Now, time.Hour, l.PerIPHour),
+		wrongCodesFreeAt(h.WrongCodes, h.Now, l.WrongCodesDay),
 	)
 	if !retryAt.IsZero() {
 		return &TooManyCodesError{RetryAt: retryAt, Wait: retryAt.Sub(h.Now)}
@@ -84,6 +95,31 @@ func limitFreesAt(requests []time.Time, now time.Time, window time.Duration, max
 	}
 	// Abre vaga quando o max-ésimo pedido mais novo sair da janela.
 	return requests[maxRequests-1].Add(window)
+}
+
+// WrongCodes são os códigos errados de um pedido, pela hora do pedido.
+type WrongCodes struct {
+	RequestedAt time.Time
+	Count       int
+}
+
+// wrongCodesFreeAt devolve quando os erros das últimas 24 horas voltam a
+// ficar abaixo de maxWrong, ou zero se já estão. wrong vem do mais novo
+// para o mais antigo.
+func wrongCodesFreeAt(wrong []WrongCodes, now time.Time, maxWrong int) time.Time {
+	total := 0
+	for _, w := range wrong {
+		if now.Sub(w.RequestedAt) >= 24*time.Hour {
+			break
+		}
+		total += w.Count
+		if total >= maxWrong {
+			// Volta a ter vaga quando este pedido, e os mais velhos, saírem
+			// da janela.
+			return w.RequestedAt.Add(24 * time.Hour)
+		}
+	}
+	return time.Time{}
 }
 
 func latest(times ...time.Time) time.Time {
