@@ -264,7 +264,6 @@ Resposta `200`, com `Cache-Control: no-store`:
   },
   "profile": {
     "full_name": "Ana Paula Ribeiro",
-    "cpf": "52998224725",
     "cpf_masked": "•••.982.247-••",
     "emergency_contact": {
       "name": "Marcos (irmão)",
@@ -278,9 +277,9 @@ Resposta `200`, com `Cache-Control: no-store`:
 
 A conta nasce do destino que recebeu o código, então vem com `phone` (em
 E.164) ou com `email`, e o outro é `null`. `profile` é `null` enquanto a
-conta não tem perfil. O CPF inteiro só volta aqui e no `PUT`, para o dono da
-conta. Um perfil que não dá para ler (banco fora, ou `CPF_KEY` trocada)
-responde `500 internal_error`, nunca `null`.
+conta não tem perfil. Do CPF, só sai `cpf_masked`, aqui e no `PUT`: o
+inteiro não volta nem para o dono da conta (decisão 0021). Um perfil que não
+dá para ler (banco fora) responde `500 internal_error`, nunca `null`.
 
 ### `PUT /v1/me/profile`
 

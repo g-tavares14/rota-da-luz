@@ -77,23 +77,24 @@ func TestServiceSaveProfile(t *testing.T) {
 		t.Errorf("conta = %+v, esperado %+v", gotAccount, wantAccount)
 	}
 	want := Profile{
-		Input: Input{
-			FullName:         "Ana Paula Ribeiro",
-			CPF:              "52998224725",
-			EmergencyContact: Contact{Name: "Marcos (irmão)", Phone: "+5512998765432"},
-			TravelMode:       TravelWalk,
-		},
-		CPFMasked: "•••.982.247-••",
-		UpdatedAt: testUpdatedAt,
+		FullName:         "Ana Paula Ribeiro",
+		CPFMasked:        "•••.982.247-••",
+		EmergencyContact: Contact{Name: "Marcos (irmão)", Phone: "+5512998765432"},
+		TravelMode:       TravelWalk,
+		UpdatedAt:        testUpdatedAt,
 	}
 	if got != want {
 		t.Errorf("perfil = %+v, esperado %+v", got, want)
 	}
 
-	// O repositório só recebe o CPF cifrado e mascarado.
+	// O repositório só recebe o CPF cifrado e mascarado, e o cifrado abre
+	// com a chave e a conta certas.
 	stored := repo.profiles[account.ID]
 	if bytes.Contains(stored.CPFEncrypted, []byte("52998224725")) || stored.CPFMasked != "•••.982.247-••" {
 		t.Error("o CPF foi para o repositório em texto")
+	}
+	if cpf, err := newTestCipher(t, 1).Decrypt(account.ID, stored.CPFEncrypted); err != nil || cpf != "52998224725" {
+		t.Errorf("CPF gravado abre como %q, %v; esperado o CPF normalizado", cpf, err)
 	}
 
 	// O que foi gravado volta igual na leitura.
@@ -153,14 +154,16 @@ func TestServiceProfileByAccountErrors(t *testing.T) {
 		t.Errorf("sem perfil: erro = %v, esperado ErrNotFound", err)
 	}
 
-	// Um CPF copiado para a linha de outra conta não abre, e não pode
-	// parecer uma conta sem perfil.
+	// A leitura não abre o CPF cifrado (decisão 0021): mesmo um texto que
+	// não abriria com a CPF_KEY devolve o perfil, com o CPF mascarado.
 	if _, _, err := service.SaveProfile(ctx, account, validInput()); err != nil {
 		t.Fatalf("SaveProfile: %v", err)
 	}
-	other := uuid.NewV4()
-	repo.profiles[other] = repo.profiles[account.ID]
-	if got, err := service.ProfileByAccount(ctx, other); err == nil || errors.Is(err, ErrNotFound) || got != (Profile{}) {
-		t.Errorf("CPF de outra conta: %+v, %v; esperado erro ao abrir", got, err)
+	stored := repo.profiles[account.ID]
+	stored.CPFEncrypted = []byte("não abre")
+	repo.profiles[account.ID] = stored
+	got, err := service.ProfileByAccount(ctx, account.ID)
+	if err != nil || got.CPFMasked != "•••.982.247-••" {
+		t.Errorf("ProfileByAccount = %+v, %v; esperado o perfil com o CPF mascarado", got, err)
 	}
 }

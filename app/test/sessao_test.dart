@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -170,7 +172,6 @@ void main() {
       const perfil = Perfil(
         contaId: '5f1c',
         nomeCompleto: 'Ana Paula Ribeiro',
-        cpf: '52998224725',
         cpfMascarado: '•••.982.247-••',
         contatoNome: 'Marcos (irmão)',
         contatoCelular: '+5512998765432',
@@ -188,8 +189,36 @@ void main() {
         final reaberta = await Sessao.carregar(cofre);
         expect(reaberta.cadastroCompleto, isTrue);
         expect(reaberta.perfil?.nomeCompleto, 'Ana Paula Ribeiro');
-        expect(reaberta.perfil?.cpf, '52998224725');
+        expect(reaberta.perfil?.cpfMascarado, '•••.982.247-••');
       });
+
+      test(
+        'cópia antiga com o CPF inteiro é gravada de novo sem ele',
+        () async {
+          final cofre = CofreNaMemoria({
+            Sessao.chaveNoCofre: credenciais.paraGuardar(),
+            Sessao.chaveDoPerfil: jsonEncode({
+              'account': {'id': '5f1c'},
+              'profile': {
+                'full_name': 'Ana Paula Ribeiro',
+                'cpf': '52998224725',
+                'cpf_masked': '•••.982.247-••',
+                'emergency_contact': {
+                  'name': 'Marcos (irmão)',
+                  'phone': '+5512998765432',
+                },
+                'travel_mode': 'walk',
+              },
+            }),
+          });
+
+          final sessao = await Sessao.carregar(cofre);
+
+          expect(sessao.perfil?.nomeCompleto, 'Ana Paula Ribeiro');
+          expect(cofre.valores[Sessao.chaveDoPerfil], perfil.paraGuardar());
+          expect(cofre.valores[Sessao.chaveDoPerfil], isNot(contains('52998')));
+        },
+      );
 
       test(
         'fica quando a API termina a sessão (o SOS usa o contato)',

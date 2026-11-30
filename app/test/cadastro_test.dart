@@ -35,7 +35,6 @@ http.Response _perfilSalvo(Map<String, Object?> enviado) {
     },
     'profile': {
       'full_name': enviado['full_name'],
-      'cpf': '52998224725',
       'cpf_masked': '•••.982.247-••',
       'emergency_contact': {'name': contato['name'], 'phone': '+5512998765432'},
       'travel_mode': enviado['travel_mode'],
@@ -203,7 +202,8 @@ void main() {
     );
     final guardado = Perfil.lerGuardado(cofre.valores[Sessao.chaveDoPerfil]!);
     expect(guardado?.nomeCompleto, 'Ana Paula Ribeiro');
-    expect(guardado?.cpf, '52998224725');
+    expect(guardado?.cpfMascarado, '•••.982.247-••');
+    expect(cofre.valores[Sessao.chaveDoPerfil], isNot(contains('52998')));
     expect(guardado?.modo, ModoDeViagem.deBike);
     expect(guardado?.contatoCelular, '+5512998765432');
   });

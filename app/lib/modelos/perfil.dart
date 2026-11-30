@@ -53,12 +53,13 @@ class DadosDoCadastro {
 /// dele. O app guarda uma cópia para mostrar o Perfil sem internet e para o
 /// SOS ter o contato (seção 4.4 da especificação do cadastro).
 ///
-/// Tem CPF e celulares: o [toString] não mostra nenhum dado da pessoa.
+/// Do CPF, só a forma mascarada: a API não devolve o inteiro (decisão
+/// 0021). Tem nome e celulares: o [toString] não mostra nenhum dado da
+/// pessoa.
 class Perfil {
   const Perfil({
     required this.contaId,
     required this.nomeCompleto,
-    required this.cpf,
     required this.cpfMascarado,
     required this.contatoNome,
     required this.contatoCelular,
@@ -67,9 +68,6 @@ class Perfil {
 
   final String contaId;
   final String nomeCompleto;
-
-  /// Os 11 números, sem pontuação.
-  final String cpf;
 
   /// "•••.982.247-••".
   final String cpfMascarado;
@@ -89,14 +87,12 @@ class Perfil {
     if (contato is! Json) return null;
     final contaId = conta['id'];
     final nome = perfil['full_name'];
-    final cpf = perfil['cpf'];
     final cpfMascarado = perfil['cpf_masked'];
     final contatoNome = contato['name'];
     final contatoCelular = contato['phone'];
     final modo = ModoDeViagem.ler(perfil['travel_mode']);
     if (contaId is! String ||
         nome is! String ||
-        cpf is! String ||
         cpfMascarado is! String ||
         contatoNome is! String ||
         contatoCelular is! String ||
@@ -106,7 +102,6 @@ class Perfil {
     return Perfil(
       contaId: contaId,
       nomeCompleto: nome,
-      cpf: cpf,
       cpfMascarado: cpfMascarado,
       contatoNome: contatoNome,
       contatoCelular: contatoCelular,
@@ -130,7 +125,6 @@ class Perfil {
     'account': {'id': contaId},
     'profile': {
       'full_name': nomeCompleto,
-      'cpf': cpf,
       'cpf_masked': cpfMascarado,
       'emergency_contact': {'name': contatoNome, 'phone': contatoCelular},
       'travel_mode': modo.valorNaApi,

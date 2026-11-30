@@ -2,7 +2,7 @@
 // CPF fica guardado.
 //
 // Especificação: docs/cadastro/README.md. O CPF inteiro nunca vai para o log
-// nem para o banco em texto (decisão 0019).
+// nem para o banco em texto, e não sai da API (decisão 0021).
 package profile
 
 import (
@@ -37,12 +37,13 @@ type Input struct {
 	TravelMode       TravelMode
 }
 
-// Profile é o perfil como volta para o dono da conta, com o CPF inteiro.
-// Nenhuma outra resposta da API pode usar este tipo (decisão 0019).
+// Profile é o perfil como volta para o dono da conta. Do CPF, só a forma
+// mascarada: o inteiro não sai da API (decisão 0021).
 type Profile struct {
-	// Input é o cadastro já normalizado.
-	Input
-	CPFMasked string
+	FullName         string
+	CPFMasked        string
+	EmergencyContact Contact
+	TravelMode       TravelMode
 	// UpdatedAt é a hora da última gravação, pelo relógio do banco.
 	UpdatedAt time.Time
 }
@@ -52,7 +53,7 @@ type Stored struct {
 	FullName string
 	// CPFEncrypted é o que CPFCipher.Encrypt devolveu para a conta.
 	CPFEncrypted []byte
-	// CPFMasked é o que o painel vê.
+	// CPFMasked é a única forma do CPF que sai da API.
 	CPFMasked        string
 	EmergencyContact Contact
 	TravelMode       TravelMode
