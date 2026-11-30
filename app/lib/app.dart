@@ -29,13 +29,23 @@ class RotaDaLuzApp extends StatefulWidget {
 }
 
 class _RotaDaLuzAppState extends State<RotaDaLuzApp> {
-  late final bool _criouApi = widget.api == null;
-  late final ClienteApi _api = widget.api ?? ClienteApi();
-  late final VerificacaoApi _verificacao = VerificacaoApi(_api);
-  late final GoRouter _roteador = criarRoteador(
-    localInicial: widget.localInicial,
-    verificacao: _verificacao,
-  );
+  late final ClienteApi _api;
+
+  /// Se o [_api] foi criado aqui, e por isso é fechado aqui.
+  late final bool _criouApi;
+  late final GoRouter _roteador;
+
+  @override
+  void initState() {
+    super.initState();
+    final api = widget.api;
+    _criouApi = api == null;
+    _api = api ?? ClienteApi();
+    _roteador = criarRoteador(
+      localInicial: widget.localInicial,
+      verificacao: VerificacaoApi(_api),
+    );
+  }
 
   @override
   void dispose() {
