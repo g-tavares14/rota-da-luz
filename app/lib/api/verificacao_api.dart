@@ -1,3 +1,4 @@
+import '../sessao/credenciais.dart';
 import 'cliente_api.dart';
 import 'falha_da_api.dart';
 
@@ -90,7 +91,9 @@ class VerificacaoEnviada {
       valor is String ? DateTime.tryParse(valor) : null;
 }
 
-/// Pedidos de verificação por código na API (`POST /v1/verifications`).
+/// Pedidos de verificação por código na API: pedir o código
+/// (`POST /v1/verifications`) e confirmar
+/// (`POST /v1/verifications/{id}/confirmation`).
 class VerificacaoApi {
   VerificacaoApi(this._api);
 
@@ -114,5 +117,23 @@ class VerificacaoApi {
       throw const SemResposta(MotivoSemResposta.respostaEstranha);
     }
     return enviada;
+  }
+
+  /// Confere o [codigo] da verificação [verificacaoId]. Certo, a API abre a
+  /// sessão do app e devolve as [Credenciais]. Errado, vencido ou bloqueado
+  /// vira [ErroDaApi] (seção 5 da especificação da verificação).
+  Future<Credenciais> confirmarCodigo({
+    required String verificacaoId,
+    required String codigo,
+  }) async {
+    final resposta = await _api.post(
+      '/v1/verifications/${Uri.encodeComponent(verificacaoId)}/confirmation',
+      corpo: {'code': codigo},
+    );
+    final credenciais = Credenciais.ler(resposta);
+    if (credenciais == null) {
+      throw const SemResposta(MotivoSemResposta.respostaEstranha);
+    }
+    return credenciais;
   }
 }

@@ -179,4 +179,112 @@ void main() {
       expect(enviada.esperaParaReenviar(agora: depois), Duration.zero);
     });
   });
+
+  group('VerificacaoApi.confirmarCodigo', () {
+    test('manda o código para a verificação e lê os tokens', () async {
+      http.Request? recebido;
+      final api = criarApi((pedido) async {
+        recebido = pedido;
+        return http.Response(
+          jsonEncode({
+            'access_token': 'rdl_at_acesso',
+            'access_expires_at': '2027-03-10T10:01:00Z',
+            'refresh_token': 'rdl_rt_renovacao',
+            'refresh_expires_at': '2027-06-08T09:01:00Z',
+            'account': {'id': '5f1c', 'profile_complete': false},
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final credenciais = await api.confirmarCodigo(
+        verificacaoId: '0b8e7c1e-4d3a-4f6b-9a2c-1d2e3f4a5b6c',
+        codigo: '123456',
+      );
+
+      expect(recebido?.method, 'POST');
+      expect(
+        recebido?.url.path,
+        '/v1/verifications/0b8e7c1e-4d3a-4f6b-9a2c-1d2e3f4a5b6c/confirmation',
+      );
+      expect(jsonDecode(recebido!.body), {'code': '123456'});
+      expect(credenciais.tokenDeAcesso, 'rdl_at_acesso');
+      expect(credenciais.acessoVenceEm, DateTime.utc(2027, 3, 10, 10, 1));
+      expect(credenciais.tokenDeRenovacao, 'rdl_rt_renovacao');
+      expect(credenciais.renovacaoVenceEm, DateTime.utc(2027, 6, 8, 9, 1));
+      expect(credenciais.contaId, '5f1c');
+      expect(credenciais.cadastroCompleto, isFalse);
+    });
+
+    test('um id estranho não muda o caminho do pedido', () async {
+      Uri? url;
+      final api = criarApi((pedido) async {
+        url = pedido.url;
+        return http.Response(
+          jsonEncode({
+            'error': 'verification_not_found',
+            'message': 'Peça um novo código.',
+          }),
+          404,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      await expectLater(
+        api.confirmarCodigo(verificacaoId: '../me', codigo: '123456'),
+        throwsA(isA<ErroDaApi>()),
+      );
+      expect(url?.pathSegments, [
+        'v1',
+        'verifications',
+        '../me',
+        'confirmation',
+      ]);
+    });
+
+    test('código errado vira ErroDaApi com as tentativas que restam', () async {
+      final api = criarApi(
+        (_) async => http.Response(
+          jsonEncode({
+            'error': 'wrong_code',
+            'message': 'Código errado. Você ainda tem 3 tentativas.',
+            'attempts_remaining': 3,
+          }),
+          422,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+
+      await expectLater(
+        api.confirmarCodigo(verificacaoId: '1', codigo: '000000'),
+        throwsA(
+          isA<ErroDaApi>()
+              .having((e) => e.codigo, 'codigo', 'wrong_code')
+              .having((e) => e.tentativasRestantes, 'tentativas', 3),
+        ),
+      );
+    });
+
+    test('resposta 200 sem os tokens vira SemResposta', () async {
+      final api = criarApi(
+        (_) async => http.Response(
+          jsonEncode({'access_token': 'rdl_at_x'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+
+      await expectLater(
+        api.confirmarCodigo(verificacaoId: '1', codigo: '123456'),
+        throwsA(
+          isA<SemResposta>().having(
+            (e) => e.motivo,
+            'motivo',
+            MotivoSemResposta.respostaEstranha,
+          ),
+        ),
+      );
+    });
+  });
 }

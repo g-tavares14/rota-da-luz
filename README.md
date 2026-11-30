@@ -48,6 +48,7 @@ app/lib/
   main.dart                ponto de entrada
   app.dart                 tema, idioma (pt-BR) e navegação
   api/                     endereço da API, cliente HTTP e erros
+  sessao/                  tokens da sessão e o cofre do celular
   tema/                    tokens de design: cores, fontes e medidas
   navegacao/               rotas (go_router) e barra de abas com o SOS
   componentes/             peças reutilizáveis
@@ -90,9 +91,8 @@ app/lib/
 Cada aba guarda o próprio histórico. "Começar" e "Já tenho conta" levam à
 mesma tela de entrar (não tem senha, o código chega por SMS ou e-mail).
 
-Provisório até as próximas entregas: a tela "Digite o código" ainda não
-confere o código na API (qualquer código completo segue para o cadastro), e
-"Continuar" no cadastro ainda não salva o perfil.
+Provisório até as próximas entregas: "Continuar" no cadastro ainda não salva
+o perfil.
 
 SOS só visual por enquanto: segurar o botão abre "Alerta enviado", mas nada é
 enviado; os números 193, 192 e 190 mostram um aviso em vez de ligar; nome,
@@ -109,7 +109,9 @@ nas próximas entregas.
 
 O `ClienteApi` (`app/lib/api/cliente_api.dart`) faz os pedidos em JSON. A tela
 Entrar já usa o cliente (via `VerificacaoApi`) para pedir o código em
-`POST /v1/verifications`; as outras telas entram nas próximas entregas. Tudo o
+`POST /v1/verifications`, e a tela do código para confirmar em
+`POST /v1/verifications/{id}/confirmation`; as outras telas entram nas
+próximas entregas. Tudo o
 que dá errado vira uma `FalhaDaApi`, com a `mensagem` pronta para a tela:
 
 - `ErroDaApi`: a API respondeu `{"error": "...", "message": "..."}`. O app
@@ -120,6 +122,20 @@ que dá errado vira uma `FalhaDaApi`, com a `mensagem` pronta para a tela:
 `passageira` diz se vale tentar de novo depois: sem resposta ou `5xx`. Uma
 falha passageira nunca apaga dados nem tira a pessoa da conta
 ([decisão 0013](docs/decisoes/0013-sem-internet-nao-derruba-a-sessao.md)).
+
+### Sessão
+
+O código certo abre a sessão: a API devolve o par de tokens e o app guarda
+em `app/lib/sessao/` ([especificação da sessão](docs/sessao/README.md)).
+
+- `Sessao` sabe se há alguém dentro e avisa o roteador quando isso muda.
+  Quem já entrou não vê Boas-vindas, Entrar nem o código: vai para o
+  cadastro, se a conta ainda não passou por ele, ou para o Caminho. Assim o
+  app reabre logado.
+- `Cofre` guarda os tokens. No celular é o `CofreSeguro`
+  (`flutter_secure_storage`: Keychain no iOS, Keystore no Android); nos
+  testes, o `CofreNaMemoria`. O `main.dart` lê o cofre antes da primeira tela.
+- Os tokens nunca vão para o log.
 
 ## Painel web da associação
 

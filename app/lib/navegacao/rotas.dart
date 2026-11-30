@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/verificacao_api.dart';
 import '../dados/caminhada_exemplo.dart';
+import '../sessao/sessao.dart';
 import '../telas/abas/tela_caminho.dart';
 import '../telas/abas/tela_carimbos.dart';
 import '../telas/abas/tela_mapa.dart';
@@ -78,19 +79,36 @@ abstract final class Rotas {
   static const tudoBem = '/tudo-bem';
 }
 
+/// Telas de quem ainda não entrou. Com a sessão aberta, o roteador leva
+/// para a primeira tela de dentro ([telaDeQuemEntrou]).
+const _telasDeEntrada = {Rotas.boasVindas, Rotas.entrar, Rotas.codigo};
+
+/// Onde fica quem está com a sessão aberta: o cadastro, se a conta ainda
+/// não passou por ele, ou o Caminho.
+String telaDeQuemEntrou(Sessao sessao) =>
+    sessao.cadastroCompleto ? Rotas.caminho : Rotas.cadastro;
+
 /// Cria o roteador do app.
 ///
-/// Por enquanto o app sempre abre na tela de boas-vindas. Quando o cadastro
-/// salvar o perfil, um `redirect` aqui manda quem já tem conta direto para
-/// [Rotas.caminho].
+/// Segue a [sessao]: quem já entrou não vê as telas de entrada. Assim o app
+/// reabre logado, e o código certo leva ao cadastro (conta nova) ou ao
+/// Caminho (conta antiga).
 GoRouter criarRoteador({
   String localInicial = Rotas.boasVindas,
   required VerificacaoApi verificacao,
+  required Sessao sessao,
 }) {
   final chaveRaiz = GlobalKey<NavigatorState>(debugLabel: 'raiz');
   return GoRouter(
     navigatorKey: chaveRaiz,
     initialLocation: localInicial,
+    refreshListenable: sessao,
+    redirect: (context, state) {
+      if (sessao.aberta && _telasDeEntrada.contains(state.matchedLocation)) {
+        return telaDeQuemEntrou(sessao);
+      }
+      return null;
+    },
     routes: [
       GoRoute(
         path: Rotas.boasVindas,
@@ -114,6 +132,14 @@ GoRouter criarRoteador({
               porEmail: extra.enviada.canal == CanalDeVerificacao.email,
               esperaParaReenviar: extra.espera,
               reenviar: extra.reenviar,
+              verificacaoId: extra.enviada.id,
+              confirmar: (verificacaoId, codigo) async {
+                final credenciais = await verificacao.confirmarCodigo(
+                  verificacaoId: verificacaoId,
+                  codigo: codigo,
+                );
+                await sessao.abrir(credenciais);
+              },
             );
           }
           final parametros = state.uri.queryParameters;

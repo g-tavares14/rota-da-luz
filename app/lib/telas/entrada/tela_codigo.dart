@@ -28,12 +28,21 @@ class PedidoDeCodigo {
   final Future<VerificacaoEnviada> Function() reenviar;
 }
 
+/// Confere o [codigo] da verificação [verificacaoId] na API e abre a sessão.
+typedef ConfirmarCodigo = Future<void> Function(
+  String verificacaoId,
+  String codigo,
+);
+
 /// "Digite o código": confere o código de 6 números que chegou por SMS
 /// (ou por e-mail).
 ///
-/// O "Reenviar código" pede outro código na API quando a tela recebe
-/// [reenviar]. A confirmação ainda não fala com a API (F1.8): qualquer
-/// código completo segue para o cadastro.
+/// "Confirmar" chama [confirmar]; com o código certo a sessão abre e o
+/// roteador leva ao cadastro (conta nova) ou ao Caminho. "Reenviar código"
+/// chama [reenviar], e o código novo passa a ser o conferido.
+///
+/// Sem [confirmar] (telas de exemplo, abertas por [Rotas.codigoPara]),
+/// qualquer código completo segue para o cadastro sem falar com a API.
 class TelaCodigo extends StatefulWidget {
   const TelaCodigo({
     super.key,
@@ -41,6 +50,8 @@ class TelaCodigo extends StatefulWidget {
     this.porEmail = false,
     this.esperaParaReenviar = intervaloDeReenvio,
     this.reenviar,
+    this.verificacaoId,
+    this.confirmar,
   });
 
   /// Para onde o código foi, como a API devolveu (`masked_destination`):
@@ -52,6 +63,11 @@ class TelaCodigo extends StatefulWidget {
   /// Pede outro código na API. Sem ele (telas de exemplo), o reenvio só
   /// recomeça a contagem.
   final Future<VerificacaoEnviada> Function()? reenviar;
+
+  /// A verificação do código que foi enviado (`id` da API).
+  final String? verificacaoId;
+
+  final ConfirmarCodigo? confirmar;
 
   static const tamanhoDoCodigo = 6;
 
@@ -69,6 +85,21 @@ class _TelaCodigoState extends State<TelaCodigo> {
   int _rodadaDoReenvio = 0;
   bool _reenviando = false;
 
+  /// A verificação conferida em "Confirmar". Muda a cada reenvio: o código
+  /// anterior deixa de valer.
+  late String? _verificacaoId = widget.verificacaoId;
+  bool _confirmando = false;
+
+  /// Erros da confirmação em que o código não serve mais: a tela limpa as
+  /// caixas e libera o "Reenviar código" na hora (seção 6 da especificação
+  /// da verificação).
+  static const _pedemOutroCodigo = {
+    'code_expired',
+    'code_blocked',
+    'code_used',
+    'verification_not_found',
+  };
+
   @override
   void dispose() {
     _codigo.dispose();
@@ -77,7 +108,8 @@ class _TelaCodigoState extends State<TelaCodigo> {
 
   String get _meio => widget.porEmail ? 'e-mail' : 'SMS';
 
-  void _confirmar() {
+  Future<void> _confirmar() async {
+    if (_confirmando) return;
     final digitos = _codigo.text.length;
     setState(() {
       _erro = switch (digitos) {
@@ -88,10 +120,35 @@ class _TelaCodigoState extends State<TelaCodigo> {
       };
     });
     if (_erro != null) return;
-    // Provisório: ainda não há servidor para conferir o código. Qualquer
-    // código completo segue para o cadastro. Troca no lugar desta tela para
-    // o "voltar" do cadastro não cair de novo no código.
-    context.pushReplacement(Rotas.cadastro);
+
+    final confirmar = widget.confirmar;
+    final verificacaoId = _verificacaoId;
+    if (confirmar == null || verificacaoId == null) {
+      // Tela de exemplo, sem API. Troca no lugar desta tela para o "voltar"
+      // do cadastro não cair de novo no código.
+      context.pushReplacement(Rotas.cadastro);
+      return;
+    }
+
+    setState(() => _confirmando = true);
+    try {
+      // Certo: a sessão abre e o roteador tira esta tela da frente.
+      await confirmar(verificacaoId, _codigo.text);
+    } on FalhaDaApi catch (falha) {
+      if (!mounted) return;
+      final pedirOutro =
+          falha is ErroDaApi && _pedemOutroCodigo.contains(falha.codigo);
+      setState(() {
+        _erro = falha.mensagem;
+        if (pedirOutro) {
+          _codigo.clear();
+          _espera = Duration.zero;
+          _rodadaDoReenvio++;
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _confirmando = false);
+    }
   }
 
   void _aoMudar(String _) {
@@ -110,6 +167,7 @@ class _TelaCodigoState extends State<TelaCodigo> {
     try {
       final enviada = await reenviar();
       if (!mounted) return;
+      _verificacaoId = enviada.id;
       _recomecarContagem(enviada.esperaParaReenviar());
       _avisar('Enviamos um novo código para ${widget.destino}.');
     } on FalhaDaApi catch (falha) {
@@ -198,7 +256,10 @@ class _TelaCodigoState extends State<TelaCodigo> {
         ),
       ],
       rodape: [
-        FilledButton(onPressed: _confirmar, child: const Text('Confirmar')),
+        FilledButton(
+          onPressed: _confirmando ? null : _confirmar,
+          child: Text(_confirmando ? 'Confirmando...' : 'Confirmar'),
+        ),
       ],
     );
   }

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,10 @@ import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/campo_de_codigo.dart';
 import 'package:rota_da_luz/componentes/reenvio_de_codigo.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
+import 'package:rota_da_luz/sessao/cofre.dart';
+import 'package:rota_da_luz/sessao/credenciais.dart';
+import 'package:rota_da_luz/sessao/sessao.dart';
+import 'package:rota_da_luz/telas/abas/tela_caminho.dart';
 import 'package:rota_da_luz/telas/entrada/tela_cadastro.dart';
 import 'package:rota_da_luz/telas/entrada/tela_codigo.dart';
 import 'package:rota_da_luz/telas/entrada/tela_entrar.dart';
@@ -257,6 +263,149 @@ void main() {
       });
     });
 
+    group('Confirmar na API', () {
+      Future<void> abrirComConfirmar(
+        WidgetTester tester,
+        ConfirmarCodigo confirmar, {
+        Future<VerificacaoEnviada> Function()? reenviar,
+      }) => abrirTela(
+        tester,
+        TelaCodigo(
+          destino: '(12) 9****-4567',
+          verificacaoId: 'primeira',
+          confirmar: confirmar,
+          reenviar: reenviar,
+        ),
+      );
+
+      testWidgets('manda a verificação e o código e espera a resposta', (
+        tester,
+      ) async {
+        final resposta = Completer<void>();
+        final recebidos = <(String, String)>[];
+        await abrirComConfirmar(tester, (id, codigo) {
+          recebidos.add((id, codigo));
+          return resposta.future;
+        });
+
+        await tester.enterText(campo, '481952');
+        await tester.tap(find.text('Confirmar'));
+        await tester.pump();
+        expect(recebidos, [('primeira', '481952')]);
+        expect(find.text('Confirmando...'), findsOneWidget);
+
+        // Outro toque enquanto espera não manda de novo.
+        await tester.tap(find.text('Confirmando...'));
+        await tester.pump();
+        expect(recebidos, hasLength(1));
+
+        resposta.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Confirmar'), findsOneWidget);
+      });
+
+      testWidgets('código errado mostra a mensagem da API no campo', (
+        tester,
+      ) async {
+        await abrirComConfirmar(
+          tester,
+          (_, _) async => throw const ErroDaApi(
+            status: 422,
+            codigo: 'wrong_code',
+            mensagem: 'Código errado. Você ainda tem 3 tentativas.',
+            tentativasRestantes: 3,
+          ),
+        );
+
+        await tester.enterText(campo, '481952');
+        await tocar(tester, find.text('Confirmar'));
+        expect(
+          find.text('Código errado. Você ainda tem 3 tentativas.'),
+          findsOneWidget,
+        );
+        expect(caixa(tester, 0).comErro, isTrue);
+        // O código fica para a pessoa corrigir só o número errado.
+        expect(caixa(tester, 5).digito, '2');
+        // O reenvio continua esperando a contagem.
+        expect(find.text('Reenviar código'), findsNothing);
+      });
+
+      for (final (codigo, mensagem) in [
+        ('code_expired', 'Este código venceu. Peça um novo.'),
+        ('code_blocked', 'Você errou 5 vezes. Peça um novo código.'),
+        ('code_used', 'Este código já foi usado. Peça um novo.'),
+        ('verification_not_found', 'Peça um novo código.'),
+      ]) {
+        testWidgets('$codigo limpa as caixas e libera o reenvio na hora', (
+          tester,
+        ) async {
+          await abrirComConfirmar(
+            tester,
+            (_, _) async => throw ErroDaApi(
+              status: codigo == 'verification_not_found' ? 404 : 410,
+              codigo: codigo,
+              mensagem: mensagem,
+            ),
+          );
+
+          await tester.enterText(campo, '481952');
+          await tocar(tester, find.text('Confirmar'));
+          expect(find.text(mensagem), findsOneWidget);
+          expect(caixa(tester, 0).digito, isNull);
+          expect(find.text('Reenviar código'), findsOneWidget);
+        });
+      }
+
+      testWidgets('sem internet avisa e deixa tentar de novo', (tester) async {
+        var tentativas = 0;
+        await abrirComConfirmar(tester, (_, _) async {
+          tentativas++;
+          throw const SemResposta(MotivoSemResposta.semConexao);
+        });
+
+        await tester.enterText(campo, '481952');
+        await tocar(tester, find.text('Confirmar'));
+        expect(
+          find.text('Sem internet agora. Tente de novo quando tiver sinal.'),
+          findsOneWidget,
+        );
+        expect(caixa(tester, 0).digito, '4');
+
+        await tocar(tester, find.text('Confirmar'));
+        expect(tentativas, 2);
+      });
+
+      testWidgets('depois do reenvio confere a verificação nova', (
+        tester,
+      ) async {
+        final ids = <String>[];
+        await abrirTela(
+          tester,
+          TelaCodigo(
+            destino: '(12) 9****-4567',
+            esperaParaReenviar: Duration.zero,
+            verificacaoId: 'primeira',
+            confirmar: (id, _) async => ids.add(id),
+            reenviar: () async => VerificacaoEnviada(
+              id: 'segunda',
+              canal: CanalDeVerificacao.sms,
+              destinoMascarado: '(12) 9****-4567',
+              expiraEm: DateTime.now().add(const Duration(minutes: 10)),
+              reenviarEm: DateTime.now().add(const Duration(seconds: 60)),
+            ),
+          ),
+        );
+
+        await tocar(tester, find.text('Reenviar código'));
+        // Espera o aviso "Enviamos um novo código" sair da frente do botão.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await tester.enterText(campo, '481952');
+        await tocar(tester, find.text('Confirmar'));
+        expect(ids, ['segunda']);
+      });
+    });
+
     testWidgets('a paleta Noite também monta a tela', (tester) async {
       usarTelaDeReferencia(tester);
       await tester.pumpWidget(
@@ -346,6 +495,210 @@ void main() {
         find.text('Enviamos 6 números por e-mail para a***@email.com.'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('Entrar → código → dentro do app', () {
+    const verificacaoId = '0b8e7c1e-4d3a-4f6b-9a2c-1d2e3f4a5b6c';
+
+    /// API que envia o código e aceita "481952" para uma conta nova ou
+    /// antiga.
+    ClienteApi apiDaEntrada({required bool cadastroCompleto}) {
+      final cliente = ClienteApi(
+        endereco: Uri.parse('http://teste.local'),
+        clienteHttp: MockClient((pedido) async {
+          final agora = DateTime.now().toUtc();
+          final Map<String, Object?> corpo;
+          final int status;
+          if (pedido.url.path == '/v1/verifications') {
+            status = 201;
+            corpo = {
+              'id': verificacaoId,
+              'channel': 'sms',
+              'masked_destination': '(12) 9****-4567',
+              'expires_at': agora
+                  .add(const Duration(minutes: 10))
+                  .toIso8601String(),
+              'resend_at': agora
+                  .add(const Duration(seconds: 60))
+                  .toIso8601String(),
+            };
+          } else if (pedido.url.path ==
+                  '/v1/verifications/$verificacaoId/confirmation' &&
+              (jsonDecode(pedido.body) as Map<String, Object?>)['code'] ==
+                  '481952') {
+            status = 200;
+            corpo = {
+              'access_token': 'rdl_at_acesso',
+              'access_expires_at': agora
+                  .add(const Duration(hours: 1))
+                  .toIso8601String(),
+              'refresh_token': 'rdl_rt_renovacao',
+              'refresh_expires_at': agora
+                  .add(const Duration(days: 90))
+                  .toIso8601String(),
+              'account': {'id': '5f1c', 'profile_complete': cadastroCompleto},
+            };
+          } else {
+            status = 422;
+            corpo = {
+              'error': 'wrong_code',
+              'message': 'Código errado. Você ainda tem 4 tentativas.',
+              'attempts_remaining': 4,
+            };
+          }
+          return http.Response(
+            jsonEncode(corpo),
+            status,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+      addTearDown(cliente.fechar);
+      return cliente;
+    }
+
+    Future<void> entrar(
+      WidgetTester tester,
+      Sessao sessao, {
+      required bool cadastroCompleto,
+    }) async {
+      usarTelaDeReferencia(tester);
+      await tester.pumpWidget(
+        RotaDaLuzApp(
+          localInicial: Rotas.entrar,
+          api: apiDaEntrada(cadastroCompleto: cadastroCompleto),
+          sessao: sessao,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('campo-celular')),
+        '12991234567',
+      );
+      await tocar(tester, find.text('Receber código por SMS'));
+      await tester.enterText(campo, '481952');
+      await tocar(tester, find.text('Confirmar'));
+    }
+
+    /// Fecha o app e abre de novo, lendo a sessão do mesmo cofre.
+    Future<void> reabrir(WidgetTester tester, Cofre cofre) async {
+      await tester.pumpWidget(const SizedBox());
+      final sessao = await Sessao.carregar(cofre);
+      addTearDown(sessao.dispose);
+      await tester.pumpWidget(RotaDaLuzApp(sessao: sessao));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('conta nova vai para o cadastro e os tokens ficam no cofre', (
+      tester,
+    ) async {
+      final cofre = CofreNaMemoria();
+      final sessao = Sessao(cofre: cofre);
+      addTearDown(sessao.dispose);
+
+      await entrar(tester, sessao, cadastroCompleto: false);
+
+      expect(find.byType(TelaCadastro), findsOneWidget);
+      expect(find.byType(TelaCodigo), findsNothing);
+      final guardadas = Credenciais.lerGuardadas(
+        cofre.valores[Sessao.chaveNoCofre]!,
+      );
+      expect(guardadas?.tokenDeAcesso, 'rdl_at_acesso');
+      expect(guardadas?.tokenDeRenovacao, 'rdl_rt_renovacao');
+      expect(guardadas?.contaId, '5f1c');
+
+      // Voltar do cadastro não cai de novo no código nem em Entrar.
+      expect(
+        GoRouter.of(tester.element(find.byType(TelaCadastro))).canPop(),
+        isFalse,
+      );
+    });
+
+    testWidgets('conta antiga vai direto ao Caminho', (tester) async {
+      final sessao = Sessao(cofre: CofreNaMemoria());
+      addTearDown(sessao.dispose);
+
+      await entrar(tester, sessao, cadastroCompleto: true);
+
+      expect(find.byType(TelaCaminho), findsOneWidget);
+    });
+
+    testWidgets('código errado fica na tela e não abre a sessão', (
+      tester,
+    ) async {
+      final sessao = Sessao(cofre: CofreNaMemoria());
+      addTearDown(sessao.dispose);
+      usarTelaDeReferencia(tester);
+      await tester.pumpWidget(
+        RotaDaLuzApp(
+          localInicial: Rotas.entrar,
+          api: apiDaEntrada(cadastroCompleto: true),
+          sessao: sessao,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('campo-celular')),
+        '12991234567',
+      );
+      await tocar(tester, find.text('Receber código por SMS'));
+      await tester.enterText(campo, '000000');
+      await tocar(tester, find.text('Confirmar'));
+
+      expect(find.byType(TelaCodigo), findsOneWidget);
+      expect(
+        find.text('Código errado. Você ainda tem 4 tentativas.'),
+        findsOneWidget,
+      );
+      expect(sessao.aberta, isFalse);
+    });
+
+    testWidgets('fecha o app e reabre logado no Caminho', (tester) async {
+      final cofre = CofreNaMemoria();
+      final sessao = Sessao(cofre: cofre);
+      addTearDown(sessao.dispose);
+      await entrar(tester, sessao, cadastroCompleto: true);
+
+      await reabrir(tester, cofre);
+
+      expect(find.byType(TelaCaminho), findsOneWidget);
+    });
+
+    testWidgets('quem fechou antes do cadastro reabre no cadastro', (
+      tester,
+    ) async {
+      final cofre = CofreNaMemoria();
+      final sessao = Sessao(cofre: cofre);
+      addTearDown(sessao.dispose);
+      await entrar(tester, sessao, cadastroCompleto: false);
+
+      await reabrir(tester, cofre);
+
+      expect(find.byType(TelaCadastro), findsOneWidget);
+    });
+
+    testWidgets('com a sessão aberta, Entrar leva para dentro', (tester) async {
+      final sessao = Sessao(cofre: CofreNaMemoria());
+      addTearDown(sessao.dispose);
+      await sessao.abrir(
+        Credenciais(
+          tokenDeAcesso: 'rdl_at_acesso',
+          acessoVenceEm: DateTime.now().add(const Duration(hours: 1)),
+          tokenDeRenovacao: 'rdl_rt_renovacao',
+          renovacaoVenceEm: DateTime.now().add(const Duration(days: 90)),
+          contaId: '5f1c',
+          cadastroCompleto: true,
+        ),
+      );
+      usarTelaDeReferencia(tester);
+      await tester.pumpWidget(
+        RotaDaLuzApp(localInicial: Rotas.entrar, sessao: sessao),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TelaEntrar), findsNothing);
+      expect(find.byType(TelaCaminho), findsOneWidget);
     });
   });
 

@@ -10,8 +10,11 @@ abre a sessão do app ([docs/sessao](../sessao/README.md)). No app, a tela
 `POST /v1/verifications`, mostra os erros da API e abre "Digite o código" com
 o destino mascarado e o relógio de reenvio. Lá, "Reenviar código" pede outro
 código na API. Quem volta para Entrar e pede de novo para o mesmo destino
-antes de 60 s cai de novo em "Digite o código", com o código já enviado. A
-confirmação em `app/lib/telas/entrada/tela_codigo.dart` entra na F1.8.
+antes de 60 s cai de novo em "Digite o código", com o código já enviado.
+"Confirmar" chama `POST /v1/verifications/{id}/confirmation`, mostra os erros
+da API no campo e, com o código certo, abre a sessão
+([docs/sessao](../sessao/README.md)); depois de um reenvio, a tela confere o
+código novo.
 
 **Nomes na API:** este documento foi escrito com nomes em português, mas na
 `api/` rotas, campos do JSON, valores e variáveis de ambiente ficam em inglês
@@ -412,7 +415,11 @@ A tela já tem quase tudo. Quando a API existir:
 - "Confirmar" chama a confirmação e mostra o erro da API no mesmo lugar das
   mensagens de hoje (`CampoDeCodigo.erro`, anel laranja e ícone).
 - Com `codigo_expirado` ou `codigo_bloqueado`, a tela limpa as caixas e deixa
-  o "Reenviar código" disponível na hora, sem esperar os 60 s.
+  o "Reenviar código" disponível na hora, sem esperar os 60 s. Na
+  implementação, `codigo_usado` e `verificacao_nao_encontrada` fazem o mesmo:
+  nos quatro casos o código digitado não serve mais. Com `codigo_incorreto`
+  ou sem resposta, o código fica nas caixas para a pessoa corrigir ou tentar
+  de novo.
 - Com `falha_no_envio` na tela Entrar, a mensagem sugere o e-mail; o botão
   "Prefiro usar e-mail" já existe.
 - Sugestão de design (não decidida): mostrar "O código vale por 10 minutos."
