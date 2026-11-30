@@ -30,6 +30,16 @@ class Credenciais {
   /// Se a conta já passou pelo cadastro (`profile_complete`).
   final bool cadastroCompleto;
 
+  /// As mesmas credenciais, com o cadastro feito.
+  Credenciais comCadastroCompleto() => Credenciais(
+    tokenDeAcesso: tokenDeAcesso,
+    acessoVenceEm: acessoVenceEm,
+    tokenDeRenovacao: tokenDeRenovacao,
+    renovacaoVenceEm: renovacaoVenceEm,
+    contaId: contaId,
+    cadastroCompleto: true,
+  );
+
   /// Lê a resposta da API. Devolve `null` se faltar algum campo ou vier
   /// errado.
   static Credenciais? ler(Json corpo) {
