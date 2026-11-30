@@ -105,6 +105,19 @@ gofmt -l .                           # lista arquivos fora do formato
 | `GET /v1/me`                               | devolve a conta dona do token, com o perfil (rota protegida)          |
 | `PUT /v1/me/profile`                       | salva o perfil e completa a conta (rota protegida)                    |
 
+### Prazos e sobrecarga
+
+Cada instância atende até 512 pedidos `/v1` ao mesmo tempo. Com tudo ocupado,
+a API responde na hora, sem fila:
+
+```json
+{ "error": "overloaded", "message": "Muita gente usando agora. Tentamos de novo daqui a pouco." }
+```
+
+com status `503` e `Retry-After: 5`. O `/health` fica fora desse limite. O
+pedido inteiro tem 15 s para chegar, a resposta 20 s para sair, a conexão
+parada fecha em 60 s e os cabeçalhos têm até 16 KiB.
+
 ### `POST /v1/verifications`
 
 ```json
