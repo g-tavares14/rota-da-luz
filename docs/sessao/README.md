@@ -273,9 +273,9 @@ Reenviar o código é chamar o passo 1 de novo. O painel guarda a senha só na
 memória da página enquanto a tela do código está aberta, e esquece ao
 confirmar ou sair dela.
 
-**Mudança no que já existe:** hoje `POST /v1/verifications` aceita
-`purpose = panel_login` de qualquer um. Com este passo a passo, essa rota
-passa a recusar `panel_login` (`400 invalid_request`): uma verificação do
+**Mudança no que já existe:** `POST /v1/verifications` aceitava
+`purpose = panel_login` de qualquer um. Desde a revisão de segurança de
+2026-11-30, essa rota recusa `panel_login` (`400 invalid_request`): uma verificação do
 painel só nasce depois da senha certa, e a confirmação dela só vale pela rota
 do painel. Sem isso, quem soubesse o celular de alguém da equipe pediria
 códigos para ele sem saber a senha. Da mesma forma, a confirmação do app
