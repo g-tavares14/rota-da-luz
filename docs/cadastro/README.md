@@ -167,7 +167,10 @@ regras; `200` volta ao Perfil. Editar também pede internet nesta versão.
 - O perfil fica no banco local do app (F3.1). O **CPF** fica
   no `flutter_secure_storage`, como os tokens (Keychain e Keystore), e não no
   banco local. Nada disso vai para o log. No Android, o `allowBackup="false"`
-  (decisão 0016) deixa tudo fora do backup.
+  (decisão 0016) e as regras de extração (`data_extraction_rules.xml`, Android
+  12 ou mais novo) deixam tudo fora do backup e da troca de aparelho.
+- No Android, a tela do cadastro, que mostra o CPF digitado, bloqueia a
+  captura de tela e a miniatura nos apps recentes (`TelaProtegida`).
 - **"Sair deste celular" apaga a cópia** junto com os tokens.
 - Quando a API diz que a sessão acabou (`401` na renovação), a cópia fica,
   como a fila de envio: o SOS continua com o contato. Se outra conta entrar
