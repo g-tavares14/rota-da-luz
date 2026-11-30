@@ -183,6 +183,11 @@ func TestLoadFromRejects(t *testing.T) {
 			"só para desenvolvimento",
 		},
 		{
+			"produção com banco remoto sem TLS",
+			map[string]string{"APP_ENV": "production", "CODE_SECRET": strongSecret, "CPF_KEY": testCPFKey, "DATABASE_URL": "postgres://u:p@db.example.com/rdl"},
+			"sslmode=verify-full",
+		},
+		{
 			"produção sem SMS_PROVIDER",
 			map[string]string{"APP_ENV": "production", "CODE_SECRET": strongSecret, "CPF_KEY": testCPFKey},
 			"SMS_PROVIDER",
@@ -207,5 +212,42 @@ func TestLoadFromRejects(t *testing.T) {
 				t.Errorf("erro = %q, esperava que falasse de %q", err, c.wantErr)
 			}
 		})
+	}
+}
+
+func TestCheckDatabaseTLS(t *testing.T) {
+	cases := []struct {
+		url    string
+		wantOK bool
+	}{
+		{"postgres://u:p@db.example.com/rdl?sslmode=verify-full", true},
+		{"host=db.example.com dbname=rdl sslmode=verify-full", true},
+		{"postgres://u:p@localhost/rdl?sslmode=disable", true},
+		{"postgres://u:p@127.0.0.1:5432/rdl", true},
+		{"postgres://u:p@[::1]:5432/rdl", true},
+		{"host=/cloudsql/projeto:regiao:banco dbname=rdl", true},
+		{"postgres://u:p@db.example.com/rdl", false}, // prefer: tenta sem TLS
+		{"postgres://u:p@db.example.com/rdl?sslmode=disable", false},
+		{"postgres://u:p@db.example.com/rdl?sslmode=require", false},
+		{"postgres://u:p@db.example.com/rdl?sslmode=verify-ca", false},
+		{"postgres://u:p@localhost,db.example.com/rdl", false},
+	}
+	for _, c := range cases {
+		t.Run(c.url, func(t *testing.T) {
+			err := checkDatabaseTLS(c.url)
+			if (err == nil) != c.wantOK {
+				t.Errorf("erro = %v, esperava aceitar = %v", err, c.wantOK)
+			}
+		})
+	}
+}
+
+func TestCheckDatabaseTLSHidesPassword(t *testing.T) {
+	err := checkDatabaseTLS("postgres://u:senha-secreta@db.example.com:porta/rdl")
+	if err == nil {
+		t.Fatal("esperava erro")
+	}
+	if strings.Contains(err.Error(), "senha-secreta") {
+		t.Errorf("o erro mostra a senha: %q", err)
 	}
 }
