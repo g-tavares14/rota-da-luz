@@ -88,33 +88,31 @@ func writeSession(w http.ResponseWriter, log *slog.Logger, issued session.Issued
 	})
 }
 
+var confirmCodeErrors = []mappedError{
+	{verification.ErrInvalidCode, http.StatusUnprocessableEntity, "invalid_code", msgInvalidCode},
+	{verification.ErrCodeExpired, http.StatusGone, "code_expired", msgCodeExpired},
+	{verification.ErrCodeBlocked, http.StatusGone, "code_blocked", msgCodeBlocked},
+	{verification.ErrCodeReplaced, http.StatusGone, "code_replaced", msgCodeReplaced},
+	{verification.ErrCodeUsed, http.StatusGone, "code_used", msgCodeUsed},
+	{verification.ErrVerificationNotFound, http.StatusNotFound, "verification_not_found", msgVerificationNotFound},
+}
+
 // writeConfirmCodeError traduz os erros da confirmação para HTTP.
 func writeConfirmCodeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
 	var wrong *verification.WrongCodeError
-	switch {
-	case errors.As(err, &wrong):
+	if errors.As(err, &wrong) {
 		remaining := wrong.Remaining
 		writeJSON(w, log, http.StatusUnprocessableEntity, errorResponse{
 			Error:             "wrong_code",
 			Message:           wrongCodeMessage(remaining),
 			AttemptsRemaining: &remaining,
 		})
-	case errors.Is(err, verification.ErrInvalidCode):
-		writeJSON(w, log, http.StatusUnprocessableEntity, errorResponse{Error: "invalid_code", Message: msgInvalidCode})
-	case errors.Is(err, verification.ErrCodeExpired):
-		writeJSON(w, log, http.StatusGone, errorResponse{Error: "code_expired", Message: msgCodeExpired})
-	case errors.Is(err, verification.ErrCodeBlocked):
-		writeJSON(w, log, http.StatusGone, errorResponse{Error: "code_blocked", Message: msgCodeBlocked})
-	case errors.Is(err, verification.ErrCodeReplaced):
-		writeJSON(w, log, http.StatusGone, errorResponse{Error: "code_replaced", Message: msgCodeReplaced})
-	case errors.Is(err, verification.ErrCodeUsed):
-		writeJSON(w, log, http.StatusGone, errorResponse{Error: "code_used", Message: msgCodeUsed})
-	case errors.Is(err, verification.ErrVerificationNotFound):
-		writeJSON(w, log, http.StatusNotFound, errorResponse{Error: "verification_not_found", Message: msgVerificationNotFound})
-	default:
-		log.ErrorContext(r.Context(), "falha ao confirmar código", slog.Any("error", err))
-		writeJSON(w, log, http.StatusInternalServerError, errorResponse{Error: "internal_error", Message: msgInternal})
+		return
 	}
+	if writeMappedError(w, log, err, confirmCodeErrors) {
+		return
+	}
+	writeInternalError(w, r, log, "falha ao confirmar código", err)
 }
 
 // wrongCodeMessage é "Código errado. Você ainda tem 3 tentativas." ou, com

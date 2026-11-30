@@ -61,9 +61,9 @@ func (r *Verifications) Create(
 		// da trava.
 		return tx.QueryRow(ctx, `
 			INSERT INTO verifications (id, channel, destination, limit_key, purpose, code_hash, status, ip, created_at, expires_at)
-			VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8::inet, $9::timestamptz, $9::timestamptz + make_interval(secs => $10))
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8::inet, $9::timestamptz, $9::timestamptz + make_interval(secs => $10))
 			RETURNING created_at, expires_at`,
-			v.ID.String(), v.Channel, v.Destination, limitKey, v.Purpose, v.CodeHash,
+			v.ID, v.Channel, v.Destination, limitKey, v.Purpose, v.CodeHash,
 			verification.StatusSending, v.IP.String(), history.Now, validity.Seconds(),
 		).Scan(&v.CreatedAt, &v.ExpiresAt)
 	})
@@ -271,8 +271,8 @@ type execer interface {
 func setStatus(ctx context.Context, db execer, id uuid.UUID, status verification.Status) error {
 	tag, err := db.Exec(ctx, `
 		UPDATE verifications SET status = $1
-		WHERE id = $2::uuid AND status = $3`,
-		status, id.String(), verification.StatusSending)
+		WHERE id = $2 AND status = $3`,
+		status, id, verification.StatusSending)
 	if err != nil {
 		return fmt.Errorf("postgres: marcar verificação como %s: %w", status, err)
 	}

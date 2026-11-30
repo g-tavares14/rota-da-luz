@@ -96,6 +96,33 @@ func writeJSON(w http.ResponseWriter, log *slog.Logger, status int, body any) {
 	}
 }
 
+func writeError(w http.ResponseWriter, log *slog.Logger, status int, code, message string) {
+	writeJSON(w, log, status, errorResponse{Error: code, Message: message})
+}
+
+func writeInternalError(w http.ResponseWriter, r *http.Request, log *slog.Logger, msg string, err error, attrs ...any) {
+	attrs = append(attrs, slog.Any("error", err))
+	log.ErrorContext(r.Context(), msg, attrs...)
+	writeError(w, log, http.StatusInternalServerError, "internal_error", msgInternal)
+}
+
+type mappedError struct {
+	target  error
+	status  int
+	code    string
+	message string
+}
+
+func writeMappedError(w http.ResponseWriter, log *slog.Logger, err error, table []mappedError) bool {
+	for _, entry := range table {
+		if errors.Is(err, entry.target) {
+			writeError(w, log, entry.status, entry.code, entry.message)
+			return true
+		}
+	}
+	return false
+}
+
 // Run atende HTTP em addr até o ctx ser cancelado (por exemplo, com Ctrl+C
 // ou SIGTERM). Aí para de aceitar conexões novas e espera as requisições em
 // andamento terminarem, por até shutdownTimeout.

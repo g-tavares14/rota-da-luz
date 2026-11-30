@@ -79,9 +79,9 @@ func lockVerification(ctx context.Context, tx pgx.Tx, id uuid.UUID) (verificatio
 	v := verification.Verification{ID: id}
 	err := tx.QueryRow(ctx, `
 		SELECT channel, destination, purpose, code_hash, status, attempts, created_at, expires_at
-		FROM verifications WHERE id = $1::uuid
+		FROM verifications WHERE id = $1
 		FOR UPDATE`,
-		id.String(),
+		id,
 	).Scan(&v.Channel, &v.Destination, &v.Purpose, &v.CodeHash, &v.Status, &v.Attempts, &v.CreatedAt, &v.ExpiresAt)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return v, fmt.Errorf("ler verificação: %w", err)
@@ -95,8 +95,8 @@ func saveAttempt(ctx context.Context, tx pgx.Tx, v verification.Verification, no
 		UPDATE verifications
 		SET attempts = $2, status = $3,
 		    confirmed_at = CASE WHEN $3 = $4 THEN $5::timestamptz END
-		WHERE id = $1::uuid`,
-		v.ID.String(), v.Attempts, v.Status, verification.StatusConfirmed, now)
+		WHERE id = $1`,
+		v.ID, v.Attempts, v.Status, verification.StatusConfirmed, now)
 	if err != nil {
 		return fmt.Errorf("gravar tentativa: %w", err)
 	}
@@ -108,10 +108,10 @@ func saveAttempt(ctx context.Context, tx pgx.Tx, v verification.Verification, no
 // conta: duas confirmações dela criam as sessões uma de cada vez, para o
 // limite de sessões por conta valer.
 const (
-	insertAccountByPhone = `INSERT INTO accounts (id, phone) VALUES ($1::uuid, $2) ON CONFLICT (phone) DO NOTHING`
-	touchAccountByPhone  = `UPDATE accounts SET last_seen_at = $2 WHERE phone = $1 RETURNING id::text, profile_complete`
-	insertAccountByEmail = `INSERT INTO accounts (id, email) VALUES ($1::uuid, $2) ON CONFLICT (email) DO NOTHING`
-	touchAccountByEmail  = `UPDATE accounts SET last_seen_at = $2 WHERE email = $1 RETURNING id::text, profile_complete`
+	insertAccountByPhone = `INSERT INTO accounts (id, phone) VALUES ($1, $2) ON CONFLICT (phone) DO NOTHING`
+	touchAccountByPhone  = `UPDATE accounts SET last_seen_at = $2 WHERE phone = $1 RETURNING id, profile_complete`
+	insertAccountByEmail = `INSERT INTO accounts (id, email) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING`
+	touchAccountByEmail  = `UPDATE accounts SET last_seen_at = $2 WHERE email = $1 RETURNING id, profile_complete`
 )
 
 func findOrCreateAccount(ctx context.Context, tx pgx.Tx, channel verification.Channel, destination string, now time.Time) (session.Account, error) {
@@ -119,20 +119,14 @@ func findOrCreateAccount(ctx context.Context, tx pgx.Tx, channel verification.Ch
 	if channel == verification.ChannelEmail {
 		insert, touch = insertAccountByEmail, touchAccountByEmail
 	}
-	if _, err := tx.Exec(ctx, insert, uuid.NewV4().String(), destination); err != nil {
+	if _, err := tx.Exec(ctx, insert, uuid.NewV4(), destination); err != nil {
 		return session.Account{}, fmt.Errorf("criar conta: %w", err)
 	}
 
 	var account session.Account
-	var id string
-	if err := tx.QueryRow(ctx, touch, destination, now).Scan(&id, &account.ProfileComplete); err != nil {
+	if err := tx.QueryRow(ctx, touch, destination, now).Scan(&account.ID, &account.ProfileComplete); err != nil {
 		return account, fmt.Errorf("ler conta: %w", err)
 	}
-	parsed, err := uuid.Parse(id)
-	if err != nil {
-		return account, fmt.Errorf("id da conta: %w", err)
-	}
-	account.ID = parsed
 	return account, nil
 }
 
@@ -146,12 +140,12 @@ func createAppSession(ctx context.Context, tx pgx.Tx, accountID uuid.UUID, s ses
 			refresh_hash, refresh_expires_at, expires_at,
 			last_used_at, created_at, ip, user_agent)
 		VALUES (
-			$1::uuid, 'app', $2::uuid, $3, $5::timestamptz + make_interval(secs => $6),
+			$1, 'app', $2, $3, $5::timestamptz + make_interval(secs => $6),
 			$4, LEAST($5::timestamptz + make_interval(secs => $7), $5::timestamptz + make_interval(secs => $8)),
 			$5::timestamptz + make_interval(secs => $8),
 			$5, $5, $9::inet, $10)
 		RETURNING token_expires_at, refresh_expires_at`,
-		s.ID.String(), accountID.String(), s.AccessHash, s.RefreshHash, now,
+		s.ID, accountID, s.AccessHash, s.RefreshHash, now,
 		s.Policy.AccessTTL.Seconds(), s.Policy.RefreshIdle.Seconds(), s.Policy.MaxAge.Seconds(),
 		s.IP.String(), s.UserAgent,
 	).Scan(&expiry.AccessExpiresAt, &expiry.RefreshExpiresAt)
@@ -164,11 +158,11 @@ func createAppSession(ctx context.Context, tx pgx.Tx, accountID uuid.UUID, s ses
 		UPDATE sessions SET revoked_at = $2, revoked_reason = $3
 		WHERE id IN (
 			SELECT id FROM sessions
-			WHERE account_id = $1::uuid AND revoked_at IS NULL
+			WHERE account_id = $1 AND revoked_at IS NULL
 			  AND expires_at > $2 AND refresh_expires_at > $2
 			ORDER BY last_used_at DESC, created_at DESC
 			OFFSET $4)`,
-		accountID.String(), now, session.RevokedTooManySessions, s.Policy.MaxPerAccount)
+		accountID, now, session.RevokedTooManySessions, s.Policy.MaxPerAccount)
 	if err != nil {
 		return expiry, fmt.Errorf("revogar sessões além do limite: %w", err)
 	}

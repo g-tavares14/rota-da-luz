@@ -35,18 +35,17 @@ func NewSessions(pool *pgxpool.Pool) *Sessions {
 // CTE de UPDATE.
 func (r *Sessions) AppSessionByAccessHash(ctx context.Context, accessHash []byte) (session.Current, error) {
 	var current session.Current
-	var sessionID, accountID string
 	var phone, email *string
 	var firstUse bool
 	err := r.pool.QueryRow(ctx, `
-		SELECT s.id::text, s.access_used_at IS NULL, a.id::text,
+		SELECT s.id, s.access_used_at IS NULL, a.id,
 		       a.phone, a.email, a.profile_complete
 		FROM sessions s
 		JOIN accounts a ON a.id = s.account_id
 		WHERE s.token_hash = $1 AND s.audience = 'app' AND s.revoked_at IS NULL
 		  AND s.token_expires_at > now() AND s.expires_at > now()`,
 		accessHash,
-	).Scan(&sessionID, &firstUse, &accountID, &phone, &email, &current.Account.ProfileComplete)
+	).Scan(&current.ID, &firstUse, &current.Account.ID, &phone, &email, &current.Account.ProfileComplete)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return session.Current{}, session.ErrNotFound
 	}
@@ -59,19 +58,13 @@ func (r *Sessions) AppSessionByAccessHash(ctx context.Context, accessHash []byte
 		// UPDATE rodar, o par novo não é marcado como usado.
 		if _, err := r.pool.Exec(ctx, `
 			UPDATE sessions SET access_used_at = now()
-			WHERE id = $1::uuid AND token_hash = $2 AND access_used_at IS NULL`,
-			sessionID, accessHash,
+			WHERE id = $1 AND token_hash = $2 AND access_used_at IS NULL`,
+			current.ID, accessHash,
 		); err != nil {
 			return session.Current{}, fmt.Errorf("postgres: marcar uso do token: %w", err)
 		}
 	}
 
-	if current.ID, err = uuid.Parse(sessionID); err != nil {
-		return session.Current{}, fmt.Errorf("postgres: id da sessão: %w", err)
-	}
-	if current.Account.ID, err = uuid.Parse(accountID); err != nil {
-		return session.Current{}, fmt.Errorf("postgres: id da conta: %w", err)
-	}
 	if phone != nil {
 		current.Account.Phone = *phone
 	}
@@ -143,10 +136,10 @@ func (r *Sessions) RefreshApp(
 func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte) (session.Stored, session.Account, time.Time, error) {
 	var batch pgx.Batch
 	batch.Queue(`
-		SELECT s.id::text, s.revoked_at IS NOT NULL, s.expires_at, s.refresh_expires_at,
+		SELECT s.id, s.revoked_at IS NOT NULL, s.expires_at, s.refresh_expires_at,
 		       s.rotated_at, s.refresh_hash <> $1, s.access_used_at IS NOT NULL,
 		       s.orphaned_refresh_hash IS NOT DISTINCT FROM $1,
-		       a.id::text, a.profile_complete
+		       a.id, a.profile_complete
 		FROM sessions s
 		JOIN accounts a ON a.id = s.account_id
 		WHERE s.audience = 'app'
@@ -158,10 +151,9 @@ func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte)
 	br := tx.SendBatch(ctx, &batch)
 	var stored session.Stored
 	var account session.Account
-	var sessionID, accountID string
 	var rotatedAt *time.Time
-	err := br.QueryRow().Scan(&sessionID, &stored.Revoked, &stored.ExpiresAt, &stored.RefreshExpiresAt,
-		&rotatedAt, &stored.Previous, &stored.AccessUsed, &stored.Orphaned, &accountID, &account.ProfileComplete)
+	err := br.QueryRow().Scan(&stored.ID, &stored.Revoked, &stored.ExpiresAt, &stored.RefreshExpiresAt,
+		&rotatedAt, &stored.Previous, &stored.AccessUsed, &stored.Orphaned, &account.ID, &account.ProfileComplete)
 	if err != nil {
 		_ = br.Close()
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -176,13 +168,6 @@ func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte)
 	}
 	if err := br.Close(); err != nil {
 		return stored, account, time.Time{}, fmt.Errorf("fechar lote de leitura: %w", err)
-	}
-
-	if stored.ID, err = uuid.Parse(sessionID); err != nil {
-		return stored, account, time.Time{}, fmt.Errorf("id da sessão: %w", err)
-	}
-	if account.ID, err = uuid.Parse(accountID); err != nil {
-		return stored, account, time.Time{}, fmt.Errorf("id da conta: %w", err)
 	}
 	if rotatedAt != nil {
 		stored.RotatedAt = *rotatedAt
@@ -213,15 +198,15 @@ func rotateAppSession(ctx context.Context, tx pgx.Tx, id, accountID uuid.UUID, n
 				refresh_hash = $3,
 				refresh_expires_at = LEAST($5::timestamptz + make_interval(secs => $7), expires_at),
 				last_used_at = $5
-			WHERE id = $1::uuid
+			WHERE id = $1
 			RETURNING token_expires_at, refresh_expires_at
 		), seen AS (
 			UPDATE accounts SET last_seen_at = $5
-			WHERE id = (SELECT id FROM accounts WHERE id = $8::uuid FOR NO KEY UPDATE SKIP LOCKED)
+			WHERE id = (SELECT id FROM accounts WHERE id = $8 FOR NO KEY UPDATE SKIP LOCKED)
 		)
 		SELECT token_expires_at, refresh_expires_at FROM rotated`,
-		id.String(), next.AccessHash, next.RefreshHash, rotate, now,
-		next.Policy.AccessTTL.Seconds(), next.Policy.RefreshIdle.Seconds(), accountID.String(),
+		id, next.AccessHash, next.RefreshHash, rotate, now,
+		next.Policy.AccessTTL.Seconds(), next.Policy.RefreshIdle.Seconds(), accountID,
 	).Scan(&expiry.AccessExpiresAt, &expiry.RefreshExpiresAt)
 	if err != nil {
 		return expiry, fmt.Errorf("trocar tokens: %w", err)
@@ -233,8 +218,8 @@ func rotateAppSession(ctx context.Context, tx pgx.Tx, id, accountID uuid.UUID, n
 func revokeSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, reason session.RevokedReason, now time.Time) error {
 	_, err := tx.Exec(ctx, `
 		UPDATE sessions SET revoked_at = $2, revoked_reason = $3
-		WHERE id = $1::uuid AND revoked_at IS NULL`,
-		id.String(), now, reason)
+		WHERE id = $1 AND revoked_at IS NULL`,
+		id, now, reason)
 	if err != nil {
 		return fmt.Errorf("revogar sessão: %w", err)
 	}
@@ -248,8 +233,8 @@ func revokeSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, reason session.
 func (r *Sessions) RevokeApp(ctx context.Context, id uuid.UUID, reason session.RevokedReason) error {
 	_, err := r.pool.Exec(ctx, `
 		UPDATE sessions SET revoked_at = now(), revoked_reason = $2
-		WHERE id = $1::uuid AND audience = 'app' AND revoked_at IS NULL`,
-		id.String(), reason)
+		WHERE id = $1 AND audience = 'app' AND revoked_at IS NULL`,
+		id, reason)
 	if err != nil {
 		return fmt.Errorf("postgres: revogar sessão: %w", err)
 	}

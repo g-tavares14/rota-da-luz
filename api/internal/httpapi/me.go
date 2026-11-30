@@ -66,9 +66,7 @@ func me(profiles Profiles, log *slog.Logger) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			log.ErrorContext(r.Context(), "falha ao ler o perfil",
-				slog.String("account_id", account.ID.String()), slog.Any("error", err))
-			writeJSON(w, log, http.StatusInternalServerError, errorResponse{Error: "internal_error", Message: msgInternal})
+			writeInternalError(w, r, log, "falha ao ler o perfil", err, slog.String("account_id", account.ID.String()))
 			return
 		}
 		writeMe(w, log, account, &p)

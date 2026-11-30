@@ -62,9 +62,7 @@ func saveProfile(profiles Profiles, log *slog.Logger) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			log.ErrorContext(r.Context(), "falha ao salvar o perfil",
-				slog.String("account_id", owner.ID.String()), slog.Any("error", err))
-			writeJSON(w, log, http.StatusInternalServerError, errorResponse{Error: "internal_error", Message: msgInternal})
+			writeInternalError(w, r, log, "falha ao salvar o perfil", err, slog.String("account_id", owner.ID.String()))
 			return
 		}
 		writeMe(w, log, account, &saved)

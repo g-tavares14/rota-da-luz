@@ -125,20 +125,21 @@ func decodeJSONBody(w http.ResponseWriter, r *http.Request, log *slog.Logger, ds
 	return true
 }
 
+var requestCodeErrors = []mappedError{
+	{verification.ErrInvalidRequest, http.StatusBadRequest, "invalid_request", msgInvalidRequest},
+	{verification.ErrInvalidPhone, http.StatusUnprocessableEntity, "invalid_phone", msgInvalidPhone},
+	{verification.ErrInvalidAreaCode, http.StatusUnprocessableEntity, "invalid_area_code", msgInvalidAreaCode},
+	{verification.ErrInvalidEmail, http.StatusUnprocessableEntity, "invalid_email", msgInvalidEmail},
+}
+
 // writeRequestCodeError traduz os erros do serviço para HTTP.
 func writeRequestCodeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, channel verification.Channel, err error) {
+	if writeMappedError(w, log, err, requestCodeErrors) {
+		return
+	}
 	var tooSoon *verification.ResendTooSoonError
 	var tooMany *verification.TooManyCodesError
-
 	switch {
-	case errors.Is(err, verification.ErrInvalidRequest):
-		writeJSON(w, log, http.StatusBadRequest, errorResponse{Error: "invalid_request", Message: msgInvalidRequest})
-	case errors.Is(err, verification.ErrInvalidPhone):
-		writeJSON(w, log, http.StatusUnprocessableEntity, errorResponse{Error: "invalid_phone", Message: msgInvalidPhone})
-	case errors.Is(err, verification.ErrInvalidAreaCode):
-		writeJSON(w, log, http.StatusUnprocessableEntity, errorResponse{Error: "invalid_area_code", Message: msgInvalidAreaCode})
-	case errors.Is(err, verification.ErrInvalidEmail):
-		writeJSON(w, log, http.StatusUnprocessableEntity, errorResponse{Error: "invalid_email", Message: msgInvalidEmail})
 	case errors.As(err, &tooSoon):
 		resendAt := tooSoon.ResendAt.UTC()
 		setRetryAfter(w, tooSoon.Wait)
@@ -161,10 +162,9 @@ func writeRequestCodeError(w http.ResponseWriter, r *http.Request, log *slog.Log
 		if channel == verification.ChannelEmail {
 			msg = msgSendFailedEmail
 		}
-		writeJSON(w, log, http.StatusServiceUnavailable, errorResponse{Error: "send_failed", Message: msg})
+		writeError(w, log, http.StatusServiceUnavailable, "send_failed", msg)
 	default:
-		log.ErrorContext(r.Context(), "falha ao pedir código", slog.Any("error", err))
-		writeJSON(w, log, http.StatusInternalServerError, errorResponse{Error: "internal_error", Message: msgInternal})
+		writeInternalError(w, r, log, "falha ao pedir código", err)
 	}
 }
 
