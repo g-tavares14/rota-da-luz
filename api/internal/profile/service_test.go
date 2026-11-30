@@ -32,15 +32,21 @@ func (f *fakeRepo) Save(_ context.Context, accountID uuid.UUID, p Stored) (time.
 	return testUpdatedAt, nil
 }
 
-func (f *fakeRepo) ByAccount(_ context.Context, accountID uuid.UUID) (Stored, error) {
+func (f *fakeRepo) ByAccount(_ context.Context, accountID uuid.UUID) (Profile, error) {
 	if f.err != nil {
-		return Stored{}, f.err
+		return Profile{}, f.err
 	}
 	p, ok := f.profiles[accountID]
 	if !ok {
-		return Stored{}, ErrNotFound
+		return Profile{}, ErrNotFound
 	}
-	return p, nil
+	return Profile{
+		FullName:         p.FullName,
+		CPFMasked:        p.CPFMasked,
+		EmergencyContact: p.EmergencyContact,
+		TravelMode:       p.TravelMode,
+		UpdatedAt:        p.UpdatedAt,
+	}, nil
 }
 
 // newTestService devolve o serviço, o repositório falso e o log.

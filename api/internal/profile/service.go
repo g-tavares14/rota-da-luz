@@ -14,8 +14,9 @@ type Repository interface {
 	// Save troca o perfil inteiro da conta e liga profile_complete, numa
 	// transação só. Devolve a hora da gravação, pelo relógio do banco.
 	Save(ctx context.Context, accountID uuid.UUID, p Stored) (time.Time, error)
-	// ByAccount lê o perfil da conta. Sem perfil: ErrNotFound.
-	ByAccount(ctx context.Context, accountID uuid.UUID) (Stored, error)
+	// ByAccount lê o perfil da conta, já sem o CPF cifrado (decisão 0021).
+	// Sem perfil: ErrNotFound.
+	ByAccount(ctx context.Context, accountID uuid.UUID) (Profile, error)
 }
 
 // Prazos das operações de perfil no banco.
@@ -77,20 +78,10 @@ func (s *Service) SaveProfile(ctx context.Context, account session.AccountDetail
 }
 
 // ProfileByAccount lê o perfil da conta, com o CPF só mascarado: o cifrado
-// nem é aberto. Sem perfil: ErrNotFound. Qualquer outro erro é falha do
-// banco.
+// nem sai do banco (decisão 0021). Sem perfil: ErrNotFound. Qualquer outro
+// erro é falha do banco.
 func (s *Service) ProfileByAccount(ctx context.Context, accountID uuid.UUID) (Profile, error) {
 	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
-	stored, err := s.repo.ByAccount(readCtx, accountID)
-	if err != nil {
-		return Profile{}, err
-	}
-	return Profile{
-		FullName:         stored.FullName,
-		CPFMasked:        stored.CPFMasked,
-		EmergencyContact: stored.EmergencyContact,
-		TravelMode:       stored.TravelMode,
-		UpdatedAt:        stored.UpdatedAt,
-	}, nil
+	return s.repo.ByAccount(readCtx, accountID)
 }

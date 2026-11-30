@@ -44,29 +44,21 @@ func (r *Verifications) Create(
 	// Os limites contam pela chave do destino (e-mail sem o +sufixo).
 	limitKey := verification.LimitKey(v.Channel, v.Destination)
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		// Trava só o destino até o fim da transação: o limite por destino é
-		// exato. Sem trava por IP, os pedidos de quem divide um IP (CGNAT)
-		// não esperam em fila; o limite por IP pode passar pelos pedidos
-		// simultâneos, o que a decisão 0023 aceita.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockDestination, limitKey); err != nil {
-			return fmt.Errorf("trava do destino: %w", err)
-		}
-
-		history, err := loadHistory(ctx, tx, limitKey, v.Purpose, v.IP)
+		now, err := lockDestinationAndClock(ctx, tx, limitKey)
 		if err != nil {
 			return err
 		}
-		if v.Channel == verification.ChannelSMS {
-			if err := loadSMSUsage(ctx, tx, &history); err != nil {
-				return err
-			}
+
+		history, err := loadHistory(ctx, tx, limitKey, v.Purpose, v.Channel, v.IP, now)
+		if err != nil {
+			return err
 		}
 		if err := check(history); err != nil {
 			return err
 		}
 
 		// created_at é o mesmo relógio que o histórico usou, lido depois
-		// das travas.
+		// da trava.
 		return tx.QueryRow(ctx, `
 			INSERT INTO verifications (id, channel, destination, limit_key, purpose, code_hash, status, ip, created_at, expires_at)
 			VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8::inet, $9::timestamptz, $9::timestamptz + make_interval(secs => $10))
@@ -87,32 +79,128 @@ func (r *Verifications) Create(
 	return v, nil
 }
 
-// loadHistory lê os pedidos recentes do destino (pela chave dos limites e
-// pela finalidade) e do IP, com o relógio do banco. Usa clock_timestamp() e
-// não now(): now() é a hora em que a transação começou, antes de esperar
-// pelas travas, e ficaria mais velho que um pedido gravado por quem
-// segurava a trava.
-func loadHistory(ctx context.Context, tx pgx.Tx, limitKey string, purpose verification.Purpose, ip netip.Addr) (verification.History, error) {
-	h := verification.History{IP: ip}
-	if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&h.Now); err != nil {
-		return h, fmt.Errorf("relógio do banco: %w", err)
-	}
+// lockDestinationAndClock trava só o destino até o fim da transação e lê
+// clock_timestamp() logo após adquirir a trava, num único lote de protocolo.
+// Sem trava por IP, pedidos de quem divide CGNAT não esperam em fila
+// (decisão 0023).
+func lockDestinationAndClock(ctx context.Context, tx pgx.Tx, limitKey string) (time.Time, error) {
+	var batch pgx.Batch
+	batch.Queue(`SELECT pg_advisory_xact_lock($1, hashtext($2))`, lockDestination, limitKey)
+	batch.Queue(`SELECT clock_timestamp()`)
 
-	rows, err := tx.Query(ctx, `
+	br := tx.SendBatch(ctx, &batch)
+	if _, err := br.Exec(); err != nil {
+		_ = br.Close()
+		return time.Time{}, fmt.Errorf("trava do destino: %w", err)
+	}
+	var now time.Time
+	if err := br.QueryRow().Scan(&now); err != nil {
+		_ = br.Close()
+		return time.Time{}, fmt.Errorf("relógio do banco: %w", err)
+	}
+	if err := br.Close(); err != nil {
+		return time.Time{}, fmt.Errorf("fechar lote da trava: %w", err)
+	}
+	return now, nil
+}
+
+// loadHistory lê, numa única ida ao banco (pgx.Batch), o histórico recente
+// do destino, do IP, da rede IPv6 /48 (quando IPv6) e do orçamento de SMS
+// (quando SMS), usando o relógio now já lido depois da trava.
+func loadHistory(
+	ctx context.Context,
+	tx pgx.Tx,
+	limitKey string,
+	purpose verification.Purpose,
+	channel verification.Channel,
+	ip netip.Addr,
+	now time.Time,
+) (verification.History, error) {
+	h := verification.History{Now: now, IP: ip}
+
+	var batch pgx.Batch
+	batch.Queue(`
 		SELECT created_at, status, attempts FROM verifications
 		WHERE limit_key = $1 AND purpose = $4 AND created_at > $2::timestamptz - make_interval(secs => $3)
 		ORDER BY created_at DESC`,
-		limitKey, h.Now, verification.Retention.Seconds(), purpose)
-	if err != nil {
-		return h, fmt.Errorf("histórico do destino: %w", err)
+		limitKey, now, verification.Retention.Seconds(), purpose)
+	batch.Queue(`
+		SELECT created_at FROM verifications
+		WHERE ip = $1::inet AND created_at > $2::timestamptz - interval '1 hour'
+		ORDER BY created_at DESC`,
+		ip.String(), now)
+
+	hasIPv6Network := ip.Is6()
+	if hasIPv6Network {
+		network, err := ip.Prefix(ipv6NetworkBits)
+		if err != nil {
+			return h, fmt.Errorf("rede do IP: %w", err)
+		}
+		batch.Queue(`
+			SELECT created_at FROM verifications
+			WHERE ip <<= $1::cidr AND created_at > $2::timestamptz - interval '1 hour'
+			ORDER BY created_at DESC`,
+			network.String(), now)
 	}
+
+	checkSMS := channel == verification.ChannelSMS
+	if checkSMS {
+		// Sem trava global: pedidos simultâneos de destinos e IPs diferentes
+		// podem passar juntos do último lugar, o que a decisão 0022 aceita.
+		batch.Queue(`
+			SELECT count(*) FILTER (WHERE created_at > $2::timestamptz - interval '1 hour'), count(*)
+			FROM verifications
+			WHERE channel = $1 AND created_at > $2::timestamptz - make_interval(secs => $3)`,
+			verification.ChannelSMS, now, verification.Retention.Seconds())
+	}
+
+	br := tx.SendBatch(ctx, &batch)
+	defer func() { _ = br.Close() }()
+
+	if err := readDestinationHistory(br, &h); err != nil {
+		return h, err
+	}
+	rows, err := br.Query()
+	if err != nil {
+		return h, fmt.Errorf("histórico do IP: %w", err)
+	}
+	h.IPRequests, err = pgx.CollectRows(rows, pgx.RowTo[time.Time])
+	if err != nil {
+		return h, fmt.Errorf("histórico do IP: %w", err)
+	}
+	if hasIPv6Network {
+		rows, err := br.Query()
+		if err != nil {
+			return h, fmt.Errorf("histórico da rede do IP: %w", err)
+		}
+		h.NetworkRequests, err = pgx.CollectRows(rows, pgx.RowTo[time.Time])
+		if err != nil {
+			return h, fmt.Errorf("histórico da rede do IP: %w", err)
+		}
+	}
+	if checkSMS {
+		if err := br.QueryRow().Scan(&h.SMSLastHour, &h.SMSLastDay); err != nil {
+			return h, fmt.Errorf("uso do orçamento de SMS: %w", err)
+		}
+	}
+	if err := br.Close(); err != nil {
+		return h, fmt.Errorf("fechar lote do histórico: %w", err)
+	}
+	return h, nil
+}
+
+func readDestinationHistory(br pgx.BatchResults, h *verification.History) error {
+	rows, err := br.Query()
+	if err != nil {
+		return fmt.Errorf("histórico do destino: %w", err)
+	}
+	defer rows.Close()
 	for rows.Next() {
 		var createdAt time.Time
 		var status verification.Status
 		var attempts int
 		if err := rows.Scan(&createdAt, &status, &attempts); err != nil {
-			rows.Close()
-			return h, fmt.Errorf("histórico do destino: %w", err)
+			return fmt.Errorf("histórico do destino: %w", err)
 		}
 		h.DestinationRequests = append(h.DestinationRequests, createdAt)
 		// A tentativa certa também conta em attempts.
@@ -127,59 +215,8 @@ func loadHistory(ctx context.Context, tx pgx.Tx, limitKey string, purpose verifi
 			h.LastSentAt = createdAt
 		}
 	}
-	rows.Close()
 	if err := rows.Err(); err != nil {
-		return h, fmt.Errorf("histórico do destino: %w", err)
-	}
-
-	rows, err = tx.Query(ctx, `
-		SELECT created_at FROM verifications
-		WHERE ip = $1::inet AND created_at > $2::timestamptz - interval '1 hour'
-		ORDER BY created_at DESC`,
-		ip.String(), h.Now)
-	if err != nil {
-		return h, fmt.Errorf("histórico do IP: %w", err)
-	}
-	h.IPRequests, err = pgx.CollectRows(rows, pgx.RowTo[time.Time])
-	if err != nil {
-		return h, fmt.Errorf("histórico do IP: %w", err)
-	}
-
-	if !ip.Is6() {
-		return h, nil
-	}
-	network, err := ip.Prefix(ipv6NetworkBits)
-	if err != nil {
-		return h, fmt.Errorf("rede do IP: %w", err)
-	}
-	rows, err = tx.Query(ctx, `
-		SELECT created_at FROM verifications
-		WHERE ip <<= $1::cidr AND created_at > $2::timestamptz - interval '1 hour'
-		ORDER BY created_at DESC`,
-		network.String(), h.Now)
-	if err != nil {
-		return h, fmt.Errorf("histórico da rede do IP: %w", err)
-	}
-	h.NetworkRequests, err = pgx.CollectRows(rows, pgx.RowTo[time.Time])
-	if err != nil {
-		return h, fmt.Errorf("histórico da rede do IP: %w", err)
-	}
-	return h, nil
-}
-
-// loadSMSUsage conta os SMS da API inteira na última hora e nas últimas 24
-// horas, para o orçamento (decisão 0022). Sem trava global: pedidos
-// simultâneos de destinos e IPs diferentes podem passar juntos do último
-// lugar, o que a decisão aceita.
-func loadSMSUsage(ctx context.Context, tx pgx.Tx, h *verification.History) error {
-	err := tx.QueryRow(ctx, `
-		SELECT count(*) FILTER (WHERE created_at > $2::timestamptz - interval '1 hour'), count(*)
-		FROM verifications
-		WHERE channel = $1 AND created_at > $2::timestamptz - make_interval(secs => $3)`,
-		verification.ChannelSMS, h.Now, verification.Retention.Seconds(),
-	).Scan(&h.SMSLastHour, &h.SMSLastDay)
-	if err != nil {
-		return fmt.Errorf("uso do orçamento de SMS: %w", err)
+		return fmt.Errorf("histórico do destino: %w", err)
 	}
 	return nil
 }

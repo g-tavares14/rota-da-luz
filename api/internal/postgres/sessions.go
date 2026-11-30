@@ -30,37 +30,40 @@ func NewSessions(pool *pgxpool.Pool) *Sessions {
 // O last_used_at do app muda na confirmação e na renovação, que o app faz a
 // cada hora enquanto está em uso. Só o primeiro uso de cada token de acesso
 // grava: marca access_used_at, a prova de que o app recebeu o par da última
-// troca (seção 3.2 da especificação da sessão). Os outros pedidos só leem.
+// troca (seção 3.2 da especificação da sessão). Nos outros pedidos (a grande
+// maioria) executa apenas um SELECT puro, sem o segundo Index Scan de uma
+// CTE de UPDATE.
 func (r *Sessions) AppSessionByAccessHash(ctx context.Context, accessHash []byte) (session.Current, error) {
 	var current session.Current
 	var sessionID, accountID string
 	var phone, email *string
-	// O UPDATE repete o token_hash: se uma renovação trocar o par enquanto
-	// ele espera a trava da linha, a releitura do PostgreSQL não marca o par
-	// novo como usado.
+	var firstUse bool
 	err := r.pool.QueryRow(ctx, `
-		WITH found AS (
-			SELECT s.id, s.access_used_at IS NULL AS first_use, a.id AS account_id,
-			       a.phone, a.email, a.profile_complete
-			FROM sessions s
-			JOIN accounts a ON a.id = s.account_id
-			WHERE s.token_hash = $1 AND s.audience = 'app' AND s.revoked_at IS NULL
-			  AND s.token_expires_at > now() AND s.expires_at > now()
-		), marked AS (
-			UPDATE sessions SET access_used_at = now()
-			FROM found
-			WHERE found.first_use AND sessions.id = found.id
-			  AND sessions.token_hash = $1 AND sessions.access_used_at IS NULL
-		)
-		SELECT id::text, account_id::text, phone, email, profile_complete
-		FROM found`,
+		SELECT s.id::text, s.access_used_at IS NULL, a.id::text,
+		       a.phone, a.email, a.profile_complete
+		FROM sessions s
+		JOIN accounts a ON a.id = s.account_id
+		WHERE s.token_hash = $1 AND s.audience = 'app' AND s.revoked_at IS NULL
+		  AND s.token_expires_at > now() AND s.expires_at > now()`,
 		accessHash,
-	).Scan(&sessionID, &accountID, &phone, &email, &current.Account.ProfileComplete)
+	).Scan(&sessionID, &firstUse, &accountID, &phone, &email, &current.Account.ProfileComplete)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return session.Current{}, session.ErrNotFound
 	}
 	if err != nil {
 		return session.Current{}, fmt.Errorf("postgres: ler sessão: %w", err)
+	}
+
+	if firstUse {
+		// Repete o token_hash: se uma renovação trocar o par antes deste
+		// UPDATE rodar, o par novo não é marcado como usado.
+		if _, err := r.pool.Exec(ctx, `
+			UPDATE sessions SET access_used_at = now()
+			WHERE id = $1::uuid AND token_hash = $2 AND access_used_at IS NULL`,
+			sessionID, accessHash,
+		); err != nil {
+			return session.Current{}, fmt.Errorf("postgres: marcar uso do token: %w", err)
+		}
 	}
 
 	if current.ID, err = uuid.Parse(sessionID); err != nil {
@@ -98,7 +101,7 @@ func (r *Sessions) RefreshApp(
 	var outcome error
 
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		stored, acc, err := lockAppSessionByRefresh(ctx, tx, refreshHash)
+		stored, acc, now, err := lockAppSessionByRefresh(ctx, tx, refreshHash)
 		if errors.Is(err, pgx.ErrNoRows) {
 			outcome = session.ErrInvalidRefreshToken
 			return nil
@@ -106,20 +109,12 @@ func (r *Sessions) RefreshApp(
 		if err != nil {
 			return err
 		}
-		// O relógio é lido depois da trava, como na confirmação do código.
-		var now time.Time
-		if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now); err != nil {
-			return fmt.Errorf("relógio do banco: %w", err)
-		}
 
 		action, decideErr := decide(stored, now)
 		switch action {
 		case session.RefreshRotate, session.RefreshRetry:
-			expiry, err = rotateAppSession(ctx, tx, stored.ID, next, action == session.RefreshRotate, now)
+			expiry, err = rotateAppSession(ctx, tx, stored.ID, acc.ID, next, action == session.RefreshRotate, now)
 			if err != nil {
-				return err
-			}
-			if err := markAccountSeen(ctx, tx, acc.ID, now); err != nil {
 				return err
 			}
 			account = acc
@@ -142,13 +137,12 @@ func (r *Sessions) RefreshApp(
 
 // lockAppSessionByRefresh lê com FOR UPDATE a sessão do app que tem o hash
 // como token de renovação atual, anterior ou tirado do lugar (decisão 0020),
-// com a conta dona. Os três são únicos no banco (migrações 00002 e 00007).
-func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte) (session.Stored, session.Account, error) {
-	var stored session.Stored
-	var account session.Account
-	var sessionID, accountID string
-	var rotatedAt *time.Time
-	err := tx.QueryRow(ctx, `
+// com a conta dona, e lê o relógio do banco logo depois da trava num único
+// lote de protocolo (pgx.Batch). Os três hashes são únicos no banco
+// (migrações 00002 e 00007).
+func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte) (session.Stored, session.Account, time.Time, error) {
+	var batch pgx.Batch
+	batch.Queue(`
 		SELECT s.id::text, s.revoked_at IS NOT NULL, s.expires_at, s.refresh_expires_at,
 		       s.rotated_at, s.refresh_hash <> $1, s.access_used_at IS NOT NULL,
 		       s.orphaned_refresh_hash IS NOT DISTINCT FROM $1,
@@ -157,75 +151,82 @@ func lockAppSessionByRefresh(ctx context.Context, tx pgx.Tx, refreshHash []byte)
 		JOIN accounts a ON a.id = s.account_id
 		WHERE s.audience = 'app'
 		  AND (s.refresh_hash = $1 OR s.previous_refresh_hash = $1 OR s.orphaned_refresh_hash = $1)
-		FOR UPDATE OF s`,
-		refreshHash,
-	).Scan(&sessionID, &stored.Revoked, &stored.ExpiresAt, &stored.RefreshExpiresAt,
+		FOR UPDATE OF s`, refreshHash)
+	// O relógio roda na segunda consulta do lote, estritamente depois do FOR UPDATE.
+	batch.Queue(`SELECT clock_timestamp()`)
+
+	br := tx.SendBatch(ctx, &batch)
+	var stored session.Stored
+	var account session.Account
+	var sessionID, accountID string
+	var rotatedAt *time.Time
+	err := br.QueryRow().Scan(&sessionID, &stored.Revoked, &stored.ExpiresAt, &stored.RefreshExpiresAt,
 		&rotatedAt, &stored.Previous, &stored.AccessUsed, &stored.Orphaned, &accountID, &account.ProfileComplete)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return stored, account, err
-	}
 	if err != nil {
-		return stored, account, fmt.Errorf("ler sessão: %w", err)
+		_ = br.Close()
+		if errors.Is(err, pgx.ErrNoRows) {
+			return stored, account, time.Time{}, err
+		}
+		return stored, account, time.Time{}, fmt.Errorf("ler sessão: %w", err)
+	}
+	var now time.Time
+	if err := br.QueryRow().Scan(&now); err != nil {
+		_ = br.Close()
+		return stored, account, time.Time{}, fmt.Errorf("relógio do banco: %w", err)
+	}
+	if err := br.Close(); err != nil {
+		return stored, account, time.Time{}, fmt.Errorf("fechar lote de leitura: %w", err)
 	}
 
 	if stored.ID, err = uuid.Parse(sessionID); err != nil {
-		return stored, account, fmt.Errorf("id da sessão: %w", err)
+		return stored, account, time.Time{}, fmt.Errorf("id da sessão: %w", err)
 	}
 	if account.ID, err = uuid.Parse(accountID); err != nil {
-		return stored, account, fmt.Errorf("id da conta: %w", err)
+		return stored, account, time.Time{}, fmt.Errorf("id da conta: %w", err)
 	}
 	if rotatedAt != nil {
 		stored.RotatedAt = *rotatedAt
 	}
-	return stored, account, nil
+	return stored, account, now, nil
 }
 
-// rotateAppSession grava o par novo. Na troca normal (rotate), o token de
-// renovação atual vira o anterior e rotated_at marca a hora; no pedido
-// repetido com o anterior, o anterior e rotated_at ficam como estão, e o
-// token de renovação atual vira o tirado do lugar (decisão 0020). O par
-// novo ainda não foi usado (access_used_at nulo). O token de renovação
-// ganha mais 90 dias sem uso, sem passar do prazo máximo da sessão.
-func rotateAppSession(ctx context.Context, tx pgx.Tx, id uuid.UUID, next session.Rotation, rotate bool, now time.Time) (session.Expiry, error) {
+// rotateAppSession grava o par novo e atualiza o último uso da conta numa
+// única ida ao banco. Na troca normal (rotate), o token de renovação atual
+// vira o anterior e rotated_at marca a hora; no pedido repetido com o
+// anterior, o anterior e rotated_at ficam como estão, e o token de renovação
+// atual vira o tirado do lugar (decisão 0020).
+//
+// Na CTE seen, SKIP LOCKED evita deadlock caso uma confirmação esteja
+// travando a conta ao mesmo tempo (perder uma atualização num prazo de 2
+// anos não faz diferença).
+func rotateAppSession(ctx context.Context, tx pgx.Tx, id, accountID uuid.UUID, next session.Rotation, rotate bool, now time.Time) (session.Expiry, error) {
 	var expiry session.Expiry
 	err := tx.QueryRow(ctx, `
-		UPDATE sessions SET
-			previous_refresh_hash = CASE WHEN $4 THEN refresh_hash ELSE previous_refresh_hash END,
-			orphaned_refresh_hash = CASE WHEN $4 THEN orphaned_refresh_hash ELSE refresh_hash END,
-			rotated_at = CASE WHEN $4 THEN $5::timestamptz ELSE rotated_at END,
-			token_hash = $2,
-			access_used_at = NULL,
-			token_expires_at = LEAST($5::timestamptz + make_interval(secs => $6), expires_at),
-			refresh_hash = $3,
-			refresh_expires_at = LEAST($5::timestamptz + make_interval(secs => $7), expires_at),
-			last_used_at = $5
-		WHERE id = $1::uuid
-		RETURNING token_expires_at, refresh_expires_at`,
+		WITH rotated AS (
+			UPDATE sessions SET
+				previous_refresh_hash = CASE WHEN $4 THEN refresh_hash ELSE previous_refresh_hash END,
+				orphaned_refresh_hash = CASE WHEN $4 THEN orphaned_refresh_hash ELSE refresh_hash END,
+				rotated_at = CASE WHEN $4 THEN $5::timestamptz ELSE rotated_at END,
+				token_hash = $2,
+				access_used_at = NULL,
+				token_expires_at = LEAST($5::timestamptz + make_interval(secs => $6), expires_at),
+				refresh_hash = $3,
+				refresh_expires_at = LEAST($5::timestamptz + make_interval(secs => $7), expires_at),
+				last_used_at = $5
+			WHERE id = $1::uuid
+			RETURNING token_expires_at, refresh_expires_at
+		), seen AS (
+			UPDATE accounts SET last_seen_at = $5
+			WHERE id = (SELECT id FROM accounts WHERE id = $8::uuid FOR NO KEY UPDATE SKIP LOCKED)
+		)
+		SELECT token_expires_at, refresh_expires_at FROM rotated`,
 		id.String(), next.AccessHash, next.RefreshHash, rotate, now,
-		next.Policy.AccessTTL.Seconds(), next.Policy.RefreshIdle.Seconds(),
+		next.Policy.AccessTTL.Seconds(), next.Policy.RefreshIdle.Seconds(), accountID.String(),
 	).Scan(&expiry.AccessExpiresAt, &expiry.RefreshExpiresAt)
 	if err != nil {
 		return expiry, fmt.Errorf("trocar tokens: %w", err)
 	}
 	return expiry, nil
-}
-
-// markAccountSeen grava o uso da conta, para a limpeza das contas paradas.
-//
-// Se a conta estiver travada, segue sem gravar. A confirmação do código
-// trava a conta e depois as sessões dela; a renovação já travou a sessão, e
-// esperar pela conta daria um deadlock entre as duas. Quem costuma travar a
-// conta é a própria confirmação, que também grava o uso, e perder uma
-// renovação não faz diferença num prazo de 2 anos.
-func markAccountSeen(ctx context.Context, tx pgx.Tx, id uuid.UUID, now time.Time) error {
-	_, err := tx.Exec(ctx, `
-		UPDATE accounts SET last_seen_at = $2
-		WHERE id = (SELECT id FROM accounts WHERE id = $1::uuid FOR NO KEY UPDATE SKIP LOCKED)`,
-		id.String(), now)
-	if err != nil {
-		return fmt.Errorf("gravar uso da conta: %w", err)
-	}
-	return nil
 }
 
 // revokeSession derruba a sessão com o motivo.
