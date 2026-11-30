@@ -81,6 +81,7 @@ Decisões tomadas na implementação:
 | Tentativas          | até 5 por código; na 5ª errada o código é bloqueado                                                 |
 | Reenvio             | depois de 60 s (o mesmo relógio da tela); gera um código novo e anula o anterior                    |
 | Limite de envios    | 5 códigos por destino por hora e 10 por dia; 20 por IP por hora                                     |
+| Orçamento de SMS    | 200 SMS por hora e 1.000 por dia para a API inteira; esgotado, `503` e a sugestão do e-mail         |
 | Armazenamento       | só o HMAC-SHA256 do código, com uma chave secreta do servidor; nunca o código em texto              |
 | Celular             | só Brasil: `+55`, DDD da lista da Anatel, 9 números começando com 9; guardado em E.164              |
 | E-mail              | `net/mail` mais regras próprias; guardado em minúsculas                                             |
@@ -240,6 +241,8 @@ A primeira e a terceira são as mesmas que o app já mostra.
   hora** (protege a conta de SMS de quem tenta mandar para vários números).
   Passou do limite: `429` com quando dá para tentar de novo.
 
+- Além desses, o SMS tem um orçamento para a API inteira (seção 3.8).
+
 ### 3.5 Armazenamento com hash
 
 - Guarda `codigo_hash = HMAC-SHA256(chave, id_da_verificacao + ":" + codigo)`.
@@ -268,6 +271,31 @@ código duas vezes.
 Uma tarefa diária apaga verificações com mais de 24 horas. O limite por dia
 usa só as últimas 24 horas, então nada se perde. Destino e IP são dados
 pessoais e não precisam ficar mais que isso.
+
+### 3.8 Orçamento de SMS
+
+Os limites por destino e por IP não seguram quem tem muitos IPs (SMS
+pumping). Por isso o SMS tem um orçamento para a API inteira
+([decisão 0022](../decisoes/0022-orcamento-de-sms.md)):
+
+- **200 SMS por hora e 1.000 por dia**, nas janelas que andam (a última hora
+  e as últimas 24 horas). Contam todos os SMS gravados em `verifications`,
+  inclusive os que falharam no provedor. O e-mail não entra.
+- A conta é feita na mesma transação que grava o pedido, depois das travas do
+  destino e do IP. Não há trava global: pedidos simultâneos podem passar
+  juntos do último lugar, e o orçamento passa no máximo por eles.
+- **Esgotado:** `503 send_failed`, com "Não conseguimos enviar o código agora.
+  Tente de novo ou use o e-mail." O pedido não é gravado e não conta nos
+  outros limites. Os limites por destino e por IP são conferidos antes: quem
+  passou deles continua recebendo o `429` com o tempo de espera.
+- **No log:** cada SMS gravado com o uso em 80% ou mais de uma janela
+  escreve um aviso (`WARN`), e o que usa o último lugar (ou passa dele, com
+  pedidos simultâneos) escreve um erro (`ERROR`). A cada envio, e não só no
+  que cruza a marca, porque dois pedidos simultâneos podem pular o número
+  exato.
+- **Conversão:** de hora em hora, a API conta os celulares que receberam SMS
+  entre 70 e 10 minutos atrás e quantos deles confirmaram um código. Com 20
+  ou mais e menos de 30% confirmados, escreve um aviso no log.
 
 ## 4. Envio no MVP local
 
