@@ -199,6 +199,15 @@ void main() {
       expect(botao.onPressed, isNull);
       final trocar = tester.widget<TextButton>(find.byType(TextButton));
       expect(trocar.onPressed, isNull);
+      // O campo fica só para leitura, sem perder o foco.
+      final campo = tester.widget<TextField>(
+        find.descendant(
+          of: find.byKey(const ValueKey('campo-celular')),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(campo.readOnly, isTrue);
+      expect(campo.enabled, isNot(false));
 
       await tester.tap(find.text('Enviando código...'), warnIfMissed: false);
       await tester.pump();
