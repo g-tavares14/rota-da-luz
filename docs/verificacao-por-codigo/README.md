@@ -5,9 +5,13 @@ estão em [diagramas.md](diagramas.md).
 
 **Estado:** o pedido e a confirmação do código (seções 2 a 4) estão
 implementados na API (`api/internal/verification`), e a confirmação certa já
-abre a sessão do app ([docs/sessao](../sessao/README.md)). Falta a ligação
-com o app: a tela "Digite o código" (`app/lib/telas/entrada/tela_codigo.dart`)
-ainda é só visual.
+abre a sessão do app ([docs/sessao](../sessao/README.md)). No app, a tela
+"Entrar" (`app/lib/telas/entrada/tela_entrar.dart`) já pede o código em
+`POST /v1/verifications`, mostra os erros da API e abre "Digite o código" com
+o destino mascarado e o relógio de reenvio. Lá, "Reenviar código" pede outro
+código na API. Quem volta para Entrar e pede de novo para o mesmo destino
+antes de 60 s cai de novo em "Digite o código", com o código já enviado. A
+confirmação em `app/lib/telas/entrada/tela_codigo.dart` entra na F1.8.
 
 **Nomes na API:** este documento foi escrito com nomes em português, mas na
 `api/` rotas, campos do JSON, valores e variáveis de ambiente ficam em inglês
@@ -161,10 +165,9 @@ biblioteca [nyaruka/phonenumbers](https://github.com/nyaruka/phonenumbers)
 (porta da libphonenumber do Google) só vale a pena quando o app aceitar
 números de outros países.
 
-O app hoje confere só os 11 números e o 9 (`celularCompleto` em
-`app/lib/componentes/formatadores.dart`). Quando a API existir, vale passar a
-conferir o DDD também, com a mesma tabela, para o erro aparecer antes de
-gastar a internet do peregrino.
+O app confere os 11 números, o 9 e o DDD pela mesma tabela (`celularCompleto`
+e `dddValido` em `app/lib/componentes/formatadores.dart`), para o erro aparecer
+antes de gastar a internet do peregrino.
 
 ### 2.2 E-mail
 

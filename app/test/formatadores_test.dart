@@ -71,6 +71,40 @@ void main() {
     expect(celularCompleto('1231234567'), isFalse);
   });
 
+  test('dddValido aceita os DDDs da Anatel e recusa os inexistentes', () {
+    for (final valido in ['11', '12', '21', '48', '61', '79', '85', '99']) {
+      expect(dddValido('($valido) 99123-4567'), isTrue, reason: valido);
+    }
+    for (final invalido in [
+      '00',
+      '09',
+      '10',
+      '20',
+      '23',
+      '25',
+      '26',
+      '29',
+      '30',
+      '36',
+      '39',
+      '40',
+      '50',
+      '52',
+      '56',
+      '60',
+      '70',
+      '72',
+      '76',
+      '78',
+      '80',
+      '90',
+    ]) {
+      expect(dddValido('($invalido) 99123-4567'), isFalse, reason: invalido);
+    }
+    expect(dddValido('1'), isFalse);
+    expect(dddValido(''), isFalse);
+  });
+
   test('contarDigitos ignora pontuação', () {
     expect(contarDigitos('(12) 99123-4567'), 11);
     expect(contarDigitos('123.456.789-09'), 11);

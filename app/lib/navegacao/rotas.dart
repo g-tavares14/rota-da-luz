@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api/verificacao_api.dart';
 import '../dados/caminhada_exemplo.dart';
 import '../telas/abas/tela_caminho.dart';
 import '../telas/abas/tela_carimbos.dart';
@@ -37,10 +38,10 @@ abstract final class Rotas {
   static const pacote = '/pacote';
   static const largada = '/largada';
 
-  /// Use [codigoPara] para montar o endereço com o destino.
+  /// A tela Entrar abre esta rota com um `PedidoDeCodigo` no `extra`.
   static const codigo = '/codigo';
 
-  /// Tela do código, dizendo para onde ele foi (celular formatado ou e-mail).
+  /// Tela do código só com o destino, sem pedido na API (exemplos e testes).
   static String codigoPara(String destino, {bool porEmail = false}) => Uri(
     path: codigo,
     queryParameters: {'para': destino, 'via': porEmail ? 'email' : 'sms'},
@@ -82,7 +83,10 @@ abstract final class Rotas {
 /// Por enquanto o app sempre abre na tela de boas-vindas. Quando o cadastro
 /// salvar o perfil, um `redirect` aqui manda quem já tem conta direto para
 /// [Rotas.caminho].
-GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
+GoRouter criarRoteador({
+  String localInicial = Rotas.boasVindas,
+  required VerificacaoApi verificacao,
+}) {
   final chaveRaiz = GlobalKey<NavigatorState>(debugLabel: 'raiz');
   return GoRouter(
     navigatorKey: chaveRaiz,
@@ -98,11 +102,20 @@ GoRouter criarRoteador({String localInicial = Rotas.boasVindas}) {
       ),
       GoRoute(
         path: Rotas.entrar,
-        builder: (context, state) => const TelaEntrar(),
+        builder: (context, state) => TelaEntrar(verificacao: verificacao),
       ),
       GoRoute(
         path: Rotas.codigo,
         builder: (context, state) {
+          final extra = state.extra;
+          if (extra is PedidoDeCodigo) {
+            return TelaCodigo(
+              destino: extra.enviada.destinoMascarado,
+              porEmail: extra.enviada.canal == CanalDeVerificacao.email,
+              esperaParaReenviar: extra.espera,
+              reenviar: extra.reenviar,
+            );
+          }
           final parametros = state.uri.queryParameters;
           return TelaCodigo(
             destino: parametros['para'] ?? 'o seu celular',
