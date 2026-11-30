@@ -113,11 +113,57 @@ func TestRefreshAppPreviousWithinGrace(t *testing.T) {
 	if !accessWorks(t, sessions, retried.Access) {
 		t.Error("o par do pedido repetido não vale")
 	}
-	if _, _, err := refresh(sessions, lost.Refresh); !errors.Is(err, session.ErrInvalidRefreshToken) {
-		t.Errorf("renovar com o par perdido: erro = %v, esperado ErrInvalidRefreshToken", err)
-	}
 	if n := countRows(t, pool, `SELECT count(*) FROM sessions WHERE revoked_at IS NULL`); n != 1 {
 		t.Error("o pedido repetido derrubou a sessão")
+	}
+	// O par perdido nunca chegou ao app; se aparecer, duas pontas tinham o
+	// token anterior (decisão 0020).
+	if _, _, err := refresh(sessions, lost.Refresh); !errors.Is(err, session.ErrSessionRevoked) {
+		t.Errorf("renovar com o par perdido: erro = %v, esperado ErrSessionRevoked", err)
+	}
+	if accessWorks(t, sessions, retried.Access) {
+		t.Error("o par do pedido repetido continua valendo depois do reuso")
+	}
+}
+
+// Alguém copiou o token de renovação e renovou antes do app, que ainda não
+// tinha usado o par novo: pela 0013 isso passa. Quando o app aparece com o
+// par que recebeu, a sessão cai para as duas pontas (decisão 0020).
+func TestRefreshAppOrphanedPairRevokes(t *testing.T) {
+	pool := testPool(t)
+	sessions := NewSessions(pool)
+	s, first := openAppSession(t, pool, "+5512991234567")
+
+	app, _, err := refresh(sessions, first.Refresh)
+	if err != nil {
+		t.Fatalf("troca do app: %v", err)
+	}
+	// O app guardou o par novo, mas ainda não usou (sem sinal). A cópia do
+	// token anterior renova horas depois.
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE sessions SET rotated_at = now() - interval '3 hours' WHERE id = $1::uuid`, s.ID.String()); err != nil {
+		t.Fatal(err)
+	}
+	thief, _, err := refresh(sessions, first.Refresh)
+	if err != nil {
+		t.Fatalf("renovação da cópia: %v", err)
+	}
+	if !accessWorks(t, sessions, thief.Access) {
+		t.Fatal("o par da cópia não vale")
+	}
+
+	// O sinal volta e o app renova com o par que recebeu.
+	if _, _, err := refresh(sessions, app.Refresh); !errors.Is(err, session.ErrSessionRevoked) {
+		t.Fatalf("renovação do app: erro = %v, esperado ErrSessionRevoked", err)
+	}
+	if n := countRows(t, pool, `SELECT count(*) FROM sessions WHERE id = $1::uuid AND revoked_reason = 'refresh_reuse'`, s.ID.String()); n != 1 {
+		t.Error("a sessão não foi revogada por refresh_reuse")
+	}
+	if accessWorks(t, sessions, thief.Access) {
+		t.Error("a cópia continua com acesso depois do reuso")
+	}
+	if _, _, err := refresh(sessions, thief.Refresh); !errors.Is(err, session.ErrSessionRevoked) {
+		t.Errorf("renovar com o par da cópia: erro = %v, esperado ErrSessionRevoked", err)
 	}
 }
 

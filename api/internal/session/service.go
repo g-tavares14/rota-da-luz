@@ -72,8 +72,10 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Issued, err
 	next, tokens := newRotation(s.policy)
 	var sessionID uuid.UUID
 	var action RefreshAction
+	var orphaned bool
 	decide := func(stored Stored, now time.Time) (RefreshAction, error) {
 		sessionID = stored.ID
+		orphaned = stored.Orphaned
 		var err error
 		action, err = s.policy.DecideRefresh(stored, now)
 		return action, err
@@ -85,8 +87,11 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Issued, err
 	defer cancel()
 	account, expiry, err := s.repo.RefreshApp(ctx, Hash(refreshToken), decide, next)
 	if errors.Is(err, ErrSessionRevoked) && action == RefreshRevoke {
-		s.log.WarnContext(ctx, "token de renovação anterior usado depois da folga, com o par atual já em uso; sessão revogada",
-			slog.String("session_id", sessionID.String()))
+		msg := "token de renovação anterior usado depois da folga, com o par atual já em uso; sessão revogada"
+		if orphaned {
+			msg = "token de renovação tirado do lugar por um pedido repetido com o anterior; sessão revogada"
+		}
+		s.log.WarnContext(ctx, msg, slog.String("session_id", sessionID.String()))
 	}
 	if err != nil {
 		return Issued{}, err
