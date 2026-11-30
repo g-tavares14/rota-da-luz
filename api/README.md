@@ -302,6 +302,28 @@ Nada do perfil vai para o log.
 As regras e as mensagens de cada campo estão na
 [especificação](../docs/cadastro/README.md#7-api).
 
+## Registro de pedidos
+
+Cada pedido, menos o `/health`, vira uma linha JSON no log:
+
+```json
+{ "level": "INFO", "msg": "pedido", "method": "POST", "route": "POST /v1/verifications/{id}/confirmation", "status": 422, "duration_ms": 12, "network": "203.0.113.0/24" }
+```
+
+`route` é a rota, sem os ids; `network` é a rede de quem pediu (/24 no IPv4,
+/48 no IPv6), nunca o IP inteiro. Corpo, token e destino do código nunca
+entram (decisão 0016). Respostas `5xx` saem com `level: ERROR`.
+
+Sinais de ataque para alertar no provedor de logs:
+
+| Sinal                                                     | O que pode ser                     |
+| --------------------------------------------------------- | ---------------------------------- |
+| muitos `422` em `.../confirmation`                        | força bruta do código              |
+| muitos `429` em `POST /v1/verifications`, ou muitos `201` | abuso de SMS (pumping)             |
+| muitos `401` em `POST /v1/sessions/refresh`               | tokens roubados ou inventados      |
+| `session_revoked` com aviso de reuso no log               | token de renovação copiado         |
+| muitos `503` com `overloaded`                             | rajada ou ataque de negação        |
+
 ## Como a API está organizada
 
 ```
