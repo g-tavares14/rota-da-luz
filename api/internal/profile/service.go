@@ -18,6 +18,12 @@ type Repository interface {
 	ByAccount(ctx context.Context, accountID uuid.UUID) (Stored, error)
 }
 
+// Prazos das operações de perfil no banco.
+const (
+	readTimeout = 3 * time.Second
+	saveTimeout = 5 * time.Second
+)
+
 // Service cuida do cadastro. É a única camada que vê o CPF em texto, e só
 // na gravação: o repositório recebe o CPF cifrado, e a leitura devolve só o
 // mascarado (decisão 0021).
@@ -45,7 +51,9 @@ func (s *Service) SaveProfile(ctx context.Context, account session.AccountDetail
 	}
 
 	masked := MaskCPF(in.CPF)
-	updatedAt, err := s.repo.Save(ctx, account.ID, Stored{
+	saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
+	defer cancel()
+	updatedAt, err := s.repo.Save(saveCtx, account.ID, Stored{
 		FullName:         in.FullName,
 		CPFEncrypted:     s.cipher.Encrypt(account.ID, in.CPF),
 		CPFMasked:        masked,
@@ -72,7 +80,9 @@ func (s *Service) SaveProfile(ctx context.Context, account session.AccountDetail
 // nem é aberto. Sem perfil: ErrNotFound. Qualquer outro erro é falha do
 // banco.
 func (s *Service) ProfileByAccount(ctx context.Context, accountID uuid.UUID) (Profile, error) {
-	stored, err := s.repo.ByAccount(ctx, accountID)
+	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	stored, err := s.repo.ByAccount(readCtx, accountID)
 	if err != nil {
 		return Profile{}, err
 	}
