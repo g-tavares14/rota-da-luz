@@ -132,8 +132,11 @@ logo depois de uma renovação o app manda o pedido que estava esperando com o
 token de acesso novo (seção 3.4).
 
 Isso é uma troca consciente: quem roubar o token anterior e usar antes de o
-app usar o par novo (ou nos 2 minutos) consegue um par, e o app do peregrino
-recebe `401 invalid_refresh_token` na renovação seguinte. Sem essa regra, um
+app usar o par novo (ou nos 2 minutos) consegue um par. O pedido repetido
+guarda o hash do par que ele tirou do lugar (`orphaned_refresh_hash`); quando
+o app do peregrino renova com esse par, as duas pontas tinham o anterior, e a
+sessão é revogada (`refresh_reuse`, `401 session_revoked`), derrubando também
+quem usou a cópia ([decisão 0020](../decisoes/0020-reuso-no-pedido-repetido.md)). Sem essa regra, um
 peregrino que perdeu a resposta da renovação e ficou sem sinal seria tirado da
 conta no meio da rota, o que é pior, e contraria a regra da seção 3.4.
 
