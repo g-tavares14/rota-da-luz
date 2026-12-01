@@ -25,6 +25,7 @@ cd app
 flutter pub get
 flutter run          # com um emulador ou celular conectado
 flutter test         # testes
+flutter test --coverage   # cobertura em coverage/lcov.info (mínimo de 80% no CI, decisão 0025)
 flutter analyze      # análise estática
 ```
 

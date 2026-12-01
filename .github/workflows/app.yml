@@ -32,4 +32,21 @@ jobs:
       - name: Análise
         run: flutter analyze
       - name: Testes
-        run: flutter test
+        run: flutter test --coverage
+      # Decisão 0025: abaixo de 80% das linhas no total, o job falha. O
+      # lcov.info só lista os arquivos que algum teste importa.
+      - name: Cobertura (mínimo 80%)
+        run: |
+          total=$(awk -F: '/^LF:/ { lf += $2 } /^LH:/ { lh += $2 } END { printf "%.1f", 100 * lh / lf }' coverage/lcov.info)
+          {
+            echo "### Cobertura do app: ${total}%"
+            echo
+            echo '| Arquivo | Linhas |'
+            echo '| --- | --- |'
+            awk -F: '/^SF:/ { f = $2 } /^LF:/ { lf = $2 } /^LH:/ { if (lf > 0 && 100 * $2 / lf < 80) printf "| %s | %.1f%% |\n", f, 100 * $2 / lf }' coverage/lcov.info
+          } >> "$GITHUB_STEP_SUMMARY"
+          if awk -v t="$total" 'BEGIN { exit !(t < 80) }'; then
+            echo "::error::Cobertura do app em ${total}%, abaixo do mínimo de 80% (decisão 0025)"
+            exit 1
+          fi
+          echo "Cobertura do app: ${total}%"
