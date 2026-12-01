@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../componentes/cartao_de_atalho.dart';
+import '../../componentes/cartao_de_link.dart';
 import '../../componentes/icone_e_texto.dart';
 import '../../componentes/numeros_de_emergencia.dart';
 import '../../navegacao/rotas.dart';
@@ -62,10 +62,10 @@ class _TelaAlertaEnviadoState extends State<TelaAlertaEnviado> {
                     const SizedBox(height: MedidasRota.espacoP + 3),
                     const NumerosDeEmergencia(preenchidos: true),
                     const SizedBox(height: MedidasRota.espacoP + 3),
-                    CartaoDeAtalho(
+                    CartaoDeLink(
                       icone: Icons.home_outlined,
                       titulo: 'Apoio mais perto: ${ExemploSos.apoioMaisPerto}',
-                      resumo: ExemploSos.descricaoApoio,
+                      descricao: ExemploSos.descricaoApoio,
                       aoTocar: () => ScaffoldMessenger.of(context)
                         ..hideCurrentSnackBar()
                         ..showSnackBar(
@@ -77,10 +77,10 @@ class _TelaAlertaEnviadoState extends State<TelaAlertaEnviado> {
                         ),
                     ),
                     const SizedBox(height: MedidasRota.espacoP + 3),
-                    CartaoDeAtalho(
+                    CartaoDeLink(
                       icone: Icons.medical_services_outlined,
                       titulo: 'Primeiros socorros',
-                      resumo: 'Funciona sem internet',
+                      descricao: 'Funciona sem internet',
                       aoTocar: () => context.push(Rotas.primeirosSocorros),
                     ),
                   ],

@@ -3,7 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../tema/tema.dart';
 
 /// Cartão que leva para outra tela: ícone, título, uma linha de explicação
-/// e a seta à direita. Ex.: "Certificado · Liberado ao chegar em Aparecida".
+/// e a seta à direita. Ex.: "Contato de emergência · Marcos · (12)
+/// 99876-5432".
+///
+/// Com [destaque], o título é maior e o cartão tem mais respiro, para o
+/// cartão que fecha uma tela (ex.: "Certificado" nos Carimbos).
 class CartaoDeLink extends StatelessWidget {
   const CartaoDeLink({
     super.key,
@@ -11,12 +15,14 @@ class CartaoDeLink extends StatelessWidget {
     required this.titulo,
     required this.descricao,
     required this.aoTocar,
+    this.destaque = false,
   });
 
   final IconData icone;
   final String titulo;
   final String descricao;
   final VoidCallback aoTocar;
+  final bool destaque;
 
   @override
   Widget build(BuildContext context) {
@@ -41,10 +47,15 @@ class CartaoDeLink extends StatelessWidget {
               minHeight: MedidasRota.alturaBotao,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: MedidasRota.espacoG - 4,
-                vertical: MedidasRota.espacoM - 4,
-              ),
+              padding: destaque
+                  ? const EdgeInsets.symmetric(
+                      horizontal: MedidasRota.espacoG - 4,
+                      vertical: MedidasRota.espacoM - 4,
+                    )
+                  : const EdgeInsets.symmetric(
+                      horizontal: MedidasRota.espacoM,
+                      vertical: 10,
+                    ),
               child: Row(
                 children: [
                   Icon(icone, size: 28),
@@ -53,12 +64,19 @@ class CartaoDeLink extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(titulo, style: tema.textTheme.titleLarge),
+                        Text(
+                          titulo,
+                          style: destaque
+                              ? tema.textTheme.titleLarge
+                              : tema.textTheme.titleMedium,
+                        ),
                         Text(
                           descricao,
                           style: tema.textTheme.bodyMedium?.copyWith(
                             color: p.texto,
-                            fontWeight: TipografiaRota.semiNegrito,
+                            fontWeight: destaque
+                                ? TipografiaRota.semiNegrito
+                                : null,
                           ),
                         ),
                       ],

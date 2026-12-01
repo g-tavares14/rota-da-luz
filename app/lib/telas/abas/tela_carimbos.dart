@@ -94,6 +94,7 @@ class TelaCarimbos extends StatelessWidget {
                 titulo: 'Certificado',
                 descricao: 'Liberado ao chegar em Aparecida',
                 aoTocar: () => context.push(Rotas.certificado),
+                destaque: true,
               ),
             ],
           ),
