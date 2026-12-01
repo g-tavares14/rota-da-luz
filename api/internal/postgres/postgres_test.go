@@ -6,7 +6,7 @@ import (
 )
 
 func TestParsePoolConfigDefaults(t *testing.T) {
-	cfg, err := parsePoolConfig("postgres://rotadaluz:rotadaluz@localhost:5432/rotadaluz?sslmode=disable")
+	cfg, err := parsePoolConfig("postgres://rotadaluz@localhost:5432/rotadaluz?sslmode=disable")
 	if err != nil {
 		t.Fatalf("parsePoolConfig: %v", err)
 	}
@@ -22,7 +22,7 @@ func TestParsePoolConfigDefaults(t *testing.T) {
 }
 
 func TestParsePoolConfigRespectsExplicitParams(t *testing.T) {
-	cfg, err := parsePoolConfig("postgres://rotadaluz:rotadaluz@localhost:5432/rotadaluz?sslmode=disable&pool_max_conns=8&pool_max_conn_lifetime=10m&pool_max_conn_idle_time=2m")
+	cfg, err := parsePoolConfig("postgres://rotadaluz@localhost:5432/rotadaluz?sslmode=disable&pool_max_conns=8&pool_max_conn_lifetime=10m&pool_max_conn_idle_time=2m")
 	if err != nil {
 		t.Fatalf("parsePoolConfig: %v", err)
 	}
