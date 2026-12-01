@@ -2,7 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../componentes/avatar_de_iniciais.dart';
-import '../../componentes/cartao_de_atalho.dart';
+import '../../componentes/cartao_de_link.dart';
 import '../../componentes/formatadores.dart';
 import '../../componentes/interruptor_com_texto.dart';
 import '../../componentes/linha_de_ajuste.dart';
@@ -140,17 +140,17 @@ class _TelaPerfilState extends State<TelaPerfil> {
             entreSecoes,
             const TituloDeSecao('Segurança'),
             abaixoDoTitulo,
-            CartaoDeAtalho(
+            CartaoDeLink(
               icone: Icons.phone_outlined,
               titulo: 'Contato de emergência',
-              resumo: _contato,
+              descricao: _contato,
               aoTocar: () => _avisarQueFalta('Trocar o contato de emergência'),
             ),
             const SizedBox(height: MedidasRota.espacoM),
-            CartaoDeAtalho(
+            CartaoDeLink(
               icone: Icons.medical_services_outlined,
               titulo: 'Saúde (opcional)',
-              resumo: 'Sangue, alergias, remédios',
+              descricao: 'Sangue, alergias, remédios',
               aoTocar: () => _avisarQueFalta('A ficha de saúde'),
             ),
             entreSecoes,

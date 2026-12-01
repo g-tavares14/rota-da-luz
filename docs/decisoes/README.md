@@ -33,6 +33,7 @@ onde vale e como conferir. Quem revisa um PR usa este registro
 | 0022 | [Orçamento de SMS para a API inteira](0022-orcamento-de-sms.md)                                | aceita               | 2026-11-30 |
 | 0023 | [Limites dos códigos por IP real, finalidade e erros](0023-limites-dos-codigos.md)             | aceita               | 2026-11-30 |
 | 0024 | [Meta de escala (100 mil simultâneos) e contrato da fila de saída](0024-escala-e-fila-de-saida.md) | proposta         | 2026-11-30 |
+| 0025 | [Cobertura mínima de 80% nos testes](0025-cobertura-minima.md)                                 | aceita               | 2026-12-01 |
 
 ## Como registrar uma decisão
 

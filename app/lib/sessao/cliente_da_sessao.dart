@@ -41,6 +41,9 @@ class ClienteDaSessao {
   Future<Json> get(String caminho) =>
       _comToken((token) => _api.get(caminho, token: token));
 
+  Future<Json> post(String caminho, {required Json corpo}) =>
+      _comToken((token) => _api.post(caminho, corpo: corpo, token: token));
+
   Future<Json> put(String caminho, {required Json corpo}) =>
       _comToken((token) => _api.put(caminho, corpo: corpo, token: token));
 

@@ -1,8 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/tema.dart';
+import 'circulo_tracejado.dart';
 
 /// Em que pé está uma parte de um processo, ex.: um item do pacote offline.
 enum EstadoDoItem { pronto, emAndamento, pendente }
@@ -98,37 +97,12 @@ class _CirculoDeEstado extends StatelessWidget {
             size: 18,
           ),
         ),
-        EstadoDoItem.pendente => CustomPaint(
-          painter: _CirculoTracejado(p.texto),
+        EstadoDoItem.pendente => CirculoTracejado(
+          cor: p.texto,
+          espessura: MedidasRota.borda,
+          tracos: 10,
         ),
       },
     );
   }
-}
-
-class _CirculoTracejado extends CustomPainter {
-  _CirculoTracejado(this.cor);
-
-  final Color cor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const tracos = 10;
-    const passo = 2 * math.pi / tracos;
-    final raio = (size.shortestSide - MedidasRota.borda) / 2;
-    final pincel = Paint()
-      ..color = cor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = MedidasRota.borda;
-    final area = Rect.fromCircle(
-      center: size.center(Offset.zero),
-      radius: raio,
-    );
-    for (var i = 0; i < tracos; i++) {
-      canvas.drawArc(area, i * passo, passo * 0.55, false, pincel);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CirculoTracejado antigo) => antigo.cor != cor;
 }
