@@ -25,6 +25,7 @@ final class ErroDaApi extends FalhaDaApi {
     this.reenviarEm,
     this.tentarEm,
     this.tentativasRestantes,
+    this.esperarPor,
   });
 
   /// Status HTTP, de 400 para cima.
@@ -50,13 +51,17 @@ final class ErroDaApi extends FalhaDaApi {
   /// Quantas vezes ainda dá para errar o código (`attempts_remaining`).
   final int? tentativasRestantes;
 
+  /// Quanto tempo esperar antes de tentar de novo, vindo do cabeçalho HTTP
+  /// `Retry-After` (ex.: `503 overloaded` ou `429`).
+  final Duration? esperarPor;
+
   @override
   bool get passageira => status >= 500;
 
   /// Lê o corpo de uma resposta de erro, já decodificado do JSON. Devolve
   /// `null` se não é um erro da API: pode ser a página de um proxy ou do
   /// login de um Wi-Fi. Os campos extras que vierem errados ficam de fora.
-  static ErroDaApi? ler(int status, Object? corpo) {
+  static ErroDaApi? ler(int status, Object? corpo, {String? retryAfter}) {
     if (corpo
         case {'error': final String codigo, 'message': final String mensagem}
         when status >= 400 && codigo.isNotEmpty && mensagem.isNotEmpty) {
@@ -74,6 +79,7 @@ final class ErroDaApi extends FalhaDaApi {
         reenviarEm: _data(corpo['resend_at']),
         tentarEm: _data(corpo['retry_at']),
         tentativasRestantes: tentativas is int ? tentativas : null,
+        esperarPor: _espera(retryAfter),
       );
     }
     return null;
@@ -81,6 +87,13 @@ final class ErroDaApi extends FalhaDaApi {
 
   static DateTime? _data(Object? valor) =>
       valor is String ? DateTime.tryParse(valor) : null;
+
+  static Duration? _espera(String? cabecalho) {
+    if (cabecalho == null) return null;
+    final segundos = int.tryParse(cabecalho.trim());
+    if (segundos == null || segundos <= 0) return null;
+    return Duration(seconds: segundos);
+  }
 
   @override
   String toString() => 'ErroDaApi($status $codigo)';

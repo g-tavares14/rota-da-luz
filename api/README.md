@@ -110,16 +110,20 @@ gofmt -l .                           # lista arquivos fora do formato
 
 ### Prazos e sobrecarga
 
-Cada instância atende até 512 pedidos `/v1` ao mesmo tempo. Com tudo ocupado,
-a API responde na hora, sem fila:
+Cada instância atende até **512 pedidos simultâneos** nas rotas rápidas (`/v1/me`,
+sessões, perfil e confirmação) e até **64 pedidos simultâneos** à parte em
+`POST /v1/verifications` (para lentidão no provedor de SMS/SMTP não travar o
+restante da API). Com tudo ocupado, a API responde na hora, sem fila:
 
 ```json
 { "error": "overloaded", "message": "Muita gente usando agora. Tentamos de novo daqui a pouco." }
 ```
 
-com status `503` e `Retry-After: 5`. O `/health` fica fora desse limite. O
-pedido inteiro tem 15 s para chegar, a resposta 20 s para sair, a conexão
-parada fecha em 60 s e os cabeçalhos têm até 16 KiB.
+com status `503` e `Retry-After: 5` (registrado no log em nível `WARN` com o
+padrão real da rota). O `/health` fica fora desse limite. O pedido inteiro tem
+15 s para chegar, a resposta 20 s para sair, a conexão parada fecha em 60 s e
+os cabeçalhos têm até 16 KiB. Sem `pool_max_conns` na `DATABASE_URL`, o pool
+usa 32 conexões por instância.
 
 ### `POST /v1/verifications`
 

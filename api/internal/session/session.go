@@ -109,12 +109,6 @@ func NewAppSession(ip netip.Addr, userAgent string, policy Policy) (NewApp, Toke
 	}, tokens
 }
 
-// Account é a conta do app dona da sessão.
-type Account struct {
-	ID              uuid.UUID
-	ProfileComplete bool
-}
-
 // Expiry são os prazos de uma sessão gravada, pelo relógio do banco.
 type Expiry struct {
 	AccessExpiresAt  time.Time
@@ -136,12 +130,13 @@ var ErrNotFound = errors.New("session: sessão não encontrada")
 // Current é a sessão do app achada pelo token de acesso, com a conta dona.
 type Current struct {
 	ID      uuid.UUID
-	Account AccountDetails
+	Account Account
 }
 
-// AccountDetails é a conta do app como GET /v1/me devolve. Phone ou Email
-// fica vazio: a conta nasce de um destino só (seção 2).
-type AccountDetails struct {
+// Account é a conta do app dona da sessão. Phone ou Email fica vazio: a
+// conta nasce de um destino só (seção 2). Na confirmação do código e na
+// renovação, só ID e ProfileComplete vêm preenchidos.
+type Account struct {
 	ID              uuid.UUID
 	Phone           string
 	Email           string

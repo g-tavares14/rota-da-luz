@@ -34,7 +34,7 @@ func (r *Profiles) Save(ctx context.Context, accountID uuid.UUID, p profile.Stor
 			INSERT INTO profiles (
 				account_id, full_name, cpf_encrypted, cpf_masked,
 				emergency_name, emergency_phone, travel_mode)
-			VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
 			ON CONFLICT (account_id) DO UPDATE SET
 				full_name = EXCLUDED.full_name,
 				cpf_encrypted = EXCLUDED.cpf_encrypted,
@@ -44,13 +44,13 @@ func (r *Profiles) Save(ctx context.Context, accountID uuid.UUID, p profile.Stor
 				travel_mode = EXCLUDED.travel_mode,
 				updated_at = EXCLUDED.updated_at
 			RETURNING updated_at`,
-			accountID.String(), p.FullName, p.CPFEncrypted, p.CPFMasked,
+			accountID, p.FullName, p.CPFEncrypted, p.CPFMasked,
 			p.EmergencyContact.Name, p.EmergencyContact.Phone, p.TravelMode,
 		).Scan(&updatedAt)
 		if err != nil {
 			return fmt.Errorf("gravar perfil: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `UPDATE accounts SET profile_complete = true WHERE id = $1::uuid`, accountID.String()); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE accounts SET profile_complete = true WHERE id = $1`, accountID); err != nil {
 			return fmt.Errorf("completar conta: %w", err)
 		}
 		return nil
@@ -61,21 +61,22 @@ func (r *Profiles) Save(ctx context.Context, accountID uuid.UUID, p profile.Stor
 	return updatedAt, nil
 }
 
-// ByAccount lê o perfil da conta. Sem perfil: profile.ErrNotFound.
-func (r *Profiles) ByAccount(ctx context.Context, accountID uuid.UUID) (profile.Stored, error) {
-	var p profile.Stored
+// ByAccount lê o perfil da conta sem buscar cpf_encrypted (decisão 0021).
+// Sem perfil: profile.ErrNotFound.
+func (r *Profiles) ByAccount(ctx context.Context, accountID uuid.UUID) (profile.Profile, error) {
+	var p profile.Profile
 	err := r.pool.QueryRow(ctx, `
-		SELECT full_name, cpf_encrypted, cpf_masked,
+		SELECT full_name, cpf_masked,
 		       emergency_name, emergency_phone, travel_mode, updated_at
-		FROM profiles WHERE account_id = $1::uuid`,
-		accountID.String(),
-	).Scan(&p.FullName, &p.CPFEncrypted, &p.CPFMasked,
+		FROM profiles WHERE account_id = $1`,
+		accountID,
+	).Scan(&p.FullName, &p.CPFMasked,
 		&p.EmergencyContact.Name, &p.EmergencyContact.Phone, &p.TravelMode, &p.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return profile.Stored{}, profile.ErrNotFound
+		return profile.Profile{}, profile.ErrNotFound
 	}
 	if err != nil {
-		return profile.Stored{}, fmt.Errorf("postgres: ler perfil: %w", err)
+		return profile.Profile{}, fmt.Errorf("postgres: ler perfil: %w", err)
 	}
 	return p, nil
 }

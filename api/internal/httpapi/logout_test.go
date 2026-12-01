@@ -23,7 +23,7 @@ func deleteSession(t *testing.T, sessions AppSessions, authorization string) *ht
 }
 
 func TestLogoutOK(t *testing.T) {
-	current := session.Current{ID: uuid.NewV4(), Account: session.AccountDetails{ID: uuid.NewV4()}}
+	current := session.Current{ID: uuid.NewV4(), Account: session.Account{ID: uuid.NewV4()}}
 	sessions := &fakeSessions{current: current}
 
 	rec := deleteSession(t, sessions, "Bearer "+testTokens(t).Access)

@@ -33,8 +33,10 @@ type Repository interface {
 	RevokeApp(ctx context.Context, id uuid.UUID, reason RevokedReason) error
 }
 
-// Prazos das escritas no banco.
+// Prazos das operações no banco.
 const (
+	// accessLookupTimeout limita a busca da sessão pelo token de acesso.
+	accessLookupTimeout = 3 * time.Second
 	// refreshTimeout limita a transação da renovação.
 	refreshTimeout = 5 * time.Second
 	// logoutTimeout limita a revogação na saída.
@@ -57,6 +59,8 @@ func NewService(repo Repository, log *slog.Logger) *Service {
 // AppSessionByAccessHash acha a sessão do app pelo SHA-256 do token de
 // acesso. Veja Repository.
 func (s *Service) AppSessionByAccessHash(ctx context.Context, accessHash []byte) (Current, error) {
+	ctx, cancel := context.WithTimeout(ctx, accessLookupTimeout)
+	defer cancel()
 	return s.repo.AppSessionByAccessHash(ctx, accessHash)
 }
 

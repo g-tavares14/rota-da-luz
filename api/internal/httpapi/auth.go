@@ -47,8 +47,7 @@ func requireApp(sessions AppSessions, log *slog.Logger, next http.HandlerFunc) h
 			return
 		}
 		if err != nil {
-			log.ErrorContext(r.Context(), "falha ao conferir a sessão", slog.Any("error", err))
-			writeJSON(w, log, http.StatusInternalServerError, errorResponse{Error: "internal_error", Message: msgInternal})
+			writeInternalError(w, r, log, "falha ao conferir a sessão", err)
 			return
 		}
 

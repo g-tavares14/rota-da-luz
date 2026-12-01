@@ -33,11 +33,13 @@ func storedProfile(t *testing.T, accountID uuid.UUID) profile.Stored {
 		t.Fatalf("NewCPFCipher: %v", err)
 	}
 	return profile.Stored{
-		FullName:         "Ana Paula Ribeiro",
-		CPFEncrypted:     c.Encrypt(accountID, "52998224725"),
-		CPFMasked:        profile.MaskCPF("52998224725"),
-		EmergencyContact: profile.Contact{Name: "Marcos (irmão)", Phone: "+5512998765432"},
-		TravelMode:       profile.TravelWalk,
+		Profile: profile.Profile{
+			FullName:         "Ana Paula Ribeiro",
+			CPFMasked:        profile.MaskCPF("52998224725"),
+			EmergencyContact: profile.Contact{Name: "Marcos (irmão)", Phone: "+5512998765432"},
+			TravelMode:       profile.TravelWalk,
+		},
+		CPFEncrypted: c.Encrypt(accountID, "52998224725"),
 	}
 }
 
@@ -64,9 +66,16 @@ func TestProfilesSave(t *testing.T) {
 	if !got.UpdatedAt.Equal(first.UpdatedAt) || got.UpdatedAt.IsZero() {
 		t.Errorf("updated_at = %v, esperado %v", got.UpdatedAt, first.UpdatedAt)
 	}
+	wantFirst := profile.Profile{
+		FullName:         first.FullName,
+		CPFMasked:        first.CPFMasked,
+		EmergencyContact: first.EmergencyContact,
+		TravelMode:       first.TravelMode,
+		UpdatedAt:        first.UpdatedAt,
+	}
 	got.UpdatedAt = first.UpdatedAt
-	if !reflect.DeepEqual(got, first) {
-		t.Errorf("perfil = %+v, esperado %+v", got, first)
+	if !reflect.DeepEqual(got, wantFirst) {
+		t.Errorf("perfil = %+v, esperado %+v", got, wantFirst)
 	}
 	const complete = `SELECT count(*) FROM accounts WHERE id = $1::uuid AND profile_complete`
 	if countRows(t, pool, complete, account.String()) != 1 {
@@ -93,9 +102,16 @@ func TestProfilesSave(t *testing.T) {
 	if got, err = profiles.ByAccount(ctx, account); err != nil {
 		t.Fatalf("ByAccount: %v", err)
 	}
+	wantSecond := profile.Profile{
+		FullName:         second.FullName,
+		CPFMasked:        second.CPFMasked,
+		EmergencyContact: second.EmergencyContact,
+		TravelMode:       second.TravelMode,
+		UpdatedAt:        second.UpdatedAt,
+	}
 	got.UpdatedAt = second.UpdatedAt
-	if !reflect.DeepEqual(got, second) {
-		t.Errorf("perfil depois da edição = %+v, esperado %+v", got, second)
+	if !reflect.DeepEqual(got, wantSecond) {
+		t.Errorf("perfil depois da edição = %+v, esperado %+v", got, wantSecond)
 	}
 	if second.UpdatedAt.Sub(first.UpdatedAt) < 0 || second.UpdatedAt.Sub(first.UpdatedAt) > time.Minute {
 		t.Errorf("updated_at da edição = %v, esperado logo depois de %v", second.UpdatedAt, first.UpdatedAt)
@@ -119,11 +135,11 @@ func TestProfilesNeverStorePlainCPF(t *testing.T) {
 	if _, err := profiles.Save(ctx, account, storedProfile(t, account)); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	got, err := profiles.ByAccount(ctx, account)
-	if err != nil {
-		t.Fatalf("ByAccount: %v", err)
+	var encrypted []byte
+	if err := pool.QueryRow(ctx, `SELECT cpf_encrypted FROM profiles WHERE account_id = $1::uuid`, account.String()).Scan(&encrypted); err != nil {
+		t.Fatalf("ler cpf_encrypted: %v", err)
 	}
-	if bytes.Contains(got.CPFEncrypted, []byte("52998224725")) {
+	if bytes.Contains(encrypted, []byte("52998224725")) {
 		t.Error("a coluna tem o CPF em texto")
 	}
 	if n := countRows(t, pool, `SELECT count(*) FROM profiles p WHERE p::text LIKE '%52998224725%'`); n != 0 {

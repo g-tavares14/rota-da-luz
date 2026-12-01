@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	htmltemplate "html/template"
-	"text/template"
 	"time"
 
 	"github.com/g-tavares14/rota-da-luz/api/internal/email"
@@ -33,17 +32,7 @@ func smsText(d messageData) string {
 	return fmt.Sprintf("Rota da Luz: seu codigo e %s. Vale por %d min. Nao passe para ninguem.", d.Code, d.Minutes)
 }
 
-var (
-	emailSubject = template.Must(template.New("subject").Parse(
-		`Seu código da Rota da Luz: {{.Code}}`))
-
-	emailText = template.Must(template.New("text").Parse(
-		`Seu código para entrar {{.Where}} é {{.Code}}.
-
-Ele vale por {{.Minutes}} minutos. Se você não pediu, pode ignorar este e-mail.
-`))
-
-	emailHTML = htmltemplate.Must(htmltemplate.New("html").Parse(`<!doctype html>
+var emailHTML = htmltemplate.Must(htmltemplate.New("html").Parse(`<!doctype html>
 <html lang="pt-BR">
 <body style="font-family: Arial, sans-serif; font-size: 18px; color: #1a1a1a;">
 <p>Seu código para entrar {{.Where}} é</p>
@@ -52,18 +41,19 @@ Ele vale por {{.Minutes}} minutos. Se você não pediu, pode ignorar este e-mail
 </body>
 </html>
 `))
-)
 
 func codeEmail(to string, d messageData) (email.Message, error) {
-	var subject, text, html bytes.Buffer
-	if err := emailSubject.Execute(&subject, d); err != nil {
-		return email.Message{}, err
-	}
-	if err := emailText.Execute(&text, d); err != nil {
-		return email.Message{}, err
-	}
+	var html bytes.Buffer
 	if err := emailHTML.Execute(&html, d); err != nil {
 		return email.Message{}, err
 	}
-	return email.Message{To: to, Subject: subject.String(), Text: text.String(), HTML: html.String()}, nil
+	return email.Message{
+		To:      to,
+		Subject: fmt.Sprintf("Seu código da Rota da Luz: %s", d.Code),
+		Text: fmt.Sprintf(
+			"Seu código para entrar %s é %s.\n\nEle vale por %d minutos. Se você não pediu, pode ignorar este e-mail.\n",
+			d.Where, d.Code, d.Minutes,
+		),
+		HTML: html.String(),
+	}, nil
 }

@@ -25,7 +25,7 @@ const profileBody = `{
 }`
 
 // profileOwner é a conta de quem faz os pedidos dos testes.
-var profileOwner = session.AccountDetails{ID: uuid.NewV4(), Phone: "+5512991234567"}
+var profileOwner = session.Account{ID: uuid.NewV4(), Phone: "+5512991234567"}
 
 // putProfile faz o PUT com um token de acesso válido da profileOwner.
 func putProfile(t *testing.T, profiles Profiles, log *slog.Logger, contentType, body string) *httptest.ResponseRecorder {

@@ -14,9 +14,16 @@ type Repository interface {
 	// Save troca o perfil inteiro da conta e liga profile_complete, numa
 	// transação só. Devolve a hora da gravação, pelo relógio do banco.
 	Save(ctx context.Context, accountID uuid.UUID, p Stored) (time.Time, error)
-	// ByAccount lê o perfil da conta. Sem perfil: ErrNotFound.
-	ByAccount(ctx context.Context, accountID uuid.UUID) (Stored, error)
+	// ByAccount lê o perfil da conta, já sem o CPF cifrado (decisão 0021).
+	// Sem perfil: ErrNotFound.
+	ByAccount(ctx context.Context, accountID uuid.UUID) (Profile, error)
 }
+
+// Prazos das operações de perfil no banco.
+const (
+	readTimeout = 3 * time.Second
+	saveTimeout = 5 * time.Second
+)
 
 // Service cuida do cadastro. É a única camada que vê o CPF em texto, e só
 // na gravação: o repositório recebe o CPF cifrado, e a leitura devolve só o
@@ -38,49 +45,36 @@ func NewService(repo Repository, cipher *CPFCipher, log *slog.Logger) *Service {
 //
 // Com campos errados, o erro é um *InvalidError e nada é gravado; qualquer
 // outro é falha do banco.
-func (s *Service) SaveProfile(ctx context.Context, account session.AccountDetails, in Input) (session.AccountDetails, Profile, error) {
+func (s *Service) SaveProfile(ctx context.Context, account session.Account, in Input) (session.Account, Profile, error) {
 	in, err := in.Normalize(account.Phone)
 	if err != nil {
-		return session.AccountDetails{}, Profile{}, err
+		return session.Account{}, Profile{}, err
 	}
 
-	masked := MaskCPF(in.CPF)
-	updatedAt, err := s.repo.Save(ctx, account.ID, Stored{
+	saved := Profile{
 		FullName:         in.FullName,
-		CPFEncrypted:     s.cipher.Encrypt(account.ID, in.CPF),
-		CPFMasked:        masked,
+		CPFMasked:        MaskCPF(in.CPF),
 		EmergencyContact: in.EmergencyContact,
 		TravelMode:       in.TravelMode,
-	})
+	}
+	saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
+	defer cancel()
+	saved.UpdatedAt, err = s.repo.Save(saveCtx, account.ID, Stored{Profile: saved, CPFEncrypted: s.cipher.Encrypt(account.ID, in.CPF)})
 	if err != nil {
-		return session.AccountDetails{}, Profile{}, err
+		return session.Account{}, Profile{}, err
 	}
 
 	// Só o id: nada do perfil vai para o log (seção 5).
 	s.log.InfoContext(ctx, "perfil salvo", slog.String("account_id", account.ID.String()))
 	account.ProfileComplete = true
-	return account, Profile{
-		FullName:         in.FullName,
-		CPFMasked:        masked,
-		EmergencyContact: in.EmergencyContact,
-		TravelMode:       in.TravelMode,
-		UpdatedAt:        updatedAt,
-	}, nil
+	return account, saved, nil
 }
 
 // ProfileByAccount lê o perfil da conta, com o CPF só mascarado: o cifrado
-// nem é aberto. Sem perfil: ErrNotFound. Qualquer outro erro é falha do
-// banco.
+// nem sai do banco (decisão 0021). Sem perfil: ErrNotFound. Qualquer outro
+// erro é falha do banco.
 func (s *Service) ProfileByAccount(ctx context.Context, accountID uuid.UUID) (Profile, error) {
-	stored, err := s.repo.ByAccount(ctx, accountID)
-	if err != nil {
-		return Profile{}, err
-	}
-	return Profile{
-		FullName:         stored.FullName,
-		CPFMasked:        stored.CPFMasked,
-		EmergencyContact: stored.EmergencyContact,
-		TravelMode:       stored.TravelMode,
-		UpdatedAt:        stored.UpdatedAt,
-	}, nil
+	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	return s.repo.ByAccount(readCtx, accountID)
 }

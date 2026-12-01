@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"errors"
 	"log/slog"
 	"net/http"
 
@@ -36,21 +35,20 @@ func refreshSession(sessions AppSessions, log *slog.Logger) http.HandlerFunc {
 	}
 }
 
+var refreshErrors = []mappedError{
+	{session.ErrInvalidRefreshToken, http.StatusUnauthorized, "invalid_refresh_token", msgSessionEnded},
+	{session.ErrSessionExpired, http.StatusUnauthorized, "session_expired", msgSessionEnded},
+	{session.ErrSessionRevoked, http.StatusUnauthorized, "session_revoked", msgSessionEnded},
+}
+
 // writeRefreshError traduz os erros da renovação para HTTP. Uma falha do
 // banco responde 500, não 401: o app só sai da conta quando a API diz que a
 // sessão acabou (seção 3.4).
 func writeRefreshError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
-	switch {
-	case errors.Is(err, session.ErrInvalidRefreshToken):
-		writeJSON(w, log, http.StatusUnauthorized, errorResponse{Error: "invalid_refresh_token", Message: msgSessionEnded})
-	case errors.Is(err, session.ErrSessionExpired):
-		writeJSON(w, log, http.StatusUnauthorized, errorResponse{Error: "session_expired", Message: msgSessionEnded})
-	case errors.Is(err, session.ErrSessionRevoked):
-		writeJSON(w, log, http.StatusUnauthorized, errorResponse{Error: "session_revoked", Message: msgSessionEnded})
-	default:
-		log.ErrorContext(r.Context(), "falha ao renovar a sessão", slog.Any("error", err))
-		writeJSON(w, log, http.StatusInternalServerError, errorResponse{Error: "internal_error", Message: msgInternal})
+	if writeMappedError(w, log, err, refreshErrors) {
+		return
 	}
+	writeInternalError(w, r, log, "falha ao renovar a sessão", err)
 }
 
 // logout atende DELETE /v1/sessions/current: encerra a sessão dona do token
@@ -61,8 +59,7 @@ func writeRefreshError(w http.ResponseWriter, r *http.Request, log *slog.Logger,
 func logout(sessions AppSessions, log *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := sessions.Logout(r.Context(), appSessionFrom(r.Context())); err != nil {
-			log.ErrorContext(r.Context(), "falha ao encerrar a sessão", slog.Any("error", err))
-			writeJSON(w, log, http.StatusInternalServerError, errorResponse{Error: "internal_error", Message: msgInternal})
+			writeInternalError(w, r, log, "falha ao encerrar a sessão", err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

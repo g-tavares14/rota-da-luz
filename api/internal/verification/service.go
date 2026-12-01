@@ -52,6 +52,8 @@ type EmailSender interface {
 
 // Tempos do envio.
 const (
+	// createTimeout limita a transação de checagem de limites e gravação inicial.
+	createTimeout = 5 * time.Second
 	// sendTimeout limita a espera pelo provedor de SMS ou e-mail (seção 4.4).
 	sendTimeout = 10 * time.Second
 	// markTimeout limita a gravação do resultado do envio.
@@ -114,7 +116,8 @@ func (s *Service) RequestCode(ctx context.Context, req Request) (Sent, error) {
 		return s.limits.Check(h)
 	}
 	id := uuid.NewV4()
-	v, err := s.repo.Create(ctx, Verification{
+	createCtx, cancelCreate := context.WithTimeout(ctx, createTimeout)
+	v, err := s.repo.Create(createCtx, Verification{
 		ID:          id,
 		Channel:     dest.Channel,
 		Destination: dest.Value,
@@ -123,6 +126,7 @@ func (s *Service) RequestCode(ctx context.Context, req Request) (Sent, error) {
 		Status:      StatusSending,
 		IP:          req.IP,
 	}, s.limits.Validity, check)
+	cancelCreate()
 	if err != nil {
 		return Sent{}, err
 	}

@@ -59,11 +59,11 @@ type fakeProfiles struct {
 	gotAccount uuid.UUID
 
 	saves        int
-	gotSaveOwner session.AccountDetails
+	gotSaveOwner session.Account
 	gotInput     profile.Input
 }
 
-func (f *fakeProfiles) SaveProfile(_ context.Context, account session.AccountDetails, in profile.Input) (session.AccountDetails, profile.Profile, error) {
+func (f *fakeProfiles) SaveProfile(_ context.Context, account session.Account, in profile.Input) (session.Account, profile.Profile, error) {
 	f.saves++
 	f.gotSaveOwner = account
 	f.gotInput = in
@@ -120,7 +120,7 @@ func TestMeOK(t *testing.T) {
 	accountID := uuid.MustParse("5f1c2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b")
 	sessions := &fakeSessions{current: session.Current{
 		ID:      uuid.NewV4(),
-		Account: session.AccountDetails{ID: accountID, Phone: "+5512991234567", ProfileComplete: true},
+		Account: session.Account{ID: accountID, Phone: "+5512991234567", ProfileComplete: true},
 	}}
 	profiles := &fakeProfiles{profile: testProfile}
 
@@ -166,7 +166,7 @@ func TestMeWithoutProfile(t *testing.T) {
 		{"perfil não encontrado", true, profile.ErrNotFound, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			account := session.AccountDetails{ID: uuid.NewV4(), Email: "ana@example.com", ProfileComplete: tc.complete}
+			account := session.Account{ID: uuid.NewV4(), Email: "ana@example.com", ProfileComplete: tc.complete}
 			profiles := &fakeProfiles{err: tc.err}
 			rec := getMe(t, &fakeSessions{current: session.Current{Account: account}}, profiles, authorization)
 			if rec.Code != http.StatusOK {
@@ -185,7 +185,7 @@ func TestMeWithoutProfile(t *testing.T) {
 
 func TestMeProfileError(t *testing.T) {
 	// Um perfil que não abre não pode parecer um cadastro por fazer.
-	account := session.AccountDetails{ID: uuid.NewV4(), ProfileComplete: true}
+	account := session.Account{ID: uuid.NewV4(), ProfileComplete: true}
 	rec := getMe(t, &fakeSessions{current: session.Current{Account: account}},
 		&fakeProfiles{err: errors.New("banco fora")}, "Bearer "+testTokens(t).Access)
 	if rec.Code != http.StatusInternalServerError {

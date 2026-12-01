@@ -32,15 +32,21 @@ func (f *fakeRepo) Save(_ context.Context, accountID uuid.UUID, p Stored) (time.
 	return testUpdatedAt, nil
 }
 
-func (f *fakeRepo) ByAccount(_ context.Context, accountID uuid.UUID) (Stored, error) {
+func (f *fakeRepo) ByAccount(_ context.Context, accountID uuid.UUID) (Profile, error) {
 	if f.err != nil {
-		return Stored{}, f.err
+		return Profile{}, f.err
 	}
 	p, ok := f.profiles[accountID]
 	if !ok {
-		return Stored{}, ErrNotFound
+		return Profile{}, ErrNotFound
 	}
-	return p, nil
+	return Profile{
+		FullName:         p.FullName,
+		CPFMasked:        p.CPFMasked,
+		EmergencyContact: p.EmergencyContact,
+		TravelMode:       p.TravelMode,
+		UpdatedAt:        p.UpdatedAt,
+	}, nil
 }
 
 // newTestService devolve o serviço, o repositório falso e o log.
@@ -65,7 +71,7 @@ func wantNoPersonalData(t *testing.T, logs *bytes.Buffer) {
 
 func TestServiceSaveProfile(t *testing.T) {
 	service, repo, logs := newTestService(t)
-	account := session.AccountDetails{ID: uuid.NewV4(), Phone: testOwnPhone}
+	account := session.Account{ID: uuid.NewV4(), Phone: testOwnPhone}
 
 	gotAccount, got, err := service.SaveProfile(context.Background(), account, validInput())
 	if err != nil {
@@ -117,7 +123,7 @@ func TestServiceSaveProfileInvalid(t *testing.T) {
 	in := validInput()
 	in.EmergencyContact.Phone = testOwnPhone
 
-	_, _, err := service.SaveProfile(context.Background(), session.AccountDetails{ID: uuid.NewV4(), Phone: testOwnPhone}, in)
+	_, _, err := service.SaveProfile(context.Background(), session.Account{ID: uuid.NewV4(), Phone: testOwnPhone}, in)
 	var invalid *InvalidError
 	if !errors.As(err, &invalid) || !errors.Is(invalid.Fields[FieldEmergencyPhone], ErrEmergencyPhoneOwn) {
 		t.Errorf("erro = %v, esperado o celular da própria conta", err)
@@ -131,7 +137,7 @@ func TestServiceSaveProfileInvalid(t *testing.T) {
 func TestServiceDatabaseError(t *testing.T) {
 	service, repo, logs := newTestService(t)
 	repo.err = errors.New("banco fora")
-	account := session.AccountDetails{ID: uuid.NewV4()}
+	account := session.Account{ID: uuid.NewV4()}
 
 	gotAccount, _, err := service.SaveProfile(context.Background(), account, validInput())
 	if !errors.Is(err, repo.err) || gotAccount.ProfileComplete {
@@ -148,7 +154,7 @@ func TestServiceDatabaseError(t *testing.T) {
 func TestServiceProfileByAccountErrors(t *testing.T) {
 	service, repo, _ := newTestService(t)
 	ctx := context.Background()
-	account := session.AccountDetails{ID: uuid.NewV4()}
+	account := session.Account{ID: uuid.NewV4()}
 
 	if _, err := service.ProfileByAccount(ctx, account.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("sem perfil: erro = %v, esperado ErrNotFound", err)
