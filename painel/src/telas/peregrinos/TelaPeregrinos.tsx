@@ -24,15 +24,24 @@ function semAcento(texto: string) {
     .toLowerCase();
 }
 
-function combinaComBusca(p: Peregrino, busca: string) {
+/** Nome sem acento de cada peregrino, calculado uma vez e não a cada tecla. */
+const nomesSemAcento = new Map(
+  peregrinos.map((p) => [p.id, semAcento(p.nome)]),
+);
+
+/**
+ * Função que diz se um peregrino combina com a busca. O termo é preparado
+ * uma vez por busca, não uma vez por linha.
+ */
+function buscaPor(busca: string): (p: Peregrino) => boolean {
   const termo = semAcento(busca.trim());
-  if (!termo) return true;
+  if (!termo) return () => true;
   const digitos = termo.replace(/\D/g, "");
-  return (
-    semAcento(p.nome).includes(termo) ||
-    (digitos.length >= 3 &&
-      (p.celular.includes(digitos) || p.documentoFinal.includes(digitos)))
-  );
+  const porNumero = digitos.length >= 3;
+  return (p) =>
+    nomesSemAcento.get(p.id)!.includes(termo) ||
+    (porNumero &&
+      (p.celular.includes(digitos) || p.documentoFinal.includes(digitos)));
 }
 
 /**
@@ -44,16 +53,15 @@ export function TelaPeregrinos() {
   const [etapa, setEtapa] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
 
-  const visiveis = useMemo(
-    () =>
-      peregrinos.filter(
-        (p) =>
-          (filtro === "todos" || p.filtros.includes(filtro)) &&
-          (etapa === "" || p.etapa === Number(etapa)) &&
-          combinaComBusca(p, busca),
-      ),
-    [busca, etapa, filtro],
-  );
+  const visiveis = useMemo(() => {
+    const combina = buscaPor(busca);
+    return peregrinos.filter(
+      (p) =>
+        (filtro === "todos" || p.filtros.includes(filtro)) &&
+        (etapa === "" || p.etapa === Number(etapa)) &&
+        combina(p),
+    );
+  }, [busca, etapa, filtro]);
 
   const totalDoFiltro = filtros.find((f) => f.id === filtro)!.total;
 
