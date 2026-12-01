@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"time"
 	"uuid"
 
 	"github.com/g-tavares14/rota-da-luz/api/internal/profile"
@@ -22,8 +21,8 @@ type Profiles interface {
 // meResponse é a conta do app com o perfil do cadastro. Profile é null
 // enquanto a conta não tem perfil.
 type meResponse struct {
-	Account meAccount  `json:"account"`
-	Profile *meProfile `json:"profile"`
+	Account meAccount        `json:"account"`
+	Profile *profile.Profile `json:"profile"`
 }
 
 // meAccount é a conta do app. Phone (em E.164) ou Email vem null: a conta
@@ -33,21 +32,6 @@ type meAccount struct {
 	Phone           *string `json:"phone"`
 	Email           *string `json:"email"`
 	ProfileComplete bool    `json:"profile_complete"`
-}
-
-// meProfile é o perfil do dono da conta. Do CPF, só a forma mascarada: o
-// inteiro não sai da API, nem para o dono (decisão 0021).
-type meProfile struct {
-	FullName         string           `json:"full_name"`
-	CPFMasked        string           `json:"cpf_masked"`
-	EmergencyContact emergencyContact `json:"emergency_contact"`
-	TravelMode       string           `json:"travel_mode"`
-	UpdatedAt        time.Time        `json:"updated_at"`
-}
-
-type emergencyContact struct {
-	Name  string `json:"name"`
-	Phone string `json:"phone"`
 }
 
 // me atende GET /v1/me: devolve a conta dona do token de acesso, com o
@@ -83,13 +67,10 @@ func writeMe(w http.ResponseWriter, log *slog.Logger, account session.Account, p
 		ProfileComplete: account.ProfileComplete,
 	}}
 	if p != nil {
-		body.Profile = &meProfile{
-			FullName:         p.FullName,
-			CPFMasked:        p.CPFMasked,
-			EmergencyContact: emergencyContact(p.EmergencyContact),
-			TravelMode:       string(p.TravelMode),
-			UpdatedAt:        p.UpdatedAt.UTC(),
-		}
+		// Do CPF, o Profile só tem a forma mascarada (decisão 0021).
+		utc := *p
+		utc.UpdatedAt = p.UpdatedAt.UTC()
+		body.Profile = &utc
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, log, http.StatusOK, body)

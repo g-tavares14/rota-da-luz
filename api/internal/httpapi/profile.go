@@ -8,14 +8,6 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/profile"
 )
 
-// saveProfileBody é o corpo de PUT /v1/me/profile.
-type saveProfileBody struct {
-	FullName         string           `json:"full_name"`
-	CPF              string           `json:"cpf"`
-	EmergencyContact emergencyContact `json:"emergency_contact"`
-	TravelMode       string           `json:"travel_mode"`
-}
-
 // msgInvalidProfile é a mensagem geral do 422 do cadastro; cada campo tem a
 // sua.
 const msgInvalidProfile = "Confira os campos marcados."
@@ -43,18 +35,13 @@ var profileFieldMessages = map[error]string{
 // requireApp.
 func saveProfile(profiles Profiles, log *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var body saveProfileBody
-		if !decodeJSONBody(w, r, log, &body) {
+		var in profile.Input
+		if !decodeJSONBody(w, r, log, &in) {
 			return
 		}
 
 		owner := appSessionFrom(r.Context()).Account
-		account, saved, err := profiles.SaveProfile(r.Context(), owner, profile.Input{
-			FullName:         body.FullName,
-			CPF:              body.CPF,
-			EmergencyContact: profile.Contact(body.EmergencyContact),
-			TravelMode:       profile.TravelMode(body.TravelMode),
-		})
+		account, saved, err := profiles.SaveProfile(r.Context(), owner, in)
 
 		var invalid *profile.InvalidError
 		if errors.As(err, &invalid) {
