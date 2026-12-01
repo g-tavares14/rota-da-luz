@@ -164,7 +164,7 @@ Router. Por enquanto é só visual, com dados de exemplo em
 cd painel
 npm install
 npm run dev          # abre em http://localhost:5173
-npm test             # testes (Vitest + Testing Library)
+npm test             # testes (Vitest + Testing Library) e cobertura mínima de 80% (decisão 0025)
 npm run tipos        # checagem de tipos
 npm run formatar     # Prettier
 ```
