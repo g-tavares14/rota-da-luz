@@ -28,7 +28,8 @@ const unlockTimeout = 5 * time.Second
 // TryWithLock tenta pegar uma trava de sessão no PostgreSQL (sem esperar) e
 // roda fn se conseguir. Quando outra instância já está com a trava, devolve
 // (false, nil) na hora. A trava é solta na mesma conexão antes de devolvê-la
-// ao pool.
+// ao pool; se o unlock falhar, a conexão é fechada para a trava não ficar
+// presa nela.
 func TryWithLock(ctx context.Context, pool *pgxpool.Pool, key int32, fn func(context.Context) error) (bool, error) {
 	conn, err := pool.Acquire(ctx)
 	if err != nil {
@@ -46,7 +47,12 @@ func TryWithLock(ctx context.Context, pool *pgxpool.Pool, key int32, fn func(con
 	defer func() {
 		unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlockTimeout)
 		defer cancel()
-		_, _ = conn.Exec(unlockCtx, `SELECT pg_advisory_unlock($1, $2)`, lockMaintenance, key)
+		if _, err := conn.Exec(unlockCtx, `SELECT pg_advisory_unlock($1, $2)`, lockMaintenance, key); err != nil {
+			// Sem o unlock, a conexão voltaria ao pool ainda com a trava, e
+			// nenhuma instância rodaria a tarefa até ela ser reciclada.
+			// Fechar a conexão solta a trava no PostgreSQL.
+			_ = conn.Conn().Close(unlockCtx)
+		}
 	}()
 
 	return true, fn(ctx)
