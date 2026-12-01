@@ -92,6 +92,8 @@ ela só roda em `development`.
 ```sh
 go test ./...                        # testes (não precisam do banco)
 TEST_DATABASE_URL=$DATABASE_URL go test ./internal/postgres/   # testes do repositório no banco
+TEST_DATABASE_URL=$DATABASE_URL go test -coverprofile=cobertura.out ./...   # cobertura, como no CI
+go tool cover -func=cobertura.out    # por função e o total (mínimo de 80%, decisão 0025)
 go vet ./...                         # análise estática
 gofmt -l .                           # lista arquivos fora do formato
 ```

@@ -53,4 +53,21 @@ jobs:
       - name: Testes
         env:
           TEST_DATABASE_URL: postgres://rotadaluz@127.0.0.1:5432/rotadaluz_test?sslmode=disable
-        run: go test ./...
+        run: go test -coverprofile=cobertura.out ./...
+      # Decisão 0025: abaixo de 80% de cobertura no total, o job falha.
+      - name: Cobertura (mínimo 80%)
+        run: |
+          go tool cover -func=cobertura.out > cobertura.txt
+          total=$(awk '/^total:/ { sub("%", "", $NF); print $NF }' cobertura.txt)
+          {
+            echo "### Cobertura da API: ${total}%"
+            echo
+            echo '```'
+            awk '$NF + 0 < 80' cobertura.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if awk -v t="$total" 'BEGIN { exit !(t < 80) }'; then
+            echo "::error::Cobertura da API em ${total}%, abaixo do mínimo de 80% (decisão 0025)"
+            exit 1
+          fi
+          echo "Cobertura da API: ${total}%"

@@ -3,3 +3,7 @@
 
 # Binário gerado por go build
 /api
+
+# Cobertura do go test -coverprofile (o CI gera e confere; decisão 0025)
+cobertura.out
+cobertura.txt
