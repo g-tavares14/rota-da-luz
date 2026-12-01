@@ -27,6 +27,15 @@ double haversine(PontoGeo a, PontoGeo b) {
   return 2 * raio * math.asin(math.sqrt(h));
 }
 
+class _Ponto implements NaRota {
+  const _Ponto(this.nome, this.metro, {this.agua = false});
+
+  final String nome;
+  @override
+  final double metro;
+  final bool agua;
+}
+
 void main() {
   group('GeometriaDaRota', () {
     test('precisa de pelo menos dois pontos', () {
@@ -133,6 +142,36 @@ void main() {
 
       expect(cursor.atualizar(pontos.first).trecho, 0);
       expect(cursor.atualizar(pontos.last).trecho, 28);
+    });
+  });
+
+  group('PontosNaRota', () {
+    final pontos = PontosNaRota(const [
+      _Ponto('Pouso', 9000),
+      _Ponto('Bica', 1200, agua: true),
+      _Ponto('Carimbo', 5000),
+      _Ponto('Mercado', 5000, agua: true),
+    ]);
+
+    test('ordena pelo metro', () {
+      expect(pontos.todos.map((p) => p.metro), [1200, 5000, 5000, 9000]);
+    });
+
+    test('o próximo é o primeiro em ou depois do metro', () {
+      expect(pontos.proximo(0)?.nome, 'Bica');
+      expect(pontos.proximo(1200)?.nome, 'Bica');
+      expect(pontos.proximo(1201)?.metro, 5000);
+      expect(pontos.proximo(9001), isNull);
+    });
+
+    test('o próximo pode filtrar pelo tipo', () {
+      expect(pontos.proximo(1201, onde: (p) => p.agua)?.nome, 'Mercado');
+      expect(pontos.proximo(5001, onde: (p) => p.agua), isNull);
+    });
+
+    test('entre devolve os pontos do intervalo', () {
+      expect(pontos.entre(1000, 5000).map((p) => p.metro), [1200, 5000, 5000]);
+      expect(pontos.entre(5001, 8999), isEmpty);
     });
   });
 }

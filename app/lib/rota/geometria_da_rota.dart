@@ -171,3 +171,56 @@ class CursorNaRota {
     return _ultima = achada;
   }
 }
+
+/// Algo que fica num ponto da rota, como um ponto de água ou de carimbo.
+abstract interface class NaRota {
+  /// Metros desde o começo da rota.
+  double get metro;
+}
+
+/// Pontos ao longo da rota, ordenados pelo metro, para achar o próximo com
+/// uma busca binária em vez de comparar todos a cada posição.
+class PontosNaRota<T extends NaRota> {
+  PontosNaRota(Iterable<T> pontos)
+    : _pontos = List<T>.unmodifiable(
+        List<T>.of(pontos)..sort((a, b) => a.metro.compareTo(b.metro)),
+      );
+
+  final List<T> _pontos;
+
+  /// Todos, do começo para o fim da rota.
+  List<T> get todos => _pontos;
+
+  /// O primeiro ponto em [metro] ou depois dele, ou `null` se não há mais
+  /// nenhum até o fim da rota. Com [onde], o primeiro que também atende.
+  T? proximo(double metro, {bool Function(T ponto)? onde}) {
+    for (var i = _primeiroEmOuDepois(metro); i < _pontos.length; i++) {
+      final ponto = _pontos[i];
+      if (onde == null || onde(ponto)) return ponto;
+    }
+    return null;
+  }
+
+  /// Os pontos entre [de] e [ate] metros, inclusive.
+  Iterable<T> entre(double de, double ate) sync* {
+    for (var i = _primeiroEmOuDepois(de); i < _pontos.length; i++) {
+      final ponto = _pontos[i];
+      if (ponto.metro > ate) return;
+      yield ponto;
+    }
+  }
+
+  int _primeiroEmOuDepois(double metro) {
+    var baixo = 0;
+    var alto = _pontos.length;
+    while (baixo < alto) {
+      final meio = (baixo + alto) >> 1;
+      if (_pontos[meio].metro < metro) {
+        baixo = meio + 1;
+      } else {
+        alto = meio;
+      }
+    }
+    return baixo;
+  }
+}
