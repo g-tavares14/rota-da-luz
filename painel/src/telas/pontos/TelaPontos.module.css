@@ -6,11 +6,9 @@
 }
 
 .lista {
+  composes: cartao from global;
   flex: 3 1 560px;
   min-width: 0;
-  border: var(--borda);
-  border-radius: var(--raio-cartao);
-  background: var(--branco);
   overflow: hidden;
 }
 
@@ -97,11 +95,9 @@
 
 /* Detalhe do ponto */
 .detalhe {
+  composes: cartao from global;
   flex: 2 1 320px;
   min-width: 0;
-  border: var(--borda);
-  border-radius: var(--raio-cartao);
-  background: var(--branco);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;

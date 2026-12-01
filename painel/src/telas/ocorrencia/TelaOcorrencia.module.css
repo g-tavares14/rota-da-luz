@@ -125,9 +125,7 @@
 }
 
 .cartao {
-  border: var(--borda);
-  border-radius: var(--raio-cartao);
-  background: var(--branco);
+  composes: cartao from global;
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
