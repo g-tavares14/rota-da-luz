@@ -35,6 +35,18 @@ describe("ocorrência SOS", () => {
     expect(screen.getByRole("button", { name: "Copiado" })).toBeInTheDocument();
   });
 
+  it("se o navegador não deixa copiar, o botão não diz que copiou", async () => {
+    const { usuario } = abrirEm("/ocorrencias");
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
+      new Error("sem permissão"),
+    );
+    await usuario.click(screen.getByRole("button", { name: "Copiar" }));
+    expect(screen.getByRole("button", { name: "Copiar" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Copiado" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("mostra o documento mascarado e os dados de saúde", () => {
     abrirEm("/ocorrencias");
     expect(screen.getByText("•••.456.789-••")).toBeInTheDocument();
