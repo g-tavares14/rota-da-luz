@@ -45,10 +45,10 @@ func NewService(repo Repository, cipher *CPFCipher, log *slog.Logger) *Service {
 //
 // Com campos errados, o erro é um *InvalidError e nada é gravado; qualquer
 // outro é falha do banco.
-func (s *Service) SaveProfile(ctx context.Context, account session.AccountDetails, in Input) (session.AccountDetails, Profile, error) {
+func (s *Service) SaveProfile(ctx context.Context, account session.Account, in Input) (session.Account, Profile, error) {
 	in, err := in.Normalize(account.Phone)
 	if err != nil {
-		return session.AccountDetails{}, Profile{}, err
+		return session.Account{}, Profile{}, err
 	}
 
 	masked := MaskCPF(in.CPF)
@@ -62,7 +62,7 @@ func (s *Service) SaveProfile(ctx context.Context, account session.AccountDetail
 		TravelMode:       in.TravelMode,
 	})
 	if err != nil {
-		return session.AccountDetails{}, Profile{}, err
+		return session.Account{}, Profile{}, err
 	}
 
 	// Só o id: nada do perfil vai para o log (seção 5).

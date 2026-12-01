@@ -16,7 +16,7 @@ import (
 // *profile.Service cumpre esta interface; nos testes entra um falso.
 type Profiles interface {
 	ProfileByAccount(ctx context.Context, accountID uuid.UUID) (profile.Profile, error)
-	SaveProfile(ctx context.Context, account session.AccountDetails, in profile.Input) (session.AccountDetails, profile.Profile, error)
+	SaveProfile(ctx context.Context, account session.Account, in profile.Input) (session.Account, profile.Profile, error)
 }
 
 // meResponse é a conta do app com o perfil do cadastro. Profile é null
@@ -75,7 +75,7 @@ func me(profiles Profiles, log *slog.Logger) http.HandlerFunc {
 
 // writeMe responde 200 com a conta e o perfil, que pode ser nil. Dados da
 // pessoa não ficam em cache nenhum.
-func writeMe(w http.ResponseWriter, log *slog.Logger, account session.AccountDetails, p *profile.Profile) {
+func writeMe(w http.ResponseWriter, log *slog.Logger, account session.Account, p *profile.Profile) {
 	body := meResponse{Account: meAccount{
 		ID:              account.ID.String(),
 		Phone:           nullable(account.Phone),

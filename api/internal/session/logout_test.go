@@ -9,7 +9,7 @@ import (
 )
 
 func TestServiceLogout(t *testing.T) {
-	current := Current{ID: uuid.NewV4(), Account: AccountDetails{ID: uuid.NewV4()}}
+	current := Current{ID: uuid.NewV4(), Account: Account{ID: uuid.NewV4()}}
 	repo := &fakeRepo{}
 	service, logs := newTestService(repo)
 

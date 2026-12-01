@@ -71,7 +71,7 @@ func wantNoPersonalData(t *testing.T, logs *bytes.Buffer) {
 
 func TestServiceSaveProfile(t *testing.T) {
 	service, repo, logs := newTestService(t)
-	account := session.AccountDetails{ID: uuid.NewV4(), Phone: testOwnPhone}
+	account := session.Account{ID: uuid.NewV4(), Phone: testOwnPhone}
 
 	gotAccount, got, err := service.SaveProfile(context.Background(), account, validInput())
 	if err != nil {
@@ -123,7 +123,7 @@ func TestServiceSaveProfileInvalid(t *testing.T) {
 	in := validInput()
 	in.EmergencyContact.Phone = testOwnPhone
 
-	_, _, err := service.SaveProfile(context.Background(), session.AccountDetails{ID: uuid.NewV4(), Phone: testOwnPhone}, in)
+	_, _, err := service.SaveProfile(context.Background(), session.Account{ID: uuid.NewV4(), Phone: testOwnPhone}, in)
 	var invalid *InvalidError
 	if !errors.As(err, &invalid) || !errors.Is(invalid.Fields[FieldEmergencyPhone], ErrEmergencyPhoneOwn) {
 		t.Errorf("erro = %v, esperado o celular da própria conta", err)
@@ -137,7 +137,7 @@ func TestServiceSaveProfileInvalid(t *testing.T) {
 func TestServiceDatabaseError(t *testing.T) {
 	service, repo, logs := newTestService(t)
 	repo.err = errors.New("banco fora")
-	account := session.AccountDetails{ID: uuid.NewV4()}
+	account := session.Account{ID: uuid.NewV4()}
 
 	gotAccount, _, err := service.SaveProfile(context.Background(), account, validInput())
 	if !errors.Is(err, repo.err) || gotAccount.ProfileComplete {
@@ -154,7 +154,7 @@ func TestServiceDatabaseError(t *testing.T) {
 func TestServiceProfileByAccountErrors(t *testing.T) {
 	service, repo, _ := newTestService(t)
 	ctx := context.Background()
-	account := session.AccountDetails{ID: uuid.NewV4()}
+	account := session.Account{ID: uuid.NewV4()}
 
 	if _, err := service.ProfileByAccount(ctx, account.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("sem perfil: erro = %v, esperado ErrNotFound", err)
