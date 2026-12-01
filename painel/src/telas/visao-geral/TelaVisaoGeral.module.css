@@ -70,9 +70,7 @@
 }
 
 .indicador {
-  border: var(--borda);
-  border-radius: var(--raio-cartao);
-  background: var(--branco);
+  composes: cartao from global;
   color: var(--tinta);
   padding: 14px 16px;
   display: flex;

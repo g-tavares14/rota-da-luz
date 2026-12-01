@@ -35,9 +35,7 @@
 }
 
 .vazio {
-  border: var(--borda);
-  border-radius: var(--raio-cartao);
-  background: var(--branco);
+  composes: cartao from global;
   padding: 24px 22px;
   font-size: 17px;
   font-weight: 700;
@@ -63,10 +61,8 @@
 }
 
 .caso {
+  composes: cartao from global;
   width: 100%;
-  border: var(--borda);
-  border-radius: var(--raio-cartao);
-  background: var(--branco);
   padding: 15px 17px;
   display: flex;
   flex-direction: column;
@@ -115,11 +111,9 @@
 
 /* Detalhe do caso */
 .detalhe {
+  composes: cartao from global;
   flex: 3 1 520px;
   min-width: 0;
-  border: var(--borda);
-  border-radius: var(--raio-cartao);
-  background: var(--branco);
   padding: 20px 22px;
   display: flex;
   flex-direction: column;

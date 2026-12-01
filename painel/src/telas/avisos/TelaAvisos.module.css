@@ -6,11 +6,9 @@
 }
 
 .formulario {
+  composes: cartao from global;
   flex: 3 1 460px;
   min-width: 0;
-  border: var(--borda);
-  border-radius: var(--raio-cartao);
-  background: var(--branco);
   padding: 20px 22px;
   display: flex;
   flex-direction: column;
@@ -233,9 +231,7 @@
 }
 
 .cartao {
-  border: var(--borda);
-  border-radius: var(--raio-cartao);
-  background: var(--branco);
+  composes: cartao from global;
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
