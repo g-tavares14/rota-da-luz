@@ -116,6 +116,22 @@ void main() {
       expect(api.pedidos, ['GET /v1/me rdl_at_1']);
     });
 
+    test('o POST leva o corpo e o token de acesso', () async {
+      await abrirSessao(par(1));
+      Object? corpo;
+      final api = ApiFalsa((pedido, _) async {
+        corpo = jsonDecode(pedido.body);
+        return json(200, {'results': <Object?>[]});
+      });
+
+      final resposta = await clienteCom(api)
+          .post('/v1/outbox', corpo: {'items': <Object?>[]});
+
+      expect(resposta, {'results': <Object?>[]});
+      expect(corpo, {'items': <Object?>[]});
+      expect(api.pedidos, ['POST /v1/outbox rdl_at_1']);
+    });
+
     test('sem sessão não faz pedido', () async {
       cofre = CofreNaMemoria();
       sessao = Sessao(cofre: cofre);
