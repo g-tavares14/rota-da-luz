@@ -48,17 +48,12 @@ type Profile struct {
 	UpdatedAt time.Time
 }
 
-// Stored é o perfil como fica no banco, com o CPF só cifrado e mascarado.
+// Stored é o perfil como fica no banco: o mesmo Profile, mais o CPF
+// cifrado, que nunca sai da API.
 type Stored struct {
-	FullName string
+	Profile
 	// CPFEncrypted é o que CPFCipher.Encrypt devolveu para a conta.
 	CPFEncrypted []byte
-	// CPFMasked é a única forma do CPF que sai da API.
-	CPFMasked        string
-	EmergencyContact Contact
-	TravelMode       TravelMode
-	// UpdatedAt é a hora da última gravação, pelo relógio do banco.
-	UpdatedAt time.Time
 }
 
 // ErrNotFound é uma conta que ainda não tem perfil.

@@ -51,16 +51,15 @@ func (s *Service) SaveProfile(ctx context.Context, account session.Account, in I
 		return session.Account{}, Profile{}, err
 	}
 
-	masked := MaskCPF(in.CPF)
-	saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
-	defer cancel()
-	updatedAt, err := s.repo.Save(saveCtx, account.ID, Stored{
+	saved := Profile{
 		FullName:         in.FullName,
-		CPFEncrypted:     s.cipher.Encrypt(account.ID, in.CPF),
-		CPFMasked:        masked,
+		CPFMasked:        MaskCPF(in.CPF),
 		EmergencyContact: in.EmergencyContact,
 		TravelMode:       in.TravelMode,
-	})
+	}
+	saveCtx, cancel := context.WithTimeout(ctx, saveTimeout)
+	defer cancel()
+	saved.UpdatedAt, err = s.repo.Save(saveCtx, account.ID, Stored{Profile: saved, CPFEncrypted: s.cipher.Encrypt(account.ID, in.CPF)})
 	if err != nil {
 		return session.Account{}, Profile{}, err
 	}
@@ -68,13 +67,7 @@ func (s *Service) SaveProfile(ctx context.Context, account session.Account, in I
 	// Só o id: nada do perfil vai para o log (seção 5).
 	s.log.InfoContext(ctx, "perfil salvo", slog.String("account_id", account.ID.String()))
 	account.ProfileComplete = true
-	return account, Profile{
-		FullName:         in.FullName,
-		CPFMasked:        masked,
-		EmergencyContact: in.EmergencyContact,
-		TravelMode:       in.TravelMode,
-		UpdatedAt:        updatedAt,
-	}, nil
+	return account, saved, nil
 }
 
 // ProfileByAccount lê o perfil da conta, com o CPF só mascarado: o cifrado

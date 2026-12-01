@@ -33,11 +33,13 @@ func storedProfile(t *testing.T, accountID uuid.UUID) profile.Stored {
 		t.Fatalf("NewCPFCipher: %v", err)
 	}
 	return profile.Stored{
-		FullName:         "Ana Paula Ribeiro",
-		CPFEncrypted:     c.Encrypt(accountID, "52998224725"),
-		CPFMasked:        profile.MaskCPF("52998224725"),
-		EmergencyContact: profile.Contact{Name: "Marcos (irmão)", Phone: "+5512998765432"},
-		TravelMode:       profile.TravelWalk,
+		Profile: profile.Profile{
+			FullName:         "Ana Paula Ribeiro",
+			CPFMasked:        profile.MaskCPF("52998224725"),
+			EmergencyContact: profile.Contact{Name: "Marcos (irmão)", Phone: "+5512998765432"},
+			TravelMode:       profile.TravelWalk,
+		},
+		CPFEncrypted: c.Encrypt(accountID, "52998224725"),
 	}
 }
 
