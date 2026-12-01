@@ -68,3 +68,12 @@ func TestMailpitReportsEmailFailure(t *testing.T) {
 		t.Error("esperava erro com o Mailpit fora do ar")
 	}
 }
+
+func TestMaskPhoneHidesUnexpectedFormats(t *testing.T) {
+	// Fora do formato +55 com 11 números, nada do número vai para o log.
+	for _, phone := range []string{"", "+551299123456", "+5512991234567890"} {
+		if got := maskPhone(phone); got != "****" {
+			t.Errorf("maskPhone(%q) = %q", phone, got)
+		}
+	}
+}
