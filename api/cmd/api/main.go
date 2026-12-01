@@ -98,12 +98,12 @@ func run(log *slog.Logger) error {
 	log.Info("enviadores prontos", slog.String("sms", cfg.SMSProvider), slog.String("smtp", cfg.SMTPHost))
 
 	sessions := postgres.NewSessions(db)
-	go cleanupLoop(ctx, log, db, map[string]cleaner{
+	go cleanupLoop(ctx, log, db, cleanupInterval, map[string]cleaner{
 		"verificações": repo,
 		"sessões":      sessions,
 		"contas":       postgres.NewAccounts(db),
 	})
-	go watchSMSConversion(ctx, log, db, repo)
+	go watchSMSConversion(ctx, log, db, conversionInterval, repo)
 
 	router := httpapi.NewRouter(
 		db,
@@ -131,10 +131,11 @@ type cleaner interface {
 }
 
 // cleanupLoop roda a limpeza de cada tabela ao subir e depois a cada
-// cleanupInterval, até o ctx ser cancelado. Usa trava de sessão no
-// PostgreSQL para que apenas uma instância execute a limpeza por vez.
-func cleanupLoop(ctx context.Context, log *slog.Logger, db *pgxpool.Pool, cleaners map[string]cleaner) {
-	ticker := time.NewTicker(cleanupInterval)
+// interval, até o ctx ser cancelado. Usa trava de sessão no PostgreSQL para
+// que apenas uma instância execute a limpeza por vez. O interval vem de fora
+// para os testes não esperarem uma hora.
+func cleanupLoop(ctx context.Context, log *slog.Logger, db *pgxpool.Pool, interval time.Duration, cleaners map[string]cleaner) {
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
 		_, err := postgres.TryWithLock(ctx, db, postgres.LockCleanup, func(ctx context.Context) error {
@@ -169,10 +170,9 @@ type conversionCounter interface {
 
 // watchSMSConversion escreve um aviso no log quando muitos SMS são enviados
 // e poucos códigos confirmados, o sinal de SMS pumping (decisão 0022). Roda
-// a cada conversionInterval numa única instância por vez, até o ctx ser
-// cancelado.
-func watchSMSConversion(ctx context.Context, log *slog.Logger, db *pgxpool.Pool, counter conversionCounter) {
-	ticker := time.NewTicker(conversionInterval)
+// a cada interval numa única instância por vez, até o ctx ser cancelado.
+func watchSMSConversion(ctx context.Context, log *slog.Logger, db *pgxpool.Pool, interval time.Duration, counter conversionCounter) {
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
 		select {
