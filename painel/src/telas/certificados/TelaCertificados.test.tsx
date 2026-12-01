@@ -98,6 +98,33 @@ describe("certificados", () => {
     ).toBeInTheDocument();
   });
 
+  it("pedir explicação avisa que ainda não chega ao peregrino", async () => {
+    const { usuario } = abrirEm("/certificados");
+    await usuario.click(
+      screen.getByRole("button", { name: "Pedir explicação" }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Pedido de explicação para Rafael Nunes registrado nesta página. Ainda não chega ao peregrino.",
+    );
+    expect(
+      screen.getByRole("tab", { name: "Para revisar · 3" }),
+    ).toBeInTheDocument();
+  });
+
+  it("voltar fecha a recusa sem recusar", async () => {
+    const { usuario } = abrirEm("/certificados");
+    await usuario.click(screen.getByRole("button", { name: "Recusar" }));
+    expect(screen.getByRole("button", { name: "Recusar" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(screen.queryByLabelText("Motivo da recusa")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "Para revisar · 3" }),
+    ).toBeInTheDocument();
+  });
+
   it("depois de decidir tudo, a fila fica vazia", async () => {
     const { usuario } = abrirEm("/certificados");
     for (let i = 0; i < 3; i++) {
