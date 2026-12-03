@@ -109,10 +109,39 @@ que é o que o `import-route` (F2.3) lê.
 
 ### 2.3 Apoios provisórios
 
-Não há apoios provisórios: água, comida, pouso e saúde só entram quando a
-associação ou a equipe do painel cadastrar (F5.5). As telas do app precisam
-funcionar com a lista vazia. Os testes usam apoios de exemplo próprios, que
-não vão para o banco de desenvolvimento.
+Cenário hipotético, para as telas e os testes terem o que mostrar: o
+`import-route` gera os apoios abaixo junto com a rota provisória, todos com
+`provisional = true` e sem telefone. Nenhum nome é de estabelecimento real.
+
+**Nas cidades.** Em cada uma das 9 cidades, 4 apoios em volta do ponto de
+carimbo, deslocados ~110 m (0,001°) para não ficarem um em cima do outro no
+mapa:
+
+| `kind`    | Deslocamento    | Nome                 | Descrição                                   |
+| --------- | --------------- | -------------------- | ------------------------------------------- |
+| `water`   | 0,001° ao norte | Água no centro       | Local aproximado, ainda não conferido.      |
+| `food`    | 0,001° ao sul   | Comida no centro     | Local aproximado, ainda não conferido.      |
+| `lodging` | 0,001° a leste  | Pouso no centro      | Local aproximado, ainda não conferido.      |
+| `health`  | 0,001° a oeste  | Atendimento de saúde | Local aproximado. Em emergência, ligue 192. |
+
+**Pelo caminho.** Em cada uma das 7 etapas, 4 apoios em cima da linha, na
+fração da etapa indicada (`ST_LineInterpolatePoint` no metro
+`start_m + fração × (end_m − start_m)`):
+
+| Fração | `kind`    | Nome              | Descrição                                    |
+| ------ | --------- | ----------------- | -------------------------------------------- |
+| 1/4    | `water`   | Água no caminho   | Local aproximado, ainda não conferido.       |
+| 2/5    | `hazard`  | Trecho de rodovia | Use o acostamento, de frente para os carros. |
+| 1/2    | `support` | Ponto de apoio    | Local aproximado, ainda não conferido.       |
+| 3/4    | `food`    | Comida no caminho | Local aproximado, ainda não conferido.       |
+
+São 36 apoios nas cidades e 28 pelo caminho, 64 no total. O `import-route`
+só gera os apoios hipotéticos com a rota provisória e numa base sem apoios;
+com o traçado oficial, nada é gerado.
+
+O de saúde é o que mais engana se ficar: alguém com problema pode andar até
+um lugar que não existe. Por isso a descrição manda ligar para o 192 e ele é
+o primeiro a sair na lista "Antes de produção".
 
 ### 2.4 Antes de produção
 
@@ -125,7 +154,8 @@ Lista do que precisa acontecer antes de abrir o app para os peregrinos:
 3. Conferir cada ponto de carimbo no lugar (teste de campo, F8.4) e corrigir
    pelo painel (F5.5): coordenadas do local onde se carimba, raio de 100 m e
    `provisional = false`.
-4. Cadastrar os apoios oficiais (água, pousadas, hospitais).
+4. Apagar os 64 apoios hipotéticos (seção 2.3), começando pelos de saúde, e
+   cadastrar os oficiais (água, pousadas, hospitais, com telefone).
 5. Confirmar que o log da API em produção não traz mais o aviso de rota
    provisória (seção 5.3) e que o pacote sai com `provisional: false` em
    tudo.
@@ -440,6 +470,9 @@ No `import-route` (F2.3), com um GPX pequeno de teste e com o provisório:
 - Um ponto a mais de 500 m da linha faz o comando falhar sem gravar nada,
   com o `slug` na mensagem.
 - Importar o mesmo arquivo duas vezes não muda nada, nem a versão.
+- Com a rota provisória numa base vazia, saem 64 apoios hipotéticos, todos
+  `provisional`, sem telefone e a menos de 500 m da linha; com o traçado
+  oficial, nenhum.
 - Importar um arquivo diferente soma 1 na versão e recalcula o `route_m` dos
   pontos e apoios.
 - A simplificação mantém a altitude dos pontos que ficam.
