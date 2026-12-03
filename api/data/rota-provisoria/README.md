@@ -32,7 +32,7 @@ Em 2026-12-03, com o Overture Maps `2026-11-18.0`:
 ```sh
 python3 -m venv /tmp/venv
 /tmp/venv/bin/pip install pyarrow fsspec aiohttp shapely scipy numpy
-/tmp/venv/bin/python data/rota-provisoria/gerar_tracado.py data/rota-provisoria/rota.json
+/tmp/venv/bin/python data/rota-provisoria/gerar_tracado.py
 ```
 
 - **Vias:** as ruas e estradas do tema de transporte do

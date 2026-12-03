@@ -8,9 +8,10 @@ ponto vem do relevo SRTM de 1 segundo de arco (tiles "skadi" da AWS).
 Uso, de dentro de api/:
 
     python3 -m venv /tmp/venv && /tmp/venv/bin/pip install pyarrow fsspec aiohttp shapely scipy numpy
-    /tmp/venv/bin/python data/rota-provisoria/gerar_tracado.py data/rota-provisoria/rota.json
+    /tmp/venv/bin/python data/rota-provisoria/gerar_tracado.py
 
-Grava o GPX no caminho do gpx_file do manifesto. Os downloads ficam em
+Lê o rota.json desta pasta e grava o GPX, com o nome do gpx_file do
+manifesto, também nesta pasta. Os downloads ficam em
 cache em ~/.cache/rota-da-luz/. Com os mesmos dados de entrada, o GPX sai
 igual byte a byte (sem data dentro), e o import-route não vê mudança.
 """
@@ -286,8 +287,13 @@ def write_gpx(path, coords, elevations):
     Path(path).write_text("\n".join(lines), encoding="utf-8")
 
 
-def main(manifest_path):
-    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+# Pasta do script: o manifesto vem dela e o GPX vai para ela, sem caminho
+# vindo de fora.
+HERE = Path(__file__).resolve().parent
+
+
+def main():
+    manifest = json.loads((HERE / "rota.json").read_text(encoding="utf-8"))
     points = manifest["stamp_points"]
     lons = [p["lon"] for p in points]
     lats = [p["lat"] for p in points]
@@ -344,12 +350,14 @@ def main(manifest_path):
     for cls, d in sorted(by_class.items(), key=lambda kv: -kv[1]):
         print(f"  {cls}: {d / 1000:.1f} km", file=sys.stderr)
 
-    out = Path(manifest_path).parent / manifest["gpx_file"]
+    # Só o nome do arquivo, para o GPX não sair desta pasta.
+    name = Path(manifest["gpx_file"]).name
+    if not name.endswith(".gpx"):
+        sys.exit(f"gpx_file precisa terminar em .gpx: {name!r}")
+    out = HERE / name
     write_gpx(out, coords, elevations)
     print(f"gravado em {out}", file=sys.stderr)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("uso: gerar_tracado.py <manifesto.json>")
-    main(sys.argv[1])
+    main()
