@@ -1,4 +1,4 @@
--- Rota da Luz: a linha do caminho e as etapas.
+-- Rota da Luz: a linha do caminho, as etapas e os pontos de carimbo.
 -- Especificação: docs/rota/README.md (seção 3); dados provisórios na
 -- decisão 0027.
 
@@ -55,7 +55,43 @@ CREATE TABLE stages (
     CHECK (max_alt_m >= min_alt_m)
 );
 
+-- Um ponto por cidade, onde se carimba o passaporte. A ordem é a do route_m.
+CREATE TABLE stamp_points (
+    -- Chave usada pelos carimbos (F4.4).
+    id          uuid                     PRIMARY KEY,
+    -- Sem cascata: apagar a rota não pode apagar a história de quem já
+    -- carimbou num ponto.
+    route_id    smallint                 NOT NULL REFERENCES routes (id) ON DELETE RESTRICT,
+    -- Vai no QR assinado (F4.3) e no endereço da tela do app ("paraibuna").
+    slug        text                     NOT NULL CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+    town        text                     NOT NULL CHECK (char_length(town) BETWEEN 1 AND 60),
+    -- Onde se carimba ("Paróquia São José"; no provisório, "Centro de ...").
+    name        text                     NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+    -- Nome quebrado para caber no selo ("Pindamo-\nnhangaba"); sem ele, vale
+    -- o town.
+    seal_label  text                     CHECK (char_length(seal_label) BETWEEN 1 AND 60),
+    geog        geography(Point, 4326)   NOT NULL,
+    -- Raio da geofence: 100 m no oficial, 300 m no provisório.
+    radius_m    smallint                 NOT NULL CHECK (radius_m BETWEEN 30 AND 1000),
+    -- Metro da rota do ponto da linha mais perto.
+    route_m     integer                  NOT NULL CHECK (route_m >= 0),
+    -- A chegada (Aparecida). No máximo um por rota (índice abaixo).
+    is_final    boolean                  NOT NULL DEFAULT false,
+    -- Sem valor padrão, como em routes (decisão 0027).
+    provisional boolean                  NOT NULL,
+    updated_at  timestamptz              NOT NULL DEFAULT now(),
+    UNIQUE (route_id, slug)
+);
+
+-- Uma chegada por rota.
+CREATE UNIQUE INDEX stamp_points_one_final_idx ON stamp_points (route_id)
+    WHERE is_final;
+
+-- O pacote offline e o painel leem os pontos em ordem da rota.
+CREATE INDEX stamp_points_route_m_idx ON stamp_points (route_id, route_m);
+
 -- +goose Down
+DROP TABLE stamp_points;
 DROP TABLE stages;
 DROP TABLE routes;
 -- A extensão fica: pode já existir antes desta migração (a imagem do
