@@ -182,3 +182,58 @@ func mustRead(t *testing.T, path string) string {
 	}
 	return string(data)
 }
+
+// TestRunImportsProvisionalRoute importa a rota provisória do repositório
+// (data/rota-provisoria) numa base vazia e confere o que a especificação pede
+// (docs/rota/README.md, seções 2 e 9).
+func TestRunImportsProvisionalRoute(t *testing.T) {
+	dbURL := testSchemaURL(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	if err := run(ctx, []string{"-manifest", "../../data/rota-provisoria/rota.json"}, envWith(dbURL), log); err != nil {
+		t.Fatalf("importar a rota provisória: %v", err)
+	}
+
+	db, err := pgx.Connect(ctx, dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close(ctx)
+
+	var lengthM, offRoute int
+	var provisional bool
+	if err := db.QueryRow(ctx, `SELECT length_m, off_route_m, provisional FROM routes WHERE slug = 'rota-da-luz'`).
+		Scan(&lengthM, &offRoute, &provisional); err != nil {
+		t.Fatal(err)
+	}
+	// A pé são ~200 km; muito abaixo, o roteador cortou caminho.
+	if lengthM < 180_000 || lengthM > 220_000 || offRoute != 300 || !provisional {
+		t.Errorf("rota: length_m=%d off_route_m=%d provisional=%v", lengthM, offRoute, provisional)
+	}
+
+	rows, err := db.Query(ctx, `SELECT slug FROM stamp_points WHERE provisional AND radius_m = 300 ORDER BY route_m`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slugs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "mogi-das-cruzes,guararema,santa-branca,paraibuna,redencao-da-serra,taubate,pindamonhangaba,roseira,aparecida"
+	if got := strings.Join(slugs, ","); got != want {
+		t.Errorf("pontos de carimbo em ordem de route_m:\n%s\nesperado:\n%s", got, want)
+	}
+
+	var stages, pois, badPOIs int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM stages`).Scan(&stages); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `
+		SELECT count(*), count(*) FILTER (WHERE NOT p.provisional OR p.phone IS NOT NULL OR ST_Distance(p.geog, r.geog) > 500)
+		FROM pois p JOIN routes r ON r.id = p.route_id`).Scan(&pois, &badPOIs); err != nil {
+		t.Fatal(err)
+	}
+	if stages != 7 || pois != 64 || badPOIs != 0 {
+		t.Errorf("%d etapas e %d apoios (%d não provisórios, com telefone ou longe da linha); esperado 7 e 64", stages, pois, badPOIs)
+	}
+}
