@@ -62,6 +62,26 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 | `db`    | localhost:5432                     | PostgreSQL 17 + PostGIS 3.5         |
 | `mail`  | http://localhost:8025 (SMTP: 1025) | Mailpit, caixa falsa com os e-mails |
 
+### Gravar a rota no banco
+
+A rota (linha, etapas, pontos de carimbo e apoios) entra pelo comando
+`import-route`, que lê um manifesto em JSON e o GPX ao lado dele
+([especificação](../docs/rota/README.md)). Enquanto o traçado oficial não
+chega, use a rota provisória ([decisão 0027](../docs/decisoes/0027-rota-provisoria.md)):
+
+```sh
+go run ./cmd/import-route -manifest data/rota-provisoria/rota.json
+```
+
+Ele aplica as migrações que faltam, grava tudo numa transação e diz no log o
+que mudou. Rodar de novo com os mesmos arquivos não muda nada. Com um GPX
+novo, troca a linha e as etapas, recalcula o `route_m` dos pontos e apoios e
+soma 1 na versão; se algum ficar a mais de 500 m da linha nova, nada é
+gravado e o log diz quais. Depois da primeira carga, os pontos de carimbo
+só mudam pelo painel; `-replace-stamp-points` troca pelos do manifesto
+enquanto nenhum carimbo tiver sido dado. Detalhes da rota provisória em
+[data/rota-provisoria](data/rota-provisoria/README.md).
+
 ## Variáveis de ambiente
 
 | Variável          | Padrão                                       | O que é                                                    |
@@ -370,16 +390,19 @@ Sinais de ataque para alertar no provedor de logs:
 ```
 api/
   cmd/api/main.go          ponto de entrada: config, banco, migrações, enviadores e HTTP
+  cmd/import-route/        comando que grava a rota (GPX + manifesto) no banco
   internal/
     config/                lê as variáveis de ambiente
     verification/          regras do código: destino, sorteio, HMAC, limites, envio e confirmação
     session/               tokens opacos, prazos, renovação e saída das sessões do app
     profile/               cadastro: regras dos campos, CPF cifrado e perfil
-    postgres/              pool pgx, migrações e as tabelas verifications, accounts, sessions e profiles
+    route/                 entrada do import-route: GPX, manifesto, simplificação, etapas e apoios hipotéticos
+    postgres/              pool pgx, migrações e as tabelas verifications, accounts, sessions, profiles e da rota
     email/                 envio por SMTP (go-mail)
     sms/                   SMS falsos: no log e no Mailpit
     httpapi/               rotas e servidor (desligamento gracioso)
   migrations/              migrações SQL do banco (goose), embutidas no binário
+  data/rota-provisoria/    rota provisória: manifesto, GPX e o script que gerou o traçado
   docker-compose.yml       PostgreSQL/PostGIS e Mailpit para desenvolvimento
   .env.example             modelo das variáveis de ambiente
 ```
