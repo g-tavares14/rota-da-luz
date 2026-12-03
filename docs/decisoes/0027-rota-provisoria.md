@@ -19,6 +19,10 @@ geofence não têm dados para funcionar.
 - O projeto segue com uma **rota provisória**: um ponto de carimbo perto do
   centro de cada uma das 9 cidades, na ordem da rota, e um traçado a pé que
   passa por esses pontos, gerado a partir do OpenStreetMap.
+- A rota provisória vem com **apoios hipotéticos** (água, comida, pouso,
+  saúde, apoio e perigo) em cada cidade e pelo caminho, para as telas e os
+  testes terem o que mostrar. Nenhum nome é de estabelecimento real e não há
+  telefone.
 - Todo dado provisório fica **marcado como provisório** no banco
   (`provisional`) e no pacote offline. O app avisa a pessoa que o traçado e
   os locais são aproximados.
@@ -39,6 +43,9 @@ geofence não têm dados para funcionar.
   pontos oficiais entrarem. Por isso o piloto com peregrinos (F8.7) precisa
   da rota oficial, ou de deixar claro aos participantes que os carimbos são
   de teste.
+- Os apoios hipotéticos de saúde podem levar alguém a um lugar que não
+  existe. Por isso dizem para ligar para o 192 e são os primeiros a sair
+  antes de produção.
 - O traçado provisório vem do OpenStreetMap e exige a atribuição
   "© colaboradores do OpenStreetMap" enquanto estiver em uso.
 
