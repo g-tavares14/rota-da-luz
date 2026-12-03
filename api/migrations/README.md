@@ -22,3 +22,4 @@ Nunca edite uma migração que já foi para a `main`: crie outra.
 | `00006_add_verifications_limit_key.sql`        | chave dos limites de envio sem `+sufixo` do e-mail  |
 | `00007_add_sessions_orphaned_refresh_hash.sql` | par tirado do lugar na renovação repetida           |
 | `00008_add_scale_indexes.sql`                  | índices do orçamento de SMS e da limpeza de sessões |
+| `00009_create_route.sql`                       | PostGIS e a rota: linha, etapas, carimbos e apoios  |
