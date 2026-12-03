@@ -1,4 +1,5 @@
--- Rota da Luz: a linha do caminho, as etapas e os pontos de carimbo.
+-- Rota da Luz: a linha do caminho, as etapas, os pontos de carimbo e os
+-- apoios (água, comida, pouso, apoio, perigo e saúde).
 -- Especificação: docs/rota/README.md (seção 3); dados provisórios na
 -- decisão 0027.
 
@@ -90,7 +91,33 @@ CREATE UNIQUE INDEX stamp_points_one_final_idx ON stamp_points (route_id)
 -- O pacote offline e o painel leem os pontos em ordem da rota.
 CREATE INDEX stamp_points_route_m_idx ON stamp_points (route_id, route_m);
 
+-- Apoios pelo caminho. Os pontos de carimbo não entram aqui: têm raio, ordem
+-- e regras próprias.
+CREATE TABLE pois (
+    id          uuid                   PRIMARY KEY,
+    route_id    smallint               NOT NULL REFERENCES routes (id) ON DELETE CASCADE,
+    -- No app: agua, comida, pouso, apoio, perigo e saude.
+    kind        text                   NOT NULL
+                                       CHECK (kind IN ('water', 'food', 'lodging', 'support', 'hazard', 'health')),
+    name        text                   NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+    description text                   CHECK (char_length(description) BETWEEN 1 AND 140),
+    -- Telefone de estabelecimento (pousada, hospital) em E.164, nunca de
+    -- pessoa. Os apoios hipotéticos da rota provisória não têm.
+    phone       text                   CHECK (phone ~ '^\+[1-9][0-9]{1,14}$'),
+    geog        geography(Point, 4326) NOT NULL,
+    -- Metro da rota do ponto da linha mais perto.
+    route_m     integer                NOT NULL CHECK (route_m >= 0),
+    -- Sem valor padrão: os 64 apoios hipotéticos da rota provisória entram
+    -- com true (decisão 0027).
+    provisional boolean                NOT NULL,
+    updated_at  timestamptz            NOT NULL DEFAULT now()
+);
+
+-- O pacote offline e o painel leem os apoios em ordem da rota.
+CREATE INDEX pois_route_m_idx ON pois (route_id, route_m);
+
 -- +goose Down
+DROP TABLE pois;
 DROP TABLE stamp_points;
 DROP TABLE stages;
 DROP TABLE routes;
