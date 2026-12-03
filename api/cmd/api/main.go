@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -73,6 +74,9 @@ func run(log *slog.Logger) error {
 
 	if err := postgres.Migrate(ctx, db, migrations.FS, log); err != nil {
 		return err
+	}
+	if cfg.Env == config.EnvProduction {
+		warnProvisionalRoute(ctx, postgres.NewRoutes(db), log)
 	}
 
 	mailer, err := email.NewSMTP(email.SMTPConfig{
@@ -196,4 +200,27 @@ func watchSMSConversion(ctx context.Context, log *slog.Logger, db *pgxpool.Pool,
 			log.ErrorContext(ctx, "falha ao coordenar a checagem de conversão dos SMS", slog.Any("error", err))
 		}
 	}
+}
+
+// provisionalCounter conta o que ainda é provisório na rota.
+type provisionalCounter interface {
+	Provisional(ctx context.Context) (postgres.ProvisionalSummary, error)
+}
+
+// warnProvisionalRoute avisa no log, ao subir em produção, se a rota ou algum
+// ponto de carimbo ainda é provisório (docs/rota/README.md, seção 5.3). Não
+// impede a API de subir: o piloto pode precisar dela assim.
+func warnProvisionalRoute(ctx context.Context, routes provisionalCounter, log *slog.Logger) {
+	s, err := routes.Provisional(ctx)
+	if err != nil {
+		log.Warn("não deu para conferir se a rota é provisória", slog.Any("error", err))
+		return
+	}
+	if s.Routes == 0 && s.StampPoints == 0 {
+		return
+	}
+	log.Warn(fmt.Sprintf("rota provisória em produção: %d pontos de carimbo sem coordenada oficial", s.StampPoints),
+		slog.Int("provisional_routes", s.Routes),
+		slog.Int("provisional_stamp_points", s.StampPoints),
+	)
 }

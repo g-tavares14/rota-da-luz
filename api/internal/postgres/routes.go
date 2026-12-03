@@ -771,3 +771,23 @@ func pathPOIPlaces(ctx context.Context, tx pgx.Tx, lengthM int, stages []route.S
 	}
 	return h, nil
 }
+
+// ProvisionalSummary conta o que ainda é provisório no banco: rotas e pontos
+// de carimbo (decisão 0027).
+type ProvisionalSummary struct {
+	Routes      int
+	StampPoints int
+}
+
+// Provisional conta as rotas e os pontos de carimbo com provisional = true.
+func (r *Routes) Provisional(ctx context.Context) (ProvisionalSummary, error) {
+	var s ProvisionalSummary
+	err := r.pool.QueryRow(ctx, `
+		SELECT (SELECT count(*) FROM routes WHERE provisional),
+		       (SELECT count(*) FROM stamp_points WHERE provisional)`,
+	).Scan(&s.Routes, &s.StampPoints)
+	if err != nil {
+		return ProvisionalSummary{}, fmt.Errorf("postgres: contar dados provisórios: %w", err)
+	}
+	return s, nil
+}

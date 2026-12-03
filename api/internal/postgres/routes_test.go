@@ -473,3 +473,17 @@ func TestImportRouteReplaceStampPoints(t *testing.T) {
 		t.Errorf("erro = %v, esperado ErrStampPointsInUse", err)
 	}
 }
+
+func TestRoutesProvisional(t *testing.T) {
+	pool := testPool(t)
+	routes := NewRoutes(pool)
+	ctx := context.Background()
+
+	if s, err := routes.Provisional(ctx); err != nil || s != (ProvisionalSummary{}) {
+		t.Errorf("base vazia: %+v, %v", s, err)
+	}
+	mustImport(t, pool, testImport(true))
+	if s, err := routes.Provisional(ctx); err != nil || s != (ProvisionalSummary{Routes: 1, StampPoints: 3}) {
+		t.Errorf("rota provisória: %+v, %v; esperado 1 rota e 3 pontos", s, err)
+	}
+}

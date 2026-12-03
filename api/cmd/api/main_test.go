@@ -421,3 +421,42 @@ func TestRunServesAndStopsOnSignal(t *testing.T) {
 		}
 	}
 }
+
+type fakeProvisional struct {
+	summary postgres.ProvisionalSummary
+	err     error
+}
+
+func (f fakeProvisional) Provisional(context.Context) (postgres.ProvisionalSummary, error) {
+	return f.summary, f.err
+}
+
+func TestWarnProvisionalRoute(t *testing.T) {
+	cases := []struct {
+		name string
+		fake fakeProvisional
+		want string
+	}{
+		{"rota provisória", fakeProvisional{summary: postgres.ProvisionalSummary{Routes: 1, StampPoints: 9}},
+			"rota provisória em produção: 9 pontos de carimbo sem coordenada oficial"},
+		{"só pontos provisórios", fakeProvisional{summary: postgres.ProvisionalSummary{StampPoints: 2}},
+			"2 pontos de carimbo sem coordenada oficial"},
+		{"tudo oficial", fakeProvisional{}, ""},
+		{"erro no banco", fakeProvisional{err: errors.New("caiu")}, "não deu para conferir"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			log, buf := newTestLog()
+			warnProvisionalRoute(context.Background(), c.fake, log)
+			if c.want == "" {
+				if buf.String() != "" {
+					t.Errorf("log devia ficar vazio: %s", buf.String())
+				}
+				return
+			}
+			if !strings.Contains(buf.String(), c.want) || !strings.Contains(buf.String(), "level=WARN") {
+				t.Errorf("log sem aviso %q: %s", c.want, buf.String())
+			}
+		})
+	}
+}
