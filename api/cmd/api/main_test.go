@@ -355,7 +355,9 @@ func testSchemaURL(t *testing.T) string {
 		t.Fatalf("TEST_DATABASE_URL: %v", err)
 	}
 	q := u.Query()
-	q.Set("search_path", schema)
+	// O public fica depois do schema do teste: é onde estão os tipos e as
+	// funções do PostGIS (geography, ST_*).
+	q.Set("search_path", schema+",public")
 	u.RawQuery = q.Encode()
 	return u.String()
 }
