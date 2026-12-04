@@ -2,6 +2,7 @@ package route
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -10,7 +11,18 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/g-tavares14/rota-da-luz/api/internal/emergency"
 )
+
+func testEmergency(t *testing.T) emergency.Content {
+	t.Helper()
+	c, err := emergency.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
 
 var discardLog = slog.New(slog.NewTextHandler(io.Discard, nil))
 
@@ -42,7 +54,7 @@ func (f *fakePackageStore) Package(_ context.Context, slug string) (Package, err
 func TestPackagesBuildsOncePerVersion(t *testing.T) {
 	store := &fakePackageStore{}
 	store.version.Store(3)
-	p := NewPackages(store, MainSlug, discardLog)
+	p := NewPackages(store, MainSlug, testEmergency(t), discardLog)
 	ctx := context.Background()
 
 	first, err := p.Current(ctx)
@@ -79,7 +91,7 @@ func TestPackagesBuildsOncePerVersion(t *testing.T) {
 func TestPackagesConcurrentBuildOnce(t *testing.T) {
 	store := &fakePackageStore{gate: make(chan struct{})}
 	store.version.Store(1)
-	p := NewPackages(store, MainSlug, discardLog)
+	p := NewPackages(store, MainSlug, testEmergency(t), discardLog)
 
 	var wg sync.WaitGroup
 	results := make([]*BuiltPackage, 20)
@@ -111,14 +123,14 @@ func TestPackagesErrors(t *testing.T) {
 	ctx := context.Background()
 
 	store := &fakePackageStore{versionErr: ErrRouteNotFound}
-	if _, err := NewPackages(store, MainSlug, discardLog).Current(ctx); !errors.Is(err, ErrRouteNotFound) {
+	if _, err := NewPackages(store, MainSlug, testEmergency(t), discardLog).Current(ctx); !errors.Is(err, ErrRouteNotFound) {
 		t.Errorf("sem rota: erro %v", err)
 	}
 
 	boom := errors.New("banco fora")
 	store = &fakePackageStore{packageErr: boom}
 	store.version.Store(1)
-	p := NewPackages(store, MainSlug, discardLog)
+	p := NewPackages(store, MainSlug, testEmergency(t), discardLog)
 	if _, err := p.Current(ctx); !errors.Is(err, boom) {
 		t.Errorf("erro do banco: %v", err)
 	}
@@ -129,5 +141,43 @@ func TestPackagesErrors(t *testing.T) {
 	}
 	if store.reads.Load() != 2 {
 		t.Errorf("leu %d vezes, quer 2", store.reads.Load())
+	}
+}
+
+func TestPackagesIncludeEmergency(t *testing.T) {
+	store := &fakePackageStore{}
+	store.version.Store(5)
+	ctx := context.Background()
+	content := testEmergency(t)
+	built, err := NewPackages(store, MainSlug, content, discardLog).Current(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Format           int                `json:"format"`
+		EmergencyNumbers []emergency.Number `json:"emergency_numbers"`
+		FirstAid         []emergency.Topic  `json:"first_aid"`
+	}
+	if err := json.Unmarshal(built.JSON, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Format != 2 || len(body.EmergencyNumbers) != 3 || body.EmergencyNumbers[0].Number != "193" ||
+		len(body.FirstAid) != len(content.FirstAid) || body.FirstAid[0].ID != "heatstroke" {
+		t.Errorf("pacote sem a emergência: %s", built.JSON)
+	}
+	if !strings.Contains(string(built.JSON), `"call":null`) {
+		t.Error("call vazio precisa sair como null")
+	}
+
+	// Mesma versão da rota, outro texto de primeiros socorros: o ETag muda.
+	changed := content
+	changed.FirstAid = append([]emergency.Topic{}, content.FirstAid...)
+	changed.FirstAid[0].Title = "Calor demais"
+	other, err := NewPackages(store, MainSlug, changed, discardLog).Current(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.Version != built.Version || other.ETag == built.ETag {
+		t.Errorf("texto novo com a mesma versão: ETag %s e %s", built.ETag, other.ETag)
 	}
 }

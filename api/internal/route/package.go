@@ -9,13 +9,16 @@ import (
 	"fmt"
 	"math"
 	"slices"
+
+	"github.com/g-tavares14/rota-da-luz/api/internal/emergency"
 )
 
 // PackageFormat é o número do formato do pacote offline, no campo format do
-// corpo: diz ao app o que esperar dos campos. Soma 1 quando os campos mudam.
+// corpo: diz ao app o que esperar dos campos. Soma 1 quando os campos mudam;
+// o 2 acrescentou emergency_numbers e first_aid (F2.5).
 // O ETag não depende dele: muda com qualquer byte do JSON
 // (docs/pacote-offline/README.md, seção 4).
-const PackageFormat = 1
+const PackageFormat = 2
 
 // MainSlug é a rota servida em GET /v1/route/package. Hoje só existe ela.
 const MainSlug = "rota-da-luz"
@@ -25,13 +28,16 @@ const coordFactor = 1e6
 
 // Package é o pacote offline: tudo o que o app precisa para a caminhada sem
 // internet (docs/rota/README.md, seção 6, e docs/pacote-offline/README.md,
-// seção 3). Format é preenchido por BuildPackage.
+// seção 3). Format é preenchido por BuildPackage; os números de emergência e
+// os primeiros socorros vêm do conteúdo embutido na API (internal/emergency).
 type Package struct {
-	Format      int                 `json:"format"`
-	Route       PackageRoute        `json:"route"`
-	Stages      []PackageStage      `json:"stages"`
-	StampPoints []PackageStampPoint `json:"stamp_points"`
-	POIs        []PackagePOI        `json:"pois"`
+	Format           int                 `json:"format"`
+	Route            PackageRoute        `json:"route"`
+	Stages           []PackageStage      `json:"stages"`
+	StampPoints      []PackageStampPoint `json:"stamp_points"`
+	POIs             []PackagePOI        `json:"pois"`
+	EmergencyNumbers []emergency.Number  `json:"emergency_numbers"`
+	FirstAid         []emergency.Topic   `json:"first_aid"`
 }
 
 // PackageRoute é a rota no pacote. Points é a linha lida do banco; Line e
@@ -124,6 +130,8 @@ func BuildPackage(p Package) (*BuiltPackage, error) {
 	p.Stages = nonNil(p.Stages)
 	p.StampPoints = nonNil(slices.Clone(p.StampPoints))
 	p.POIs = nonNil(slices.Clone(p.POIs))
+	p.EmergencyNumbers = nonNil(p.EmergencyNumbers)
+	p.FirstAid = nonNil(p.FirstAid)
 	for i := range p.StampPoints {
 		p.StampPoints[i].Lat = roundCoord(p.StampPoints[i].Lat)
 		p.StampPoints[i].Lon = roundCoord(p.StampPoints[i].Lon)

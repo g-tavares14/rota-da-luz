@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/g-tavares14/rota-da-luz/api/internal/emergency"
 	"github.com/g-tavares14/rota-da-luz/api/internal/route"
 )
 
@@ -151,6 +152,11 @@ func TestPackageProvisionalRoute(t *testing.T) {
 		}
 	}
 
+	content, err := emergency.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg.EmergencyNumbers, pkg.FirstAid = content.Numbers, content.FirstAid
 	built, err := route.BuildPackage(pkg)
 	if err != nil {
 		t.Fatal(err)

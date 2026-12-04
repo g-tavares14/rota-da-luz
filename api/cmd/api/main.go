@@ -17,6 +17,7 @@ import (
 
 	"github.com/g-tavares14/rota-da-luz/api/internal/config"
 	"github.com/g-tavares14/rota-da-luz/api/internal/email"
+	"github.com/g-tavares14/rota-da-luz/api/internal/emergency"
 	"github.com/g-tavares14/rota-da-luz/api/internal/httpapi"
 	"github.com/g-tavares14/rota-da-luz/api/internal/postgres"
 	"github.com/g-tavares14/rota-da-luz/api/internal/profile"
@@ -77,6 +78,12 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	routes := postgres.NewRoutes(db)
+	// Números de emergência e primeiros socorros do pacote offline: conteúdo
+	// embutido, conferido antes de a API atender (decisão 0009).
+	emergencyContent, err := emergency.Load()
+	if err != nil {
+		return err
+	}
 	if cfg.Env == config.EnvProduction {
 		warnProvisionalRoute(ctx, routes, log)
 	}
@@ -116,7 +123,7 @@ func run(log *slog.Logger) error {
 		codes,
 		session.NewService(sessions, log),
 		profile.NewService(postgres.NewProfiles(db), cpfCipher, log),
-		route.NewPackages(routes, route.MainSlug, log),
+		route.NewPackages(routes, route.MainSlug, emergencyContent, log),
 		log,
 		httpapi.WithTrustedProxies(cfg.TrustedProxies),
 	)

@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
+
+	"github.com/g-tavares14/rota-da-luz/api/internal/emergency"
 )
 
 // ErrRouteNotFound é devolvido quando o banco não tem a rota (o import-route
@@ -24,20 +26,23 @@ type PackageStore interface {
 
 // Packages guarda na memória o pacote offline da última versão montada
 // (docs/pacote-offline/README.md, seção 5). Cada pedido lê só a versão no
-// banco; o pacote é montado de novo quando ela muda, um por vez.
+// banco; o pacote é montado de novo quando ela muda, um por vez. O conteúdo
+// de emergência não muda com a API no ar: entra em todo pacote montado.
 type Packages struct {
-	store PackageStore
-	slug  string
-	log   *slog.Logger
+	store     PackageStore
+	slug      string
+	emergency emergency.Content
+	log       *slog.Logger
 
 	// mu deixa uma montagem por vez; cached é lido sem trava.
 	mu     sync.Mutex
 	cached atomic.Pointer[BuiltPackage]
 }
 
-// NewPackages cria o cache do pacote da rota slug.
-func NewPackages(store PackageStore, slug string, log *slog.Logger) *Packages {
-	return &Packages{store: store, slug: slug, log: log}
+// NewPackages cria o cache do pacote da rota slug, com os números de
+// emergência e os primeiros socorros de content.
+func NewPackages(store PackageStore, slug string, content emergency.Content, log *slog.Logger) *Packages {
+	return &Packages{store: store, slug: slug, emergency: content, log: log}
 }
 
 // Current devolve o pacote da versão atual da rota, montando se a versão
@@ -61,6 +66,8 @@ func (p *Packages) Current(ctx context.Context) (*BuiltPackage, error) {
 	if err != nil {
 		return nil, err
 	}
+	pkg.EmergencyNumbers = p.emergency.Numbers
+	pkg.FirstAid = p.emergency.FirstAid
 	built, err := BuildPackage(pkg)
 	if err != nil {
 		return nil, err
