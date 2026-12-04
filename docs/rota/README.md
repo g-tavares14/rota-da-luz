@@ -81,11 +81,15 @@ conferidas em campo.
 | `guararema`         | Centro de Guararema         | -23.4150 | -46.0350  |
 | `santa-branca`      | Centro de Santa Branca      | -23.3967 | -45.8836  |
 | `paraibuna`         | Centro de Paraibuna         | -23.3864 | -45.6622  |
-| `redencao-da-serra` | Centro de Redenção da Serra | -23.2647 | -45.5422  |
+| `redencao-da-serra` | Centro de Redenção da Serra | -23.2660 | -45.5393  |
 | `taubate`           | Centro de Taubaté           | -23.0262 | -45.5558  |
 | `pindamonhangaba`   | Centro de Pindamonhangaba   | -22.9246 | -45.4613  |
 | `roseira`           | Centro de Roseira           | -22.8981 | -45.3053  |
 | `aparecida`         | Santuário de Aparecida      | -22.8513 | -45.2342  |
+
+O de Redenção da Serra saiu de -23.2647, -45.5422 para a rua mais perto
+(~330 m a leste) no F2.3: o ponto antigo não tinha rua a menos de 300 m, e a
+geofence de 300 m nunca alcançaria quem anda pela linha.
 
 Em linha reta, os 9 pontos somam ~143 km. A rota a pé tem ~200 km, então o
 traçado gerado deve ficar perto disso; muito abaixo indica que o roteador
@@ -98,9 +102,12 @@ OpenStreetMap (BRouter, perfil de caminhada), passando pelos 9 pontos na
 ordem da tabela acima. O BRouter devolve GPX com altitude (do relevo SRTM),
 que é o que o `import-route` (F2.3) lê.
 
-- O GPX gerado fica no repositório, junto com a lista de etapas, no lugar
-  que o F2.3 definir. O comando que o gerou fica anotado no mesmo lugar, para
-  dar para refazer.
+- O GPX gerado fica no repositório, junto com a lista de etapas e os pontos
+  de carimbo, em [`api/data/rota-provisoria/`](../../api/data/rota-provisoria/README.md),
+  com o script que o gerou e o comando para refazer.
+- O BRouter não estava acessível de onde o F2.3 gerou o traçado. O que está
+  lá saiu de um roteador a pé simples sobre as vias do OpenStreetMap (pelo
+  tema de transporte do Overture Maps), com altitude do SRTM: 194 km.
 - Estrada boa para carro e caminho de romeiro não são a mesma coisa: o
   traçado provisório segue ruas e estradas, não as trilhas da associação.
   Por isso o aviso de fora da rota usa 300 m enquanto ele valer.
@@ -274,10 +281,13 @@ PostgreSQL. O app e o painel só leem.
 ### 4.1 A linha
 
 1. Lê os pontos do GPX na ordem, com a altitude.
-2. Simplifica com Douglas-Peucker a 2 m (`ST_Simplify` numa projeção em
-   metros, SIRGAS 2000 / UTM 23S, EPSG 31983), mantendo a altitude dos
-   pontos que ficam. Um GPS grava um ponto a cada poucos metros; a 2 m a
-   linha perde pontos sem mudar o desenho nem a distância de forma visível.
+2. Simplifica com Douglas-Peucker a 2 m numa projeção em metros (SIRGAS
+   2000 / UTM 23S, EPSG 31983), **contando a altitude** na distância, e
+   guarda os pontos que ficam com as coordenadas e a altitude originais. Um
+   GPS grava um ponto a cada poucos metros; a 2 m a linha perde pontos sem
+   mudar o desenho nem a distância de forma visível. O `ST_Simplify` do
+   PostGIS não serve aqui: ele só olha X e Y e, numa rua reta que sobe e
+   desce, tiraria o alto do morro e a subida da etapa.
 3. Grava em `routes.geog` e calcula `length_m = ST_Length(geog)` (no
    elipsoide, sem a altitude).
 
