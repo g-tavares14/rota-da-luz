@@ -22,7 +22,7 @@ diagramas estão em [diagramas.md](diagramas.md).
 | Sem mudança  | O app manda `If-None-Match`; se o `ETag` bate, `304` sem corpo.                                  |
 | Compressão   | `gzip` quando o app aceita (`Accept-Encoding`), que é o normal no Dart; JSON puro se não aceita. |
 | Cache na API | Cada instância monta o pacote uma vez por versão e guarda na memória, já comprimido.             |
-| Tamanho      | Medido com a rota provisória e anotado na seção 6.                                               |
+| Tamanho      | Rota provisória: 47 KB de JSON, 21 KB com gzip (seção 6).                                        |
 
 ## 1. Pedido
 
@@ -139,7 +139,7 @@ some ou muda de sentido precisa de endereço novo (`/v2/…`).
 
 ## 5. Cache na API
 
-Montar o pacote lê ~3,6 mil pontos da linha e quase 80 linhas das outras
+Montar o pacote lê ~3,6 mil pontos da linha e 80 linhas das outras
 tabelas, codifica a linha e comprime. É pouco para um pedido, mas a volta do
 sinal pode trazer milhares de apps ao mesmo tempo
 ([decisão 0024](../decisoes/0024-escala-e-fila-de-saida.md)).
@@ -164,13 +164,26 @@ slug = 'rota-da-luz'`.
 
 ## 6. Tamanho
 
-A medir na implementação, com a rota provisória (`api/data/rota-provisoria`:
-194 km, 3.583 pontos na linha depois da simplificação, 9 pontos de carimbo,
-64 apoios). A estimativa da docs/rota (seção 6) é de dezenas de KB com gzip.
+Medido em 2026-12-04 com a rota provisória (`api/data/rota-provisoria`,
+versão 1: 194 km, 3.583 pontos na linha depois da simplificação, 7 etapas,
+9 pontos de carimbo e 64 apoios):
 
-O teste `TestPackageSize` (em `internal/postgres`) monta o pacote da rota
-provisória e registra os dois tamanhos no log do teste. Sobe o tamanho de
-verdade quando a associação mandar o traçado oficial, com mais pontos.
+| Parte                            | Bytes no JSON |
+| -------------------------------- | ------------- |
+| `line` (polyline6)               | 15.361        |
+| `elevations_m`                   | 14.348        |
+| Etapas, pontos, apoios e o resto | 17.941        |
+| **Pacote inteiro**               | **47.650**    |
+| **Pacote inteiro com gzip**      | **20.762**    |
+
+Cerca de 4 bytes por ponto na linha e 4 na altitude. O gzip tira mais da
+metade: o que mais se repete são os nomes dos campos dos apoios.
+
+O teste `TestPackageProvisionalRoute` (em `api/internal/postgres`) monta o
+pacote da rota provisória e registra os tamanhos no log do teste
+(`go test -v`), e a API registra `json_bytes` e `gzip_bytes` toda vez que
+monta um pacote. O tamanho sobe quando a associação mandar o traçado
+oficial: um GPX de trilha tem mais curvas que as ruas do provisório.
 
 ## 7. No app (fase 3)
 
@@ -209,5 +222,5 @@ verdade quando a associação mandar o traçado oficial, com mais pontos.
   parte, com versão própria.
 - Avisos do dia por etapa (F6.8): mudam várias vezes por dia e não podem
   invalidar o pacote inteiro.
-- Download por partes (`Range`) e diferença entre versões: com menos de
-  100 KB, baixar tudo de novo custa menos que manter os dois.
+- Download por partes (`Range`) e diferença entre versões: com ~21 KB,
+  baixar tudo de novo custa menos que manter os dois.
