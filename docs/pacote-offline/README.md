@@ -25,7 +25,7 @@ diagramas estão em [diagramas.md](diagramas.md).
 | Compressão   | `gzip` quando o app aceita (`Accept-Encoding`), que é o normal no Dart; JSON puro se não aceita.   |
 | Cache na API | Cada instância monta o pacote uma vez por versão e guarda na memória, já comprimido.               |
 | Emergência   | Os números 193, 192 e 190 e os primeiros socorros vêm no pacote, de um arquivo da API (seção 3.2). |
-| Tamanho      | Rota provisória: 47 KB de JSON, 21 KB com gzip (seção 6).                                          |
+| Tamanho      | Rota provisória: 49 KB de JSON, 22 KB com gzip (seção 6).                                          |
 
 ## 1. Pedido
 
@@ -234,18 +234,20 @@ slug = 'rota-da-luz'`.
 
 Medido em 2026-12-04 com a rota provisória (`api/data/rota-provisoria`,
 versão 1: 194 km, 3.583 pontos na linha depois da simplificação, 7 etapas,
-9 pontos de carimbo e 64 apoios):
+9 pontos de carimbo e 64 apoios) e o conteúdo de emergência do F2.5:
 
 | Parte                            | Bytes no JSON |
 | -------------------------------- | ------------- |
 | `line` (polyline6)               | 15.361        |
 | `elevations_m`                   | 14.348        |
 | Etapas, pontos, apoios e o resto | 17.941        |
-| **Pacote inteiro**               | **47.650**    |
-| **Pacote inteiro com gzip**      | **20.762**    |
+| Emergência e primeiros socorros  | 1.497         |
+| **Pacote inteiro**               | **49.147**    |
+| **Pacote inteiro com gzip**      | **~21.600**   |
 
 Cerca de 4 bytes por ponto na linha e 4 na altitude. O gzip tira mais da
-metade: o que mais se repete são os nomes dos campos dos apoios.
+metade: o que mais se repete são os nomes dos campos dos apoios. O gzip
+varia alguns bytes de um banco para outro, porque os `id`s mudam.
 
 O teste `TestPackageProvisionalRoute` (em `api/internal/postgres`) monta o
 pacote da rota provisória e registra os tamanhos no log do teste
