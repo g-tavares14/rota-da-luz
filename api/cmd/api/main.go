@@ -20,6 +20,7 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/httpapi"
 	"github.com/g-tavares14/rota-da-luz/api/internal/postgres"
 	"github.com/g-tavares14/rota-da-luz/api/internal/profile"
+	"github.com/g-tavares14/rota-da-luz/api/internal/route"
 	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 	"github.com/g-tavares14/rota-da-luz/api/internal/sms"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
@@ -75,8 +76,9 @@ func run(log *slog.Logger) error {
 	if err := postgres.Migrate(ctx, db, migrations.FS, log); err != nil {
 		return err
 	}
+	routes := postgres.NewRoutes(db)
 	if cfg.Env == config.EnvProduction {
-		warnProvisionalRoute(ctx, postgres.NewRoutes(db), log)
+		warnProvisionalRoute(ctx, routes, log)
 	}
 
 	mailer, err := email.NewSMTP(email.SMTPConfig{
@@ -114,6 +116,7 @@ func run(log *slog.Logger) error {
 		codes,
 		session.NewService(sessions, log),
 		profile.NewService(postgres.NewProfiles(db), cpfCipher, log),
+		route.NewPackages(routes, route.MainSlug, log),
 		log,
 		httpapi.WithTrustedProxies(cfg.TrustedProxies),
 	)
