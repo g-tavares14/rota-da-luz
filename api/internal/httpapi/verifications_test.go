@@ -44,7 +44,7 @@ func postVerification(t *testing.T, codes Codes, body string) *httptest.Response
 
 func postVerificationWith(t *testing.T, codes Codes, body, contentType, remoteAddr string) *httptest.ResponseRecorder {
 	t.Helper()
-	router := NewRouter(fakeDB{}, codes, nil, nil, discardLog)
+	router := NewRouter(fakeDB{}, codes, nil, nil, nil, discardLog)
 	req := httptest.NewRequest(http.MethodPost, "/v1/verifications", strings.NewReader(body))
 	req.Header.Set("Content-Type", contentType)
 	req.RemoteAddr = remoteAddr

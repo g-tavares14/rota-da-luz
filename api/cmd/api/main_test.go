@@ -402,6 +402,16 @@ func TestRunServesAndStopsOnSignal(t *testing.T) {
 		return resp.StatusCode == http.StatusOK
 	})
 
+	// O pacote offline está ligado: sem a rota no schema novo, 404.
+	resp, err := http.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/v1/route/package")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("GET /v1/route/package sem rota: status %d, quer 404", resp.StatusCode)
+	}
+
 	if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
 		t.Fatalf("mandar SIGINT: %v", err)
 	}

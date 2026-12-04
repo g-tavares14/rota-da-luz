@@ -1,6 +1,7 @@
 // Package route lê e confere os dados de entrada do import-route: o GPX da
 // linha, a lista de etapas e os pontos de carimbo, além dos apoios
-// hipotéticos da rota provisória. Especificação: docs/rota/README.md.
+// hipotéticos da rota provisória. Também monta o pacote offline que o app
+// baixa. Especificações: docs/rota/README.md e docs/pacote-offline/README.md.
 package route
 
 import (

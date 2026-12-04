@@ -3,11 +3,13 @@
 API em Go para o app do peregrino e o painel da associação, com PostgreSQL +
 PostGIS. Por enquanto tem a rota de saúde, o pedido do código de entrada
 por SMS ou e-mail, a confirmação dele, que abre a sessão do app, a
-renovação e a saída da sessão, a conta com o perfil (`GET /v1/me`) e o
-cadastro do peregrino (`PUT /v1/me/profile`)
+renovação e a saída da sessão, a conta com o perfil (`GET /v1/me`), o
+cadastro do peregrino (`PUT /v1/me/profile`) e o pacote offline da rota
+(`GET /v1/route/package`)
 ([verificação](../docs/verificacao-por-codigo/README.md),
 [sessão](../docs/sessao/README.md),
-[cadastro](../docs/cadastro/README.md)). O login do painel entra nas próximas
+[cadastro](../docs/cadastro/README.md),
+[pacote offline](../docs/pacote-offline/README.md)). O login do painel entra nas próximas
 entregas.
 
 Usa só a biblioteca padrão para HTTP (`net/http`), `pgx` v5 para o banco,
@@ -129,6 +131,7 @@ gofmt -l .                           # lista arquivos fora do formato
 | `DELETE /v1/sessions/current`              | encerra a sessão dona do token de acesso (rota protegida)             |
 | `GET /v1/me`                               | devolve a conta dona do token, com o perfil (rota protegida)          |
 | `PUT /v1/me/profile`                       | salva o perfil e completa a conta (rota protegida)                    |
+| `GET /v1/route/package`                    | pacote offline da rota, com `ETag` e `304` (público)                  |
 
 ### Prazos e sobrecarga
 
@@ -363,6 +366,31 @@ Nada do perfil vai para o log.
 As regras e as mensagens de cada campo estão na
 [especificação](../docs/cadastro/README.md#7-api).
 
+### `GET /v1/route/package`
+
+O pacote offline: rota, etapas, pontos de carimbo e apoios num JSON só, para
+o app usar na caminhada sem internet. Não precisa de login. Detalhes na
+[especificação](../docs/pacote-offline/README.md).
+
+```sh
+curl -i --compressed localhost:8080/v1/route/package
+# 200, ETag: W/"rota-da-luz-v1-f1", Content-Encoding: gzip
+curl -i -H 'If-None-Match: W/"rota-da-luz-v1-f1"' localhost:8080/v1/route/package
+# 304, sem corpo
+```
+
+| HTTP | `error`           | Quando                                                 |
+| ---- | ----------------- | ------------------------------------------------------ |
+| 200  |                   | primeira vez ou versão nova; gzip se o app aceita      |
+| 304  |                   | o `If-None-Match` bate com o `ETag` da versão de agora |
+| 404  | `route_not_found` | o banco não tem a rota: rode o `import-route`          |
+
+O `ETag` junta a versão da rota (`routes.version`) e o número do formato do
+pacote (`route.PackageFormat`): mudou o que o código põe no pacote, some 1
+no `PackageFormat`. Cada instância monta o pacote uma vez por versão e
+guarda na memória; nos outros pedidos, só lê a versão no banco. Com a rota
+provisória, o pacote tem 47 KB, 21 KB com gzip.
+
 ## Registro de pedidos
 
 Cada pedido, menos o `/health`, vira uma linha JSON no log:
@@ -409,7 +437,7 @@ api/
 
 O pacote se chama `httpapi` para não colidir com o `net/http`. As rotas
 recebem o banco e os serviços por interfaces (`DBChecker`, `Codes`,
-`AppSessions`, `Profiles`), e o `verification.Service`, o `session.Service` e
+`AppSessions`, `Profiles`, `RoutePackages`), e o `verification.Service`, o `session.Service` e
 o `profile.Service` recebem o repositório (e os enviadores) do mesmo jeito,
 assim os testes usam falsos sem rede nem banco.
 

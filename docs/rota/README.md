@@ -353,8 +353,9 @@ ponto apagaria a história de quem já passou por ele.
   `stamp_points` ou `pois` daquela rota, **na mesma transação** da mudança,
   junto com `updated_at`. Quem escreve faz isso no serviço, não por gatilho:
   é um `UPDATE` só e fica à vista no código.
-- O pacote offline (F2.4) usa a versão no `ETag` (`"rota-da-luz-12"`) e o
-  app pergunta com `If-None-Match`: sem mudança, `304` e nada desce.
+- O pacote offline (F2.4) usa a versão no `ETag` (`W/"rota-da-luz-v12-f1"`,
+  com o número do formato do pacote) e o app pergunta com `If-None-Match`:
+  sem mudança, `304` e nada desce ([pacote offline](../pacote-offline/README.md#4-versão-e-etag)).
 
 ### 5.3 Aviso de rota provisória
 
@@ -365,9 +366,10 @@ subir: o piloto pode precisar dela assim.
 
 ## 6. O que vai para o pacote offline
 
-Esta é a parte da rota no pacote. O formato completo, o `ETag` e a
-compressão são do F2.4; primeiros socorros e números de emergência entram no
-F2.5, e os avisos por etapa no F6.8.
+Esta é a parte da rota no pacote. O envelope, o `ETag`, a compressão e o
+cache estão na [especificação do pacote offline](../pacote-offline/README.md)
+(F2.4); primeiros socorros e números de emergência entram no F2.5, e os
+avisos por etapa no F6.8.
 
 ```json
 {
@@ -495,7 +497,7 @@ original.
 
 ## 10. Fora deste escopo
 
-- Formato completo do pacote, `ETag` e compressão (F2.4).
+- Formato completo do pacote, `ETag` e compressão: [pacote offline](../pacote-offline/README.md) (F2.4).
 - Primeiros socorros e números de emergência (F2.5).
 - Tiles do mapa offline (F2.6).
 - Avisos por etapa criados no painel (F6.8).
