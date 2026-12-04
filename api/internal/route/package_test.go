@@ -5,8 +5,12 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"io"
+	"regexp"
+	"strings"
 	"testing"
 )
+
+var etagPattern = regexp.MustCompile(`^W/"[a-z0-9-]+-v[0-9]+-[0-9a-f]{12}"$`)
 
 func samplePackage() Package {
 	note := "Pouca sombra do km 18 ao 24."
@@ -38,8 +42,15 @@ func TestBuildPackage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if built.Version != 12 || built.ETag != `W/"rota-da-luz-v12-f1"` {
+	if built.Version != 12 || !etagPattern.MatchString(built.ETag) || !strings.HasPrefix(built.ETag, `W/"rota-da-luz-v12-`) {
 		t.Errorf("versão %d, ETag %s", built.Version, built.ETag)
+	}
+	again, err := BuildPackage(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.ETag != built.ETag || !bytes.Equal(again.JSON, built.JSON) {
+		t.Error("o mesmo pacote montado duas vezes saiu diferente")
 	}
 
 	var got map[string]any
@@ -112,5 +123,27 @@ func TestBuildPackageEmptyLists(t *testing.T) {
 		if !bytes.Contains(built.JSON, []byte(want)) {
 			t.Errorf("JSON sem %s: %s", want, built.JSON)
 		}
+	}
+}
+
+func TestPackageETagFollowsContent(t *testing.T) {
+	// Mesma versão da rota, um texto diferente: o ETag muda.
+	a := samplePackage()
+	b := samplePackage()
+	other := "Leve 2 litros de água."
+	b.Stages[0].Note = &other
+	builtA, err := BuildPackage(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	builtB, err := BuildPackage(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if builtA.ETag == builtB.ETag {
+		t.Errorf("conteúdos diferentes com o mesmo ETag %s", builtA.ETag)
+	}
+	if got := PackageETag("rota-da-luz", 7, []byte("{}")); got != `W/"rota-da-luz-v7-44136fa355b3"` {
+		t.Errorf("PackageETag = %s", got)
 	}
 }

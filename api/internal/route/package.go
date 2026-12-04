@@ -3,15 +3,17 @@ package route
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
 )
 
-// PackageFormat é o número do formato do pacote offline. Soma 1 sempre que o
-// código muda o conteúdo do pacote sem mudar o banco (campo novo, regra de
-// arredondamento, ordem), para o ETag mudar e o app baixar de novo
+// PackageFormat é o número do formato do pacote offline, no campo format do
+// corpo: diz ao app o que esperar dos campos. Soma 1 quando os campos mudam.
+// O ETag não depende dele: muda com qualquer byte do JSON
 // (docs/pacote-offline/README.md, seção 4).
 const PackageFormat = 1
 
@@ -96,11 +98,17 @@ type BuiltPackage struct {
 	Gzip    []byte
 }
 
+// etagDigestLen é quantos caracteres hexadecimais do SHA-256 do JSON vão no
+// ETag: 48 bits, o bastante para duas versões nunca coincidirem na prática.
+const etagDigestLen = 12
+
 // PackageETag é o ETag do pacote de uma versão da rota:
-// W/"<slug>-v<versão>-f<formato>". É fraco porque o mesmo pacote sai com e
-// sem gzip (docs/pacote-offline/README.md, seção 4).
-func PackageETag(slug string, version int) string {
-	return fmt.Sprintf(`W/"%s-v%d-f%d"`, slug, version, PackageFormat)
+// W/"<slug>-v<versão>-<resumo>", com o começo do SHA-256 do JSON. Muda com
+// qualquer byte do pacote, venha do banco ou do código. É fraco porque o
+// mesmo pacote sai com e sem gzip (docs/pacote-offline/README.md, seção 4).
+func PackageETag(slug string, version int, body []byte) string {
+	sum := sha256.Sum256(body)
+	return fmt.Sprintf(`W/"%s-v%d-%s"`, slug, version, hex.EncodeToString(sum[:])[:etagDigestLen])
 }
 
 // BuildPackage codifica a linha em polyline6 com as altitudes ao lado,
@@ -143,7 +151,7 @@ func BuildPackage(p Package) (*BuiltPackage, error) {
 	}
 	return &BuiltPackage{
 		Version: p.Route.Version,
-		ETag:    PackageETag(p.Route.Slug, p.Route.Version),
+		ETag:    PackageETag(p.Route.Slug, p.Route.Version, body),
 		JSON:    body,
 		Gzip:    gz.Bytes(),
 	}, nil

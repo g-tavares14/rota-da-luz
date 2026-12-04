@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -55,7 +56,7 @@ func TestPackagesBuildsOncePerVersion(t *testing.T) {
 	if first != second || store.reads.Load() != 1 {
 		t.Errorf("mesma versão montou %d vezes", store.reads.Load())
 	}
-	if first.ETag != `W/"rota-da-luz-v3-f1"` {
+	if !strings.HasPrefix(first.ETag, `W/"rota-da-luz-v3-`) {
 		t.Errorf("ETag = %s", first.ETag)
 	}
 

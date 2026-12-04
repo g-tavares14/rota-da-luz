@@ -64,7 +64,7 @@ func TestRoutePackagePlainJSON(t *testing.T) {
 	}
 	h := rec.Header()
 	want := map[string]string{
-		"ETag":             `W/"rota-da-luz-v12-f1"`,
+		"ETag":             built.ETag,
 		"Cache-Control":    "public, no-cache",
 		"Vary":             "Accept-Encoding",
 		"Content-Type":     "application/json; charset=utf-8",
@@ -131,10 +131,11 @@ func TestRoutePackageGzip(t *testing.T) {
 
 func TestRoutePackageNotModified(t *testing.T) {
 	built := testBuiltPackage(t)
+	strong := strings.TrimPrefix(built.ETag, "W/")
 	matching := []string{
-		`W/"rota-da-luz-v12-f1"`,
-		`"rota-da-luz-v12-f1"`,
-		`W/"rota-da-luz-v11-f1", W/"rota-da-luz-v12-f1"`,
+		built.ETag,
+		strong,
+		`W/"rota-da-luz-v11-0b5e2d7c41aa", ` + built.ETag,
 		`*`,
 	}
 	for _, inm := range matching {
@@ -148,7 +149,7 @@ func TestRoutePackageNotModified(t *testing.T) {
 		}
 	}
 
-	for _, inm := range []string{`W/"rota-da-luz-v11-f1"`, `W/"rota-da-luz-v12-f0"`, `rota-da-luz-v12-f1`} {
+	for _, inm := range []string{`W/"rota-da-luz-v11-0b5e2d7c41aa"`, `W/"rota-da-luz-v12-000000000000"`, strings.Trim(strong, `"`)} {
 		rec := getPackage(t, &fakePackages{pkg: built}, discardLog, http.MethodGet, map[string]string{"If-None-Match": inm})
 		if rec.Code != http.StatusOK {
 			t.Errorf("If-None-Match %s: status %d, quer 200", inm, rec.Code)
