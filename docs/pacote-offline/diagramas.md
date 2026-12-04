@@ -13,7 +13,7 @@ sequenceDiagram
   participant C as Cache da instância
   participant DB as PostgreSQL
 
-  App->>API: Accept-Encoding: gzip, If-None-Match: W/"rota-da-luz-v11-f1"
+  App->>API: Accept-Encoding: gzip, If-None-Match: W/"rota-da-luz-v11-0b5e2d7c41aa"
   API->>DB: SELECT version FROM routes WHERE slug = 'rota-da-luz'
   alt rota não existe
     API-->>App: 404 route_not_found
@@ -24,10 +24,10 @@ sequenceDiagram
       API->>API: JSON, polyline6 da linha, gzip
       API->>C: guarda JSON e gzip da versão 12
     end
-    alt If-None-Match bate com W/"rota-da-luz-v12-f1"
+    alt If-None-Match bate com W/"rota-da-luz-v12-3f9a1c2b7d4e"
       API-->>App: 304, ETag, sem corpo
     else não bate
-      API-->>App: 200, ETag W/"rota-da-luz-v12-f1", Content-Encoding: gzip
+      API-->>App: 200, ETag W/"rota-da-luz-v12-3f9a1c2b7d4e", Content-Encoding: gzip
       App->>App: grava pacote e ETag no banco local (F3.1)
     end
   end
@@ -57,7 +57,14 @@ classDiagram
   class Packages {
     store PackageStore
     slug string
+    emergency Content
     Current(ctx) BuiltPackage
+  }
+  class Content {
+    <<internal/emergency>>
+    Numbers []Number
+    FirstAid []Topic
+    Load() Content
   }
   class BuiltPackage {
     Version int
@@ -71,9 +78,12 @@ classDiagram
     Stages []PackageStage
     StampPoints []PackageStampPoint
     POIs []PackagePOI
+    EmergencyNumbers []Number
+    FirstAid []Topic
   }
   PackageStore <|.. Routes : internal/postgres
   Packages --> PackageStore
+  Packages --> Content : content.json embutido
   Packages --> BuiltPackage : guarda o último
   PackageStore --> Package
   Handler --> Packages : GET /v1/route/package

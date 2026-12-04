@@ -150,13 +150,13 @@ sequenceDiagram
   participant API as API: GET /v1/route/package
   participant DB as PostgreSQL
 
-  App->>API: If-None-Match: W/"rota-da-luz-v11-f1"
+  App->>API: If-None-Match: W/"rota-da-luz-v11-0b5e2d7c41aa"
   API->>DB: routes.version
   alt versão igual
     API-->>App: 304
   else versão nova
     API->>DB: rota, etapas, pontos e apoios em ordem de route_m
-    API-->>App: 200, ETag W/"rota-da-luz-v12-f1", pacote com gzip
+    API-->>App: 200, ETag W/"rota-da-luz-v12-3f9a1c2b7d4e", pacote com gzip
     App->>L: troca o pacote numa transação
   end
   Note over App,L: na caminhada, sem internet
