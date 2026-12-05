@@ -22,6 +22,7 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/postgres"
 	"github.com/g-tavares14/rota-da-luz/api/internal/profile"
 	"github.com/g-tavares14/rota-da-luz/api/internal/route"
+	"github.com/g-tavares14/rota-da-luz/api/internal/routemap"
 	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 	"github.com/g-tavares14/rota-da-luz/api/internal/sms"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
@@ -65,6 +66,20 @@ func run(log *slog.Logger) error {
 	cpfCipher, err := profile.NewCPFCipher(cfg.CPFKey)
 	if err != nil {
 		return err
+	}
+
+	// O mapa é conferido antes do banco: arquivo errado não deixa a API
+	// subir (docs/mapa-offline/README.md, seção 4.1).
+	tiles, err := openRouteMap(cfg, log)
+	if err != nil {
+		return err
+	}
+	var tilesInfo *route.PackageMap
+	routerOpts := []httpapi.Option{httpapi.WithTrustedProxies(cfg.TrustedProxies)}
+	if tiles != nil {
+		defer func() { _ = tiles.Close() }()
+		tilesInfo = tiles.Info()
+		routerOpts = append(routerOpts, httpapi.WithRouteMap(tiles))
 	}
 
 	db, err := postgres.Connect(ctx, cfg.DatabaseURL)
@@ -123,9 +138,9 @@ func run(log *slog.Logger) error {
 		codes,
 		session.NewService(sessions, log),
 		profile.NewService(postgres.NewProfiles(db), cpfCipher, log),
-		route.NewPackages(routes, route.MainSlug, emergencyContent, nil, log),
+		route.NewPackages(routes, route.MainSlug, emergencyContent, tilesInfo, log),
 		log,
-		httpapi.WithTrustedProxies(cfg.TrustedProxies),
+		routerOpts...,
 	)
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
 }
@@ -137,6 +152,29 @@ func newSMSSender(cfg config.Config, log *slog.Logger, mailer *email.SMTP) verif
 		return sms.NewMailpit(log, mailer)
 	}
 	return sms.NewConsole(log)
+}
+
+// openRouteMap abre o mapa offline de ROUTE_TILES_FILE. Sem a variável,
+// devolve nil (a API sobe sem mapa) e, em produção, avisa no log.
+func openRouteMap(cfg config.Config, log *slog.Logger) (*routemap.Map, error) {
+	if cfg.RouteTilesFile == "" {
+		if cfg.Env == config.EnvProduction {
+			log.Warn("ROUTE_TILES_FILE vazia: a API sobe sem o mapa offline e o app fica sem mapa para baixar")
+		}
+		return nil, nil
+	}
+	m, err := routemap.Open(cfg.RouteTilesFile)
+	if err != nil {
+		return nil, err
+	}
+	log.Info("mapa offline pronto",
+		slog.String("path", m.Path),
+		slog.Int64("bytes", m.Bytes),
+		slog.String("sha256", m.SHA256),
+		slog.Int("min_zoom", m.MinZoom),
+		slog.Int("max_zoom", m.MaxZoom),
+	)
+	return m, nil
 }
 
 // cleaner apaga os dados velhos de uma tabela (LGPD).

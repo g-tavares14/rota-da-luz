@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +26,7 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/config"
 	"github.com/g-tavares14/rota-da-luz/api/internal/email"
 	"github.com/g-tavares14/rota-da-luz/api/internal/postgres"
+	"github.com/g-tavares14/rota-da-luz/api/internal/routemap"
 	"github.com/g-tavares14/rota-da-luz/api/internal/sms"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
 )
@@ -289,6 +292,7 @@ func setEnv(t *testing.T, env map[string]string) {
 	for _, name := range []string{
 		"APP_ENV", "PORT", "DATABASE_URL", "SMS_PROVIDER", "SMTP_HOST", "SMTP_PORT",
 		"SMTP_USERNAME", "SMTP_PASSWORD", "EMAIL_FROM", "CODE_SECRET", "CPF_KEY", "TRUSTED_PROXIES",
+		"ROUTE_TILES_FILE",
 	} {
 		t.Setenv(name, env[name])
 	}
@@ -362,6 +366,64 @@ func testSchemaURL(t *testing.T) string {
 	return u.String()
 }
 
+// writeTestMap grava um PMTiles v3 mínimo (cabeçalho e metadados sem
+// compressão) e devolve o caminho.
+func writeTestMap(t *testing.T) string {
+	t.Helper()
+	meta := []byte(`{"attribution":"© colaboradores do OpenStreetMap"}`)
+	header := make([]byte, 127)
+	copy(header, "PMTiles")
+	header[7] = 3
+	binary.LittleEndian.PutUint64(header[24:], 127)
+	binary.LittleEndian.PutUint64(header[32:], uint64(len(meta)))
+	header[97] = 1 // metadados sem compressão
+	header[99] = 1 // tiles MVT
+	header[100], header[101] = 8, 15
+	path := filepath.Join(t.TempDir(), "rota-da-luz.pmtiles")
+	if err := os.WriteFile(path, append(header, meta...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestOpenRouteMap(t *testing.T) {
+	log, buf := newTestLog()
+	m, err := openRouteMap(config.Config{Env: config.EnvDevelopment}, log)
+	if m != nil || err != nil || buf.String() != "" {
+		t.Errorf("sem mapa em desenvolvimento: %v, %v, log %q", m, err, buf.String())
+	}
+
+	log, buf = newTestLog()
+	m, err = openRouteMap(config.Config{Env: config.EnvProduction}, log)
+	if m != nil || err != nil || !strings.Contains(buf.String(), "ROUTE_TILES_FILE vazia") || !strings.Contains(buf.String(), "level=WARN") {
+		t.Errorf("sem mapa em produção: %v, %v, log %q", m, err, buf.String())
+	}
+
+	log, buf = newTestLog()
+	m, err = openRouteMap(config.Config{Env: config.EnvProduction, RouteTilesFile: writeTestMap(t)}, log)
+	if err != nil || m == nil || m.MaxZoom != 15 || !strings.Contains(buf.String(), "mapa offline pronto") {
+		t.Fatalf("com mapa: %v, %v, log %q", m, err, buf.String())
+	}
+	_ = m.Close()
+}
+
+func TestRunStopsOnInvalidMap(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mapa.mbtiles")
+	if err := os.WriteFile(path, []byte("SQLite format 3\x00"+strings.Repeat(" ", 200)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	setEnv(t, map[string]string{
+		"APP_ENV":          "development",
+		"DATABASE_URL":     "postgres://ninguem@127.0.0.1:1/nada?connect_timeout=1",
+		"ROUTE_TILES_FILE": path,
+	})
+	log, _ := newTestLog()
+	// Recusa antes de tentar o banco, que nem existe aqui.
+	if err := run(log); !errors.Is(err, routemap.ErrInvalid) {
+		t.Errorf("run com um MBTiles no lugar do mapa: err = %v", err)
+	}
+}
+
 // TestRunServesAndStopsOnSignal sobe a API inteira (config, banco,
 // migrações, rotinas e HTTP), confere o /health e desliga com SIGINT, como
 // o Ctrl+C no terminal.
@@ -375,10 +437,11 @@ func TestRunServesAndStopsOnSignal(t *testing.T) {
 	_ = ln.Close()
 
 	setEnv(t, map[string]string{
-		"APP_ENV":      "development",
-		"PORT":         strconv.Itoa(port),
-		"DATABASE_URL": dbURL,
-		"SMS_PROVIDER": "console",
+		"APP_ENV":          "development",
+		"PORT":             strconv.Itoa(port),
+		"DATABASE_URL":     dbURL,
+		"SMS_PROVIDER":     "console",
+		"ROUTE_TILES_FILE": writeTestMap(t),
 	})
 	log, buf := newTestLog()
 
@@ -412,6 +475,16 @@ func TestRunServesAndStopsOnSignal(t *testing.T) {
 		t.Errorf("GET /v1/route/package sem rota: status %d, quer 404", resp.StatusCode)
 	}
 
+	// O mapa de ROUTE_TILES_FILE está ligado.
+	resp, err = http.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/v1/route/map")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "application/vnd.pmtiles" {
+		t.Errorf("GET /v1/route/map: status %d, Content-Type %q", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+
 	if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
 		t.Fatalf("mandar SIGINT: %v", err)
 	}
@@ -425,7 +498,7 @@ func TestRunServesAndStopsOnSignal(t *testing.T) {
 	}
 
 	out := buf.String()
-	for _, want := range []string{"conectado ao banco", "migração aplicada", "enviadores prontos", "API desligada"} {
+	for _, want := range []string{"mapa offline pronto", "conectado ao banco", "migração aplicada", "enviadores prontos", "API desligada"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log sem %q:\n%s", want, out)
 		}
