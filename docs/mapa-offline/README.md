@@ -129,9 +129,10 @@ sudo apt-get install tippecanoe        # ou brew install tippecanoe
   (`GET /v1/route/map` responde 404 e o pacote leva `map: null`), e em
   `APP_ENV=production` registra um aviso no log.
 - Com o caminho, a API abre o arquivo, confere que é PMTiles v3 com tiles
-  MVT (os 127 bytes do cabeçalho) e calcula o SHA-256 e o tamanho. Arquivo
-  que não existe, que não é PMTiles ou com outro tipo de tile: a API não
-  sobe, com o motivo no log.
+  MVT (os 127 bytes do cabeçalho), lê a atribuição dos metadados e calcula
+  o SHA-256 e o tamanho. Arquivo que não existe, que não é PMTiles, com
+  outro tipo de tile ou sem atribuição (a licença pede): a API não sobe,
+  com o motivo no log.
 - O arquivo fica aberto e não é relido: trocar o mapa é trocar o arquivo e
   reiniciar a API, como numa versão nova.
 
@@ -231,7 +232,7 @@ O pacote offline ganha o campo `map` e passa ao `format` 3:
 
 - Na leitura do arquivo: PMTiles v3 com MVT aceito, com SHA-256, tamanho,
   zooms e atribuição; arquivo que não existe, curto demais, com outra
-  assinatura, outra versão ou outro tipo de tile recusado.
+  assinatura, outra versão, outro tipo de tile ou sem atribuição recusado.
 - `GET /v1/route/map`: `200` com `ETag`, `Cache-Control`, `Content-Type`,
   `Accept-Ranges` e o arquivo inteiro; `206` com `Range`; `304` com o
   `If-None-Match` igual; `416` com `Range` fora; `404 map_not_found` sem
