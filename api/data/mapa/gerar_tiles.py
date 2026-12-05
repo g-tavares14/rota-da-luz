@@ -153,21 +153,29 @@ def load(theme, kind, columns, bbox):
     return table
 
 
-def data_file(path):
-    """Caminho real de path, que precisa ficar dentro de api/data."""
-    real = os.path.realpath(path)
-    if os.path.commonpath([DATA_DIR, real]) != DATA_DIR:
-        sys.exit(f"{path}: o manifesto e o GPX precisam ficar dentro de {DATA_DIR}")
-    return real
+def known_file(path, folders, what):
+    """O arquivo de folders que é o mesmo que path. O caminho devolvido sai da
+    listagem das pastas, nunca do texto recebido: path só escolhe."""
+    wanted = os.path.realpath(path)
+    for folder in folders:
+        for entry in sorted(os.listdir(folder)):
+            candidate = os.path.join(folder, entry)
+            if os.path.isfile(candidate) and os.path.realpath(candidate) == wanted:
+                return candidate
+    sys.exit(f"{path}: {what}")
 
 
 def read_line(manifest_path):
-    manifest_file = data_file(manifest_path)
+    folders = [os.path.join(DATA_DIR, d) for d in sorted(os.listdir(DATA_DIR))]
+    manifest_file = known_file(
+        manifest_path, [f for f in folders if os.path.isdir(f)], f"o manifesto precisa ficar numa pasta de {DATA_DIR}"
+    )
     with open(manifest_file, encoding="utf-8") as f:
         manifest = json.load(f)
     if manifest.get("slug") != ROUTE_SLUG:
         sys.exit(f"{manifest_path}: slug {manifest.get('slug')!r}, esperado {ROUTE_SLUG!r}")
-    gpx = data_file(os.path.join(os.path.dirname(manifest_file), manifest["gpx_file"]))
+    folder = os.path.dirname(manifest_file)
+    gpx = known_file(os.path.join(folder, manifest["gpx_file"]), [folder], "o GPX precisa ficar na pasta do manifesto")
     # Pontos da trilha pelo nome da tag, seja qual for o namespace do GPX.
     pts = [
         (float(p.get("lon")), float(p.get("lat")))

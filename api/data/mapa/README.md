@@ -18,8 +18,9 @@ sudo apt-get install tippecanoe        # ou: brew install tippecanoe
 
 Depois, na API: `ROUTE_TILES_FILE=/tmp/rota-da-luz.pmtiles`.
 
-O manifesto e o GPX precisam estar dentro de `api/data/`, e o `slug` do
-manifesto precisa ser `rota-da-luz`: o script recusa o resto.
+O manifesto precisa estar numa pasta de `api/data/` (como
+`data/rota-provisoria/`), o GPX na mesma pasta dele, e o `slug` precisa
+ser `rota-da-luz`: o script recusa o resto.
 
 ## O que saiu com a rota provisória
 
