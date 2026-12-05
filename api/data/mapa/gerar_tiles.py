@@ -17,6 +17,7 @@ entra no git: a API lê de onde ROUTE_TILES_FILE disser.
 
 import concurrent.futures
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -36,6 +37,11 @@ from pyproj import Transformer
 OVERTURE = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com"
 OVERTURE_RELEASE = "2026-11-18.0"
 CACHE = Path.home() / ".cache" / "rota-da-luz"
+# O manifesto e o GPX ficam em api/data, como a rota provisória.
+DATA_DIR = os.path.realpath(Path(__file__).parent.parent)
+# Só existe uma rota. A descrição do arquivo não lê o slug do manifesto para
+# nenhum texto de fora ir parar na linha de comando do tippecanoe.
+ROUTE_SLUG = "rota-da-luz"
 
 # Corredor com todos os detalhes (zoom 12 a 15), em metros de cada lado da
 # linha, e área de contexto (zoom 8 a 11: rodovias, água grande, cidades).
@@ -147,12 +153,28 @@ def load(theme, kind, columns, bbox):
     return table
 
 
+def data_file(path):
+    """Caminho real de path, que precisa ficar dentro de api/data."""
+    real = os.path.realpath(path)
+    if os.path.commonpath([DATA_DIR, real]) != DATA_DIR:
+        sys.exit(f"{path}: o manifesto e o GPX precisam ficar dentro de {DATA_DIR}")
+    return real
+
+
 def read_line(manifest_path):
-    manifest = json.loads(Path(manifest_path).read_text())
-    gpx = Path(manifest_path).parent / manifest["gpx_file"]
-    ns = {"g": "http://www.topografix.com/GPX/1/1"}
-    pts = [(float(p.get("lon")), float(p.get("lat"))) for p in ET.parse(gpx).getroot().iterfind(".//g:trkpt", ns)]
-    return manifest, shapely.LineString(pts)
+    manifest_file = data_file(manifest_path)
+    with open(manifest_file, encoding="utf-8") as f:
+        manifest = json.load(f)
+    if manifest.get("slug") != ROUTE_SLUG:
+        sys.exit(f"{manifest_path}: slug {manifest.get('slug')!r}, esperado {ROUTE_SLUG!r}")
+    gpx = data_file(os.path.join(os.path.dirname(manifest_file), manifest["gpx_file"]))
+    # Pontos da trilha pelo nome da tag, seja qual for o namespace do GPX.
+    pts = [
+        (float(p.get("lon")), float(p.get("lat")))
+        for p in ET.parse(gpx).getroot().iter()
+        if p.tag.rsplit("}", 1)[-1] == "trkpt"
+    ]
+    return shapely.LineString(pts)
 
 
 def to_metric(geom):
@@ -211,7 +233,7 @@ def zoom_filter():
 def main():
     if len(sys.argv) != 3:
         sys.exit("uso: gerar_tiles.py <rota.json> <saída.pmtiles>")
-    manifest, line = read_line(sys.argv[1])
+    line = read_line(sys.argv[1])
     out = Path(sys.argv[2])
 
     metric = to_metric(line)
@@ -283,7 +305,7 @@ def main():
             # arquivo, e caminhos temporários mudariam os bytes a cada geração.
             "tippecanoe", "--force", "--quiet", "-o", "mapa.pmtiles",
             f"--minimum-zoom={MIN_ZOOM}", f"--maximum-zoom={MAX_ZOOM}",
-            "--name=Rota da Luz", f"--description=Mapa offline do corredor da rota {manifest['slug']}",
+            "--name=Rota da Luz", f"--description=Mapa offline do corredor da rota {ROUTE_SLUG}",
             "--attribution=© colaboradores do OpenStreetMap, Overture Maps Foundation",
             "--no-tile-size-limit", "--no-feature-limit", "--drop-rate=1", "--detect-shared-borders",
             "--simplification=4", "-J", filter_path.name,
