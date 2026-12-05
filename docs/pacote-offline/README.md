@@ -76,7 +76,7 @@ Cabeçalhos do `200` e do `304`:
 
 ```json
 {
-  "format": 2,
+  "format": 3,
   "route": { "slug": "rota-da-luz", "version": 12, "…": "…" },
   "stages": [],
   "stamp_points": [],

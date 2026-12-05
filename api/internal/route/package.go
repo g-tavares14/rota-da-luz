@@ -15,13 +15,17 @@ import (
 
 // PackageFormat é o número do formato do pacote offline, no campo format do
 // corpo: diz ao app o que esperar dos campos. Soma 1 quando os campos mudam;
-// o 2 acrescentou emergency_numbers e first_aid (F2.5).
+// o 2 acrescentou emergency_numbers e first_aid (F2.5) e o 3, o map (F2.6).
 // O ETag não depende dele: muda com qualquer byte do JSON
 // (docs/pacote-offline/README.md, seção 4).
-const PackageFormat = 2
+const PackageFormat = 3
 
 // MainSlug é a rota servida em GET /v1/route/package. Hoje só existe ela.
 const MainSlug = "rota-da-luz"
+
+// MapURL é o endereço do mapa offline, anunciado no campo map do pacote
+// (docs/mapa-offline/README.md, seção 4.2).
+const MapURL = "/v1/route/map"
 
 // coordFactor arredonda latitude e longitude para 6 casas (~0,1 m).
 const coordFactor = 1e6
@@ -29,7 +33,8 @@ const coordFactor = 1e6
 // Package é o pacote offline: tudo o que o app precisa para a caminhada sem
 // internet (docs/rota/README.md, seção 6, e docs/pacote-offline/README.md,
 // seção 3). Format é preenchido por BuildPackage; os números de emergência e
-// os primeiros socorros vêm do conteúdo embutido na API (internal/emergency).
+// os primeiros socorros vêm do conteúdo embutido na API (internal/emergency),
+// e o Map, do arquivo do mapa offline (nil quando a API subiu sem ele).
 type Package struct {
 	Format           int                 `json:"format"`
 	Route            PackageRoute        `json:"route"`
@@ -38,6 +43,18 @@ type Package struct {
 	POIs             []PackagePOI        `json:"pois"`
 	EmergencyNumbers []emergency.Number  `json:"emergency_numbers"`
 	FirstAid         []emergency.Topic   `json:"first_aid"`
+	Map              *PackageMap         `json:"map"`
+}
+
+// PackageMap é o mapa offline no pacote: onde baixar e como conferir o
+// arquivo (docs/mapa-offline/README.md, seção 5).
+type PackageMap struct {
+	URL         string `json:"url"`
+	Bytes       int64  `json:"bytes"`
+	SHA256      string `json:"sha256"`
+	MinZoom     int    `json:"min_zoom"`
+	MaxZoom     int    `json:"max_zoom"`
+	Attribution string `json:"attribution"`
 }
 
 // PackageRoute é a rota no pacote. Points é a linha lida do banco; Line e

@@ -123,7 +123,7 @@ func run(log *slog.Logger) error {
 		codes,
 		session.NewService(sessions, log),
 		profile.NewService(postgres.NewProfiles(db), cpfCipher, log),
-		route.NewPackages(routes, route.MainSlug, emergencyContent, log),
+		route.NewPackages(routes, route.MainSlug, emergencyContent, nil, log),
 		log,
 		httpapi.WithTrustedProxies(cfg.TrustedProxies),
 	)
