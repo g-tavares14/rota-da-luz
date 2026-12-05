@@ -54,7 +54,7 @@ func (f *fakePackageStore) Package(_ context.Context, slug string) (Package, err
 func TestPackagesBuildsOncePerVersion(t *testing.T) {
 	store := &fakePackageStore{}
 	store.version.Store(3)
-	p := NewPackages(store, MainSlug, testEmergency(t), discardLog)
+	p := NewPackages(store, MainSlug, testEmergency(t), nil, discardLog)
 	ctx := context.Background()
 
 	first, err := p.Current(ctx)
@@ -91,7 +91,7 @@ func TestPackagesBuildsOncePerVersion(t *testing.T) {
 func TestPackagesConcurrentBuildOnce(t *testing.T) {
 	store := &fakePackageStore{gate: make(chan struct{})}
 	store.version.Store(1)
-	p := NewPackages(store, MainSlug, testEmergency(t), discardLog)
+	p := NewPackages(store, MainSlug, testEmergency(t), nil, discardLog)
 
 	var wg sync.WaitGroup
 	results := make([]*BuiltPackage, 20)
@@ -123,14 +123,14 @@ func TestPackagesErrors(t *testing.T) {
 	ctx := context.Background()
 
 	store := &fakePackageStore{versionErr: ErrRouteNotFound}
-	if _, err := NewPackages(store, MainSlug, testEmergency(t), discardLog).Current(ctx); !errors.Is(err, ErrRouteNotFound) {
+	if _, err := NewPackages(store, MainSlug, testEmergency(t), nil, discardLog).Current(ctx); !errors.Is(err, ErrRouteNotFound) {
 		t.Errorf("sem rota: erro %v", err)
 	}
 
 	boom := errors.New("banco fora")
 	store = &fakePackageStore{packageErr: boom}
 	store.version.Store(1)
-	p := NewPackages(store, MainSlug, testEmergency(t), discardLog)
+	p := NewPackages(store, MainSlug, testEmergency(t), nil, discardLog)
 	if _, err := p.Current(ctx); !errors.Is(err, boom) {
 		t.Errorf("erro do banco: %v", err)
 	}
@@ -149,7 +149,7 @@ func TestPackagesIncludeEmergency(t *testing.T) {
 	store.version.Store(5)
 	ctx := context.Background()
 	content := testEmergency(t)
-	built, err := NewPackages(store, MainSlug, content, discardLog).Current(ctx)
+	built, err := NewPackages(store, MainSlug, content, nil, discardLog).Current(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestPackagesIncludeEmergency(t *testing.T) {
 	if err := json.Unmarshal(built.JSON, &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Format != 2 || len(body.EmergencyNumbers) != 3 || body.EmergencyNumbers[0].Number != "193" ||
+	if body.Format != PackageFormat || len(body.EmergencyNumbers) != 3 || body.EmergencyNumbers[0].Number != "193" ||
 		len(body.FirstAid) != len(content.FirstAid) || body.FirstAid[0].ID != "heatstroke" {
 		t.Errorf("pacote sem a emergência: %s", built.JSON)
 	}
@@ -173,11 +173,62 @@ func TestPackagesIncludeEmergency(t *testing.T) {
 	changed := content
 	changed.FirstAid = append([]emergency.Topic{}, content.FirstAid...)
 	changed.FirstAid[0].Title = "Calor demais"
-	other, err := NewPackages(store, MainSlug, changed, discardLog).Current(ctx)
+	other, err := NewPackages(store, MainSlug, changed, nil, discardLog).Current(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if other.Version != built.Version || other.ETag == built.ETag {
 		t.Errorf("texto novo com a mesma versão: ETag %s e %s", built.ETag, other.ETag)
+	}
+}
+
+func TestPackagesIncludeMap(t *testing.T) {
+	store := &fakePackageStore{}
+	store.version.Store(5)
+	ctx := context.Background()
+
+	// Sem o arquivo do mapa: map null, e o app mantém o mapa que já tem.
+	without, err := NewPackages(store, MainSlug, testEmergency(t), nil, discardLog).Current(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(without.JSON), `"map":null`) {
+		t.Errorf("pacote sem mapa precisa de map null: %s", without.JSON)
+	}
+
+	tiles := &PackageMap{
+		URL: MapURL, Bytes: 9669029, SHA256: strings.Repeat("97a2e4cd", 8),
+		MinZoom: 8, MaxZoom: 15, Attribution: "© colaboradores do OpenStreetMap",
+	}
+	with, err := NewPackages(store, MainSlug, testEmergency(t), tiles, discardLog).Current(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Format int         `json:"format"`
+		Map    *PackageMap `json:"map"`
+	}
+	if err := json.Unmarshal(with.JSON, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Format != 3 || body.Map == nil || *body.Map != *tiles {
+		t.Errorf("pacote com o mapa: format %d, map %+v", body.Format, body.Map)
+	}
+	for _, key := range []string{`"url":"/v1/route/map"`, `"bytes":9669029`, `"min_zoom":8`, `"max_zoom":15`} {
+		if !strings.Contains(string(with.JSON), key) {
+			t.Errorf("JSON sem %s: %s", key, with.JSON)
+		}
+	}
+
+	// Mesma versão da rota, outro mapa: o ETag do pacote muda, e o app
+	// fica sabendo que precisa baixar o mapa de novo.
+	newer := *tiles
+	newer.SHA256 = strings.Repeat("0123abcd", 8)
+	other, err := NewPackages(store, MainSlug, testEmergency(t), &newer, discardLog).Current(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.Version != with.Version || other.ETag == with.ETag || with.ETag == without.ETag {
+		t.Errorf("só o mapa mudou: ETags %s, %s e %s", without.ETag, with.ETag, other.ETag)
 	}
 }

@@ -2,8 +2,9 @@
 
 Como a API entrega ao app tudo o que ele precisa para a caminhada sem
 internet: a rota, as etapas, os pontos de carimbo e os apoios (F2.4), os
-números de emergência e os primeiros socorros (F2.5). Os tiles do mapa
-(F2.6) descem à parte.
+números de emergência e os primeiros socorros (F2.5). O mapa (F2.6) desce
+à parte, num arquivo próprio ([mapa offline](../mapa-offline/README.md)); o
+pacote diz qual é o atual.
 
 Segue as decisões [0007](../decisoes/0007-offline-primeiro.md) (o app
 funciona sem internet), [0009](../decisoes/0009-sos-sempre-disponivel.md)
@@ -75,18 +76,20 @@ Cabeçalhos do `200` e do `304`:
 
 ```json
 {
-  "format": 2,
+  "format": 3,
   "route": { "slug": "rota-da-luz", "version": 12, "…": "…" },
   "stages": [],
   "stamp_points": [],
   "pois": [],
   "emergency_numbers": [],
-  "first_aid": []
+  "first_aid": [],
+  "map": { "url": "/v1/route/map", "bytes": 9669029, "…": "…" }
 }
 ```
 
 - **`format`:** o número do formato do pacote (seção 4). Foi 1 no F2.4 e
-  é 2 desde o F2.5, que acrescentou `emergency_numbers` e `first_aid`.
+  2 no F2.5, que acrescentou `emergency_numbers` e `first_aid`, e é 3
+  desde o F2.6, que acrescentou `map`.
 - **`route`, `stages`, `stamp_points`, `pois`:** como na
   [seção 6 de docs/rota](../rota/README.md#6-o-que-vai-para-o-pacote-offline),
   com estas regras:
@@ -99,6 +102,8 @@ Cabeçalhos do `200` e do `304`:
   - Campos sem valor (`seal_label`, `note`, `description`, `phone`) vão
     como `null`, nunca somem: o app não precisa adivinhar.
 - **`emergency_numbers`, `first_aid`:** seção 3.2.
+- **`map`:** o arquivo do mapa offline, ou `null` se a API está sem ele
+  ([mapa offline, seção 5](../mapa-offline/README.md#5-no-pacote)).
 
 ### 3.1 A linha (`line`)
 
@@ -296,8 +301,8 @@ oficial: um GPX de trilha tem mais curvas que as ruas do provisório.
 
 - Editar os primeiros socorros pelo painel: por enquanto só por PR no
   arquivo da API.
-- Tiles do mapa offline (F2.6): grandes demais para ir no JSON; descem à
-  parte, com versão própria.
+- Tiles do mapa offline: grandes demais para ir no JSON; descem à parte
+  ([mapa offline](../mapa-offline/README.md), F2.6).
 - Avisos do dia por etapa (F6.8): mudam várias vezes por dia e não podem
   invalidar o pacote inteiro.
 - Download por partes (`Range`) e diferença entre versões: com ~21 KB,

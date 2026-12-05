@@ -499,7 +499,7 @@ original.
 
 - Formato completo do pacote, `ETag` e compressão: [pacote offline](../pacote-offline/README.md) (F2.4).
 - Primeiros socorros e números de emergência (F2.5).
-- Tiles do mapa offline (F2.6).
+- Tiles do mapa offline: [mapa offline](../mapa-offline/README.md) (F2.6).
 - Avisos por etapa criados no painel (F6.8).
 - Geofence, QR e regras dos carimbos (F4.1).
 - Desativar um ponto de carimbo sem apagar (quando a associação mudar um

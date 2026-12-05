@@ -39,7 +39,8 @@ const (
 
 // NewRouter monta todas as rotas da API, com uma linha de registro por
 // pedido (logRequests). O pacote offline (GET /v1/route/package) é público e
-// fica no mesmo limite das rotas rápidas. Cada rota /v1 passa pelo limite de pedidos ao mesmo
+// fica no mesmo limite das rotas rápidas; o mapa offline (GET /v1/route/map),
+// também público, tem limite próprio de downloads. Cada rota /v1 passa pelo limite de pedidos ao mesmo
 // tempo depois do casamento no ServeMux, assim o registro mostra a rota real
 // mesmo nos 503 de sobrecarga. O envio de códigos tem limite próprio para
 // lentidão do provedor de SMS/SMTP não travar sessões nem perfil; /health
@@ -49,12 +50,14 @@ func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profile
 	o := routerOptions{
 		maxInFlight:     maxInFlight,
 		maxSendInFlight: maxSendInFlight,
+		maxMapInFlight:  maxMapInFlight,
 	}
 	for _, opt := range opts {
 		opt(&o)
 	}
 	fast := newLimiter(o.maxInFlight, log)
 	send := newLimiter(o.maxSendInFlight, log)
+	maps := newLimiter(o.maxMapInFlight, log)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health(db, log))
@@ -65,6 +68,7 @@ func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profile
 	mux.HandleFunc("GET /v1/me", fast.wrap(requireApp(sessions, log, me(profiles, log))))
 	mux.HandleFunc("PUT /v1/me/profile", fast.wrap(requireApp(sessions, log, saveProfile(profiles, log))))
 	mux.HandleFunc("GET /v1/route/package", fast.wrap(routePackage(packages, log)))
+	mux.HandleFunc("GET /v1/route/map", maps.wrap(routeMap(o.routeMap, log)))
 	return resolveClientIP(o.trustedProxies, logRequests(log, mux))
 }
 
