@@ -353,8 +353,8 @@ ponto apagaria a história de quem já passou por ele.
   `stamp_points` ou `pois` daquela rota, **na mesma transação** da mudança,
   junto com `updated_at`. Quem escreve faz isso no serviço, não por gatilho:
   é um `UPDATE` só e fica à vista no código.
-- O pacote offline (F2.4) usa a versão no `ETag` (`W/"rota-da-luz-v12-f1"`,
-  com o número do formato do pacote) e o app pergunta com `If-None-Match`:
+- O pacote offline (F2.4) usa a versão no `ETag`
+  (`W/"rota-da-luz-v12-3f9a1c2b7d4e"`, com um resumo do JSON do pacote) e o app pergunta com `If-None-Match`:
   sem mudança, `304` e nada desce ([pacote offline](../pacote-offline/README.md#4-versão-e-etag)).
 
 ### 5.3 Aviso de rota provisória

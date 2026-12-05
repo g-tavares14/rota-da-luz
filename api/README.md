@@ -368,14 +368,15 @@ As regras e as mensagens de cada campo estão na
 
 ### `GET /v1/route/package`
 
-O pacote offline: rota, etapas, pontos de carimbo e apoios num JSON só, para
-o app usar na caminhada sem internet. Não precisa de login. Detalhes na
+O pacote offline: rota, etapas, pontos de carimbo, apoios, os números de
+emergência (193, 192 e 190) e os primeiros socorros num JSON só, para o app
+usar na caminhada sem internet. Não precisa de login. Detalhes na
 [especificação](../docs/pacote-offline/README.md).
 
 ```sh
 curl -i --compressed localhost:8080/v1/route/package
-# 200, ETag: W/"rota-da-luz-v1-f1", Content-Encoding: gzip
-curl -i -H 'If-None-Match: W/"rota-da-luz-v1-f1"' localhost:8080/v1/route/package
+# 200, ETag: W/"rota-da-luz-v1-defc9ea4e75d", Content-Encoding: gzip
+curl -i -H 'If-None-Match: W/"rota-da-luz-v1-defc9ea4e75d"' localhost:8080/v1/route/package
 # 304, sem corpo
 ```
 
@@ -385,11 +386,17 @@ curl -i -H 'If-None-Match: W/"rota-da-luz-v1-f1"' localhost:8080/v1/route/packag
 | 304  |                   | o `If-None-Match` bate com o `ETag` da versão de agora |
 | 404  | `route_not_found` | o banco não tem a rota: rode o `import-route`          |
 
-O `ETag` junta a versão da rota (`routes.version`) e o número do formato do
-pacote (`route.PackageFormat`): mudou o que o código põe no pacote, some 1
-no `PackageFormat`. Cada instância monta o pacote uma vez por versão e
-guarda na memória; nos outros pedidos, só lê a versão no banco. Com a rota
-provisória, o pacote tem 47 KB, 21 KB com gzip.
+O `ETag` junta a versão da rota (`routes.version`) e o começo do SHA-256 do
+JSON: muda sozinho quando o banco ou o código mudam o pacote. Cada instância
+monta o pacote uma vez por versão e guarda na memória; nos outros pedidos,
+só lê a versão no banco. Com a rota provisória, o pacote tem 49 KB, 22 KB
+com gzip.
+
+Os números de emergência e os primeiros socorros ficam em
+`internal/emergency/content.json`, embutido no binário. Para mudar um texto,
+edite o arquivo e rode `go test ./internal/emergency/`: o teste confere as
+regras (só 193, 192 e 190, nessa ordem; ícones que o app conhece; tamanho
+dos textos), e a API não sobe com o arquivo errado.
 
 ## Registro de pedidos
 
@@ -424,7 +431,9 @@ api/
     verification/          regras do código: destino, sorteio, HMAC, limites, envio e confirmação
     session/               tokens opacos, prazos, renovação e saída das sessões do app
     profile/               cadastro: regras dos campos, CPF cifrado e perfil
-    route/                 entrada do import-route: GPX, manifesto, simplificação, etapas e apoios hipotéticos
+    emergency/             números de emergência e primeiros socorros do pacote (content.json)
+    route/                 entrada do import-route (GPX, manifesto, simplificação, etapas, apoios
+                           hipotéticos) e o pacote offline (polyline6, JSON, gzip, ETag e cache)
     postgres/              pool pgx, migrações e as tabelas verifications, accounts, sessions, profiles e da rota
     email/                 envio por SMTP (go-mail)
     sms/                   SMS falsos: no log e no Mailpit

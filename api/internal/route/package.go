@@ -3,17 +3,22 @@ package route
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
+
+	"github.com/g-tavares14/rota-da-luz/api/internal/emergency"
 )
 
-// PackageFormat é o número do formato do pacote offline. Soma 1 sempre que o
-// código muda o conteúdo do pacote sem mudar o banco (campo novo, regra de
-// arredondamento, ordem), para o ETag mudar e o app baixar de novo
+// PackageFormat é o número do formato do pacote offline, no campo format do
+// corpo: diz ao app o que esperar dos campos. Soma 1 quando os campos mudam;
+// o 2 acrescentou emergency_numbers e first_aid (F2.5).
+// O ETag não depende dele: muda com qualquer byte do JSON
 // (docs/pacote-offline/README.md, seção 4).
-const PackageFormat = 1
+const PackageFormat = 2
 
 // MainSlug é a rota servida em GET /v1/route/package. Hoje só existe ela.
 const MainSlug = "rota-da-luz"
@@ -23,13 +28,16 @@ const coordFactor = 1e6
 
 // Package é o pacote offline: tudo o que o app precisa para a caminhada sem
 // internet (docs/rota/README.md, seção 6, e docs/pacote-offline/README.md,
-// seção 3). Format é preenchido por BuildPackage.
+// seção 3). Format é preenchido por BuildPackage; os números de emergência e
+// os primeiros socorros vêm do conteúdo embutido na API (internal/emergency).
 type Package struct {
-	Format      int                 `json:"format"`
-	Route       PackageRoute        `json:"route"`
-	Stages      []PackageStage      `json:"stages"`
-	StampPoints []PackageStampPoint `json:"stamp_points"`
-	POIs        []PackagePOI        `json:"pois"`
+	Format           int                 `json:"format"`
+	Route            PackageRoute        `json:"route"`
+	Stages           []PackageStage      `json:"stages"`
+	StampPoints      []PackageStampPoint `json:"stamp_points"`
+	POIs             []PackagePOI        `json:"pois"`
+	EmergencyNumbers []emergency.Number  `json:"emergency_numbers"`
+	FirstAid         []emergency.Topic   `json:"first_aid"`
 }
 
 // PackageRoute é a rota no pacote. Points é a linha lida do banco; Line e
@@ -96,11 +104,17 @@ type BuiltPackage struct {
 	Gzip    []byte
 }
 
+// etagDigestLen é quantos caracteres hexadecimais do SHA-256 do JSON vão no
+// ETag: 48 bits, o bastante para duas versões nunca coincidirem na prática.
+const etagDigestLen = 12
+
 // PackageETag é o ETag do pacote de uma versão da rota:
-// W/"<slug>-v<versão>-f<formato>". É fraco porque o mesmo pacote sai com e
-// sem gzip (docs/pacote-offline/README.md, seção 4).
-func PackageETag(slug string, version int) string {
-	return fmt.Sprintf(`W/"%s-v%d-f%d"`, slug, version, PackageFormat)
+// W/"<slug>-v<versão>-<resumo>", com o começo do SHA-256 do JSON. Muda com
+// qualquer byte do pacote, venha do banco ou do código. É fraco porque o
+// mesmo pacote sai com e sem gzip (docs/pacote-offline/README.md, seção 4).
+func PackageETag(slug string, version int, body []byte) string {
+	sum := sha256.Sum256(body)
+	return fmt.Sprintf(`W/"%s-v%d-%s"`, slug, version, hex.EncodeToString(sum[:])[:etagDigestLen])
 }
 
 // BuildPackage codifica a linha em polyline6 com as altitudes ao lado,
@@ -116,6 +130,8 @@ func BuildPackage(p Package) (*BuiltPackage, error) {
 	p.Stages = nonNil(p.Stages)
 	p.StampPoints = nonNil(slices.Clone(p.StampPoints))
 	p.POIs = nonNil(slices.Clone(p.POIs))
+	p.EmergencyNumbers = nonNil(p.EmergencyNumbers)
+	p.FirstAid = nonNil(p.FirstAid)
 	for i := range p.StampPoints {
 		p.StampPoints[i].Lat = roundCoord(p.StampPoints[i].Lat)
 		p.StampPoints[i].Lon = roundCoord(p.StampPoints[i].Lon)
@@ -143,7 +159,7 @@ func BuildPackage(p Package) (*BuiltPackage, error) {
 	}
 	return &BuiltPackage{
 		Version: p.Route.Version,
-		ETag:    PackageETag(p.Route.Slug, p.Route.Version),
+		ETag:    PackageETag(p.Route.Slug, p.Route.Version, body),
 		JSON:    body,
 		Gzip:    gz.Bytes(),
 	}, nil

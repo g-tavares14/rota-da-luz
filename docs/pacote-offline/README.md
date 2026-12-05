@@ -1,35 +1,38 @@
 # Pacote offline
 
 Como a API entrega ao app tudo o que ele precisa para a caminhada sem
-internet: a rota, as etapas, os pontos de carimbo e os apoios. É o F2.4. O
-F2.5 acrescenta primeiros socorros e números de emergência, e o F2.6 os
-tiles do mapa, que descem à parte.
+internet: a rota, as etapas, os pontos de carimbo e os apoios (F2.4), os
+números de emergência e os primeiros socorros (F2.5). Os tiles do mapa
+(F2.6) descem à parte.
 
 Segue as decisões [0007](../decisoes/0007-offline-primeiro.md) (o app
-funciona sem internet) e [0027](../decisoes/0027-rota-provisoria.md) (rota
-provisória até os dados oficiais). O conteúdo da parte da rota está em
+funciona sem internet), [0009](../decisoes/0009-sos-sempre-disponivel.md)
+(o SOS e os números 193, 192 e 190 sempre à mão) e
+[0027](../decisoes/0027-rota-provisoria.md) (rota provisória até os dados
+oficiais). O conteúdo da parte da rota está em
 [docs/rota, seção 6](../rota/README.md#6-o-que-vai-para-o-pacote-offline);
 aqui ficam o envelope, a versão, o `ETag`, a compressão e o cache. Os
 diagramas estão em [diagramas.md](diagramas.md).
 
 ## Resumo das decisões
 
-| Assunto      | Decisão                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------ |
-| Endereço     | `GET /v1/route/package`, da rota `rota-da-luz`.                                                  |
-| Login        | Não precisa: os dados são públicos (docs/rota, seção 8) e o pacote é o mesmo para todo mundo.    |
-| Versão       | `ETag` fraco com a versão da rota e o número do formato: `W/"rota-da-luz-v12-f1"`.               |
-| Sem mudança  | O app manda `If-None-Match`; se o `ETag` bate, `304` sem corpo.                                  |
-| Compressão   | `gzip` quando o app aceita (`Accept-Encoding`), que é o normal no Dart; JSON puro se não aceita. |
-| Cache na API | Cada instância monta o pacote uma vez por versão e guarda na memória, já comprimido.             |
-| Tamanho      | Rota provisória: 47 KB de JSON, 21 KB com gzip (seção 6).                                        |
+| Assunto      | Decisão                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------- |
+| Endereço     | `GET /v1/route/package`, da rota `rota-da-luz`.                                                    |
+| Login        | Não precisa: os dados são públicos (docs/rota, seção 8) e o pacote é o mesmo para todo mundo.      |
+| Versão       | `ETag` fraco com a versão da rota e o resumo do JSON: `W/"rota-da-luz-v12-3f9a1c2b7d4e"`.          |
+| Sem mudança  | O app manda `If-None-Match`; se o `ETag` bate, `304` sem corpo.                                    |
+| Compressão   | `gzip` quando o app aceita (`Accept-Encoding`), que é o normal no Dart; JSON puro se não aceita.   |
+| Cache na API | Cada instância monta o pacote uma vez por versão e guarda na memória, já comprimido.               |
+| Emergência   | Os números 193, 192 e 190 e os primeiros socorros vêm no pacote, de um arquivo da API (seção 3.2). |
+| Tamanho      | Rota provisória: 49 KB de JSON, 22 KB com gzip (seção 6).                                          |
 
 ## 1. Pedido
 
 ```http
 GET /v1/route/package
 Accept-Encoding: gzip
-If-None-Match: W/"rota-da-luz-v11-f1"
+If-None-Match: W/"rota-da-luz-v11-0b5e2d7c41aa"
 ```
 
 - Sem `Authorization`: a rota é pública. O app baixa o pacote no passo 3 do
@@ -59,7 +62,7 @@ Cabeçalhos do `200` e do `304`:
 
 | Cabeçalho          | Valor                                      | Por quê                                                       |
 | ------------------ | ------------------------------------------ | ------------------------------------------------------------- |
-| `ETag`             | `W/"rota-da-luz-v12-f1"`                   | Seção 4.                                                      |
+| `ETag`             | `W/"rota-da-luz-v12-3f9a1c2b7d4e"`         | Seção 4.                                                      |
 | `Cache-Control`    | `public, no-cache`                         | Pode ser guardado, mas sempre confere a versão antes de usar. |
 | `Vary`             | `Accept-Encoding`                          | O mesmo endereço sai com e sem gzip.                          |
 | `Content-Type`     | `application/json; charset=utf-8` (só 200) |                                                               |
@@ -72,15 +75,18 @@ Cabeçalhos do `200` e do `304`:
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "route": { "slug": "rota-da-luz", "version": 12, "…": "…" },
   "stages": [],
   "stamp_points": [],
-  "pois": []
+  "pois": [],
+  "emergency_numbers": [],
+  "first_aid": []
 }
 ```
 
-- **`format`:** o número do formato do pacote (seção 4). Começa em 1.
+- **`format`:** o número do formato do pacote (seção 4). Foi 1 no F2.4 e
+  é 2 desde o F2.5, que acrescentou `emergency_numbers` e `first_aid`.
 - **`route`, `stages`, `stamp_points`, `pois`:** como na
   [seção 6 de docs/rota](../rota/README.md#6-o-que-vai-para-o-pacote-offline),
   com estas regras:
@@ -92,8 +98,7 @@ Cabeçalhos do `200` e do `304`:
     metro.
   - Campos sem valor (`seal_label`, `note`, `description`, `phone`) vão
     como `null`, nunca somem: o app não precisa adivinhar.
-- O F2.5 acrescenta `first_aid` e `emergency_numbers` no mesmo nível e
-  passa o `format` para 2.
+- **`emergency_numbers`, `first_aid`:** seção 3.2.
 
 ### 3.1 A linha (`line`)
 
@@ -112,18 +117,81 @@ _Encoded polyline_ com 6 casas decimais: o algoritmo do Google, com fator
 O app decodifica com o caminho inverso, dividindo por 1e6. O erro de
 arredondamento é de no máximo 0,06 m na latitude e na longitude.
 
+### 3.2 Emergência e primeiros socorros (F2.5)
+
+```json
+{
+  "emergency_numbers": [
+    { "number": "193", "name": "Bombeiros" },
+    { "number": "192", "name": "SAMU" },
+    { "number": "190", "name": "Polícia" }
+  ],
+  "first_aid": [
+    {
+      "id": "heatstroke",
+      "icon": "sun",
+      "title": "Insolação e desidratação",
+      "steps": [
+        "Leve para a sombra e afrouxe a roupa.",
+        "Molhe a pele e abane. Pano úmido na nuca e nas axilas.",
+        "Está consciente? Dê água aos poucos."
+      ],
+      "when_to_get_help": "Confusão, vômito ou desmaio: ligue 192.",
+      "call": "192"
+    }
+  ]
+}
+```
+
+O conteúdo não é da rota e não fica no banco: é um arquivo JSON dentro da
+API (`api/internal/emergency/content.json`), embutido no binário. Mudar um
+texto é um PR nesse arquivo, revisado como código; a API nova manda o
+pacote novo sozinha, porque o `ETag` muda com o JSON (seção 4).
+
+- **`emergency_numbers`:** exatamente 193 (Bombeiros), 192 (SAMU) e 190
+  (Polícia), nessa ordem, como na [decisão 0009](../decisoes/0009-sos-sempre-disponivel.md).
+  A API não sobe com outro número ou outra ordem, e o teste falha antes.
+- **`first_aid`:** os assuntos na ordem em que o app mostra. Hoje são os 4
+  da tela Primeiros socorros: insolação e desidratação, bolhas nos pés,
+  torção ou entorse, picada de cobra ou escorpião.
+  - `id`: nome estável do assunto (`heatstroke`, `blisters`, `sprain`,
+    `venomous-bite`), único na lista.
+  - `icon`: um de `sun`, `bandage`, `walk`, `bite` ou `alert`. O app
+    traduz para o ícone dele; um valor que ele não conhece vira `alert`.
+  - `title` até 60 caracteres; de 1 a 5 `steps`, cada um até 140; e
+    `when_to_get_help` até 160, o último passo, em negrito no app.
+  - `call`: `null` ou um dos números de `emergency_numbers`. Com número, o
+    último passo aparece em vermelho com o botão de ligar.
+- Os textos são os da tela de hoje do app. **Antes de produção**, um
+  profissional de saúde (ou a associação) revisa todos, como já diz o
+  comentário no app.
+- No app (fase 3), a lista fixa de primeiros socorros sai e a tela lê do
+  pacote. Os três números continuam também no código do app: a decisão
+  0009 pede que eles apareçam até antes do primeiro pacote, sem internet.
+  O app usa os do pacote quando tem.
+
 ## 4. Versão e `ETag`
 
-O `ETag` é `W/"<slug>-v<versão>-f<formato>"`, como `W/"rota-da-luz-v12-f1"`.
+O `ETag` é `W/"<slug>-v<versão>-<resumo>"`, como
+`W/"rota-da-luz-v12-3f9a1c2b7d4e"`.
 
 - **Versão** é `routes.version`, que soma 1 a cada mudança na rota, nas
   etapas, nos pontos de carimbo ou nos apoios
-  ([docs/rota, seção 5.2](../rota/README.md#52-versão)).
-- **Formato** é a constante `PackageFormat` no código da API. Soma 1 sempre
-  que o código muda o conteúdo do pacote sem mudar o banco: campo novo,
-  regra de arredondamento, ordem, o texto dos primeiros socorros do F2.5.
-  Sem ele, o app com o pacote da versão 12 receberia `304` depois que a API
-  passasse a mandar os primeiros socorros, e nunca os veria.
+  ([docs/rota, seção 5.2](../rota/README.md#52-versão)). Está ali para quem
+  lê o log; quem decide é o resumo.
+- **Resumo** são os 12 primeiros caracteres hexadecimais do SHA-256 do JSON
+  do pacote. Muda sempre que um byte do pacote muda, venha do banco ou do
+  código: um texto dos primeiros socorros, um campo novo, uma regra de
+  arredondamento. Sem isso, o app com o pacote da versão 12 receberia
+  `304` depois de uma API nova e nunca veria o conteúdo novo.
+- No F2.4 o `ETag` levava o número do formato (`-f1`) no lugar do resumo,
+  e quem mudasse o conteúdo pelo código tinha de lembrar de somar 1 nele.
+  O resumo faz isso sozinho. O `format` continua no corpo, para o app
+  saber o que esperar dos campos.
+- A mesma versão com o mesmo código sai sempre com os mesmos bytes (ordem
+  fixa, seção 3), então todas as instâncias dão o mesmo `ETag`. Durante a
+  troca de uma API por outra com conteúdo diferente, o `ETag` alterna e o
+  app pode baixar duas vezes; é o preço de nunca ficar com pacote velho.
 - **Fraco (`W/`)** porque o mesmo pacote sai em dois jeitos (com e sem
   gzip), com bytes diferentes. Um `ETag` forte teria de mudar entre eles
   (RFC 9110, seção 8.8.1). O `If-None-Match` compara do jeito fraco, então
@@ -166,18 +234,20 @@ slug = 'rota-da-luz'`.
 
 Medido em 2026-12-04 com a rota provisória (`api/data/rota-provisoria`,
 versão 1: 194 km, 3.583 pontos na linha depois da simplificação, 7 etapas,
-9 pontos de carimbo e 64 apoios):
+9 pontos de carimbo e 64 apoios) e o conteúdo de emergência do F2.5:
 
 | Parte                            | Bytes no JSON |
 | -------------------------------- | ------------- |
 | `line` (polyline6)               | 15.361        |
 | `elevations_m`                   | 14.348        |
 | Etapas, pontos, apoios e o resto | 17.941        |
-| **Pacote inteiro**               | **47.650**    |
-| **Pacote inteiro com gzip**      | **20.762**    |
+| Emergência e primeiros socorros  | 1.497         |
+| **Pacote inteiro**               | **49.147**    |
+| **Pacote inteiro com gzip**      | **~21.600**   |
 
 Cerca de 4 bytes por ponto na linha e 4 na altitude. O gzip tira mais da
-metade: o que mais se repete são os nomes dos campos dos apoios.
+metade: o que mais se repete são os nomes dos campos dos apoios. O gzip
+varia alguns bytes de um banco para outro, porque os `id`s mudam.
 
 O teste `TestPackageProvisionalRoute` (em `api/internal/postgres`) monta o
 pacote da rota provisória e registra os tamanhos no log do teste
@@ -214,10 +284,18 @@ oficial: um GPX de trilha tem mais curvas que as ruas do provisório.
 - Pedidos ao mesmo tempo com o pacote vazio montam uma vez só.
 - No banco, com a rota provisória importada: 7 etapas, 9 pontos de carimbo
   em ordem de cidade, 64 apoios, tudo `provisional`.
+- Emergência (F2.5): o pacote traz 193, 192 e 190 nessa ordem e os 4
+  assuntos de primeiros socorros; o arquivo embutido passa nas regras da
+  seção 3.2. Conteúdo com outro número, ordem trocada, `id` repetido,
+  ícone desconhecido, texto longo demais, assunto sem passos ou `call`
+  desconhecido é recusado.
+- `ETag` (F2.5): muda quando só o conteúdo de emergência muda, com a mesma
+  versão da rota.
 
 ## 9. Fora deste escopo
 
-- Primeiros socorros e números de emergência (F2.5).
+- Editar os primeiros socorros pelo painel: por enquanto só por PR no
+  arquivo da API.
 - Tiles do mapa offline (F2.6): grandes demais para ir no JSON; descem à
   parte, com versão própria.
 - Avisos do dia por etapa (F6.8): mudam várias vezes por dia e não podem
