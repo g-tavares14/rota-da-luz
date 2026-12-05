@@ -98,18 +98,19 @@ func TestLoadFromCPFKeyErrorHidesValue(t *testing.T) {
 
 func TestLoadFromReadsAllVariables(t *testing.T) {
 	env := map[string]string{
-		"APP_ENV":         "development",
-		"PORT":            "9090",
-		"DATABASE_URL":    "postgres://db/rotadaluz",
-		"SMS_PROVIDER":    "console",
-		"SMTP_HOST":       "smtp.example.com",
-		"SMTP_PORT":       "587",
-		"SMTP_USERNAME":   "usuario",
-		"SMTP_PASSWORD":   "senha-de-teste",
-		"EMAIL_FROM":      "contato@example.com",
-		"CODE_SECRET":     "chave-de-teste",
-		"CPF_KEY":         testCPFKey,
-		"TRUSTED_PROXIES": "10.0.0.0/8, 192.0.2.10,2001:db8::/32",
+		"APP_ENV":          "development",
+		"PORT":             "9090",
+		"DATABASE_URL":     "postgres://db/rotadaluz",
+		"SMS_PROVIDER":     "console",
+		"SMTP_HOST":        "smtp.example.com",
+		"SMTP_PORT":        "587",
+		"SMTP_USERNAME":    "usuario",
+		"SMTP_PASSWORD":    "senha-de-teste",
+		"EMAIL_FROM":       "contato@example.com",
+		"CODE_SECRET":      "chave-de-teste",
+		"CPF_KEY":          testCPFKey,
+		"TRUSTED_PROXIES":  "10.0.0.0/8, 192.0.2.10,2001:db8::/32",
+		"ROUTE_TILES_FILE": "/srv/mapa/rota-da-luz.pmtiles",
 	}
 
 	cfg, err := LoadFrom(lookupFrom(env))
@@ -133,6 +134,7 @@ func TestLoadFromReadsAllVariables(t *testing.T) {
 			netip.MustParsePrefix("192.0.2.10/32"),
 			netip.MustParsePrefix("2001:db8::/32"),
 		},
+		RouteTilesFile: "/srv/mapa/rota-da-luz.pmtiles",
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("cfg = %+v, esperado %+v", cfg, want)
