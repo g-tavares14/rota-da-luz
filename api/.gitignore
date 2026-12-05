@@ -7,3 +7,6 @@
 # Cobertura do go test -coverprofile (o CI gera e confere; decisão 0025)
 cobertura.out
 cobertura.txt
+
+# Mapa offline gerado por data/mapa/gerar_tiles.py (~10 MB; fica fora do git)
+*.pmtiles
