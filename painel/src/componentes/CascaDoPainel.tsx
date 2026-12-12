@@ -2,7 +2,7 @@ import { NavLink, Outlet, Link } from "react-router";
 import { Icone, type NomeDoIcone } from "./Icone";
 import { Marca } from "./Marca";
 import { Rotas } from "../navegacao";
-import { contagensDoMenu, plantonista } from "../dados/exemplo";
+
 import estilos from "./CascaDoPainel.module.css";
 
 type ItemDoMenu = {
@@ -12,35 +12,47 @@ type ItemDoMenu = {
   contador?: { valor: number; descricao: string; tom: "sos" | "luz" };
 };
 
-const itens: ItemDoMenu[] = [
-  { para: Rotas.visaoGeral, rotulo: "Visão geral", icone: "visaoGeral" },
-  {
-    para: Rotas.ocorrencia,
-    rotulo: "Ocorrências",
-    icone: "alerta",
-    contador: {
-      valor: contagensDoMenu.ocorrenciasAbertas,
-      descricao: `${contagensDoMenu.ocorrenciasAbertas} SOS ativo`,
-      tom: "sos",
+export function CascaDoPainel({
+  plantonista,
+  contagensDoMenu,
+  sair,
+}: {
+  plantonista: { nome: string; iniciais: string; papel: string };
+  contagensDoMenu?: {
+    ocorrenciasAbertas: number;
+    certificadosParaRevisar: number;
+  };
+  sair?: () => void;
+}) {
+  const itens: ItemDoMenu[] = [
+    { para: Rotas.visaoGeral, rotulo: "Visão geral", icone: "visaoGeral" },
+    {
+      para: Rotas.ocorrencia,
+      rotulo: "Ocorrências",
+      icone: "alerta",
+      contador: contagensDoMenu && {
+        valor: contagensDoMenu.ocorrenciasAbertas,
+        descricao: `${contagensDoMenu.ocorrenciasAbertas} SOS ativo`,
+        tom: "sos",
+      },
     },
-  },
-  { para: Rotas.peregrinos, rotulo: "Peregrinos", icone: "pessoas" },
-  {
-    para: Rotas.certificados,
-    rotulo: "Certificados",
-    icone: "escudo",
-    contador: {
-      valor: contagensDoMenu.certificadosParaRevisar,
-      descricao: `${contagensDoMenu.certificadosParaRevisar} para revisar`,
-      tom: "luz",
+    { para: Rotas.peregrinos, rotulo: "Peregrinos", icone: "pessoas" },
+    {
+      para: Rotas.certificados,
+      rotulo: "Certificados",
+      icone: "escudo",
+      contador: contagensDoMenu && {
+        valor: contagensDoMenu.certificadosParaRevisar,
+        descricao: `${contagensDoMenu.certificadosParaRevisar} para revisar`,
+        tom: "luz",
+      },
     },
-  },
-  { para: Rotas.avisos, rotulo: "Avisos", icone: "megafone" },
-  { para: Rotas.pontos, rotulo: "Pontos de carimbo", icone: "pino" },
-];
+    { para: Rotas.avisos, rotulo: "Avisos", icone: "megafone" },
+    { para: Rotas.pontos, rotulo: "Pontos de carimbo", icone: "pino" },
+  ];
 
-/** Menu escuro à esquerda e a página à direita. Em telas estreitas o menu vai para cima. */
-export function CascaDoPainel() {
+  /** Menu escuro à esquerda e a página à direita. Em telas estreitas o menu vai para cima. */
+
   return (
     <div className={estilos.casca}>
       <nav aria-label="Menu do painel" className={estilos.menu}>
@@ -89,13 +101,24 @@ export function CascaDoPainel() {
             <strong>{plantonista.nome}</strong>
             <span>{plantonista.papel}</span>
           </div>
-          <Link
-            to={Rotas.entrar}
-            aria-label="Sair do painel"
-            className={estilos.sair}
-          >
-            <Icone nome="sair" tamanho={22} />
-          </Link>
+          {sair ? (
+            <button
+              type="button"
+              aria-label="Sair do painel"
+              className={estilos.sair}
+              onClick={sair}
+            >
+              <Icone nome="sair" tamanho={22} />
+            </button>
+          ) : (
+            <Link
+              to={Rotas.entrar}
+              aria-label="Sair do painel"
+              className={estilos.sair}
+            >
+              <Icone nome="sair" tamanho={22} />
+            </Link>
+          )}
         </div>
       </nav>
       <main className={estilos.pagina}>
