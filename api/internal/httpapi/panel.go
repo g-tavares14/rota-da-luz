@@ -18,12 +18,12 @@ import (
 )
 
 type panelAPI struct {
-	store  postgres.Panel
-	codes  Codes
-	hasher verification.Hasher
-	origin string
-	secure bool
-	log    *slog.Logger
+	store      postgres.Panel
+	codes      Codes
+	hasher     verification.Hasher
+	origin     string
+	hostPrefix bool
+	log        *slog.Logger
 }
 
 // WithPanel exige uma origem HTTPS explícita no servidor.
@@ -35,11 +35,11 @@ func WithPanel(store postgres.Panel, codes Codes, hasher verification.Hasher, or
 	if err != nil || u.Hostname() == "" || u.Scheme+"://"+u.Host != origin || u.Scheme != "https" && (production || u.Scheme != "http") {
 		return nil, errors.New("PANEL_ORIGIN inválida")
 	}
-	if u.Scheme == "http" && u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1" && u.Hostname() != "::1" {
+	if u.Scheme == "http" && u.Hostname() != "localhost" {
 		return nil, errors.New("use HTTPS fora do computador local")
 	}
-	production = production || u.Scheme == "https"
-	return func(o *routerOptions) { o.panel = &panelAPI{store, codes, hasher, origin, production, log} }, nil
+	hostPrefix := u.Scheme == "https"
+	return func(o *routerOptions) { o.panel = &panelAPI{store, codes, hasher, origin, hostPrefix, log} }, nil
 }
 
 func (p *panelAPI) register(m *http.ServeMux, fast *concurrencyLimiter) {
@@ -92,7 +92,7 @@ func (p *panelAPI) protect(next protectedPanel) http.HandlerFunc {
 }
 
 func (p *panelAPI) cookieName() string {
-	if p.secure {
+	if p.hostPrefix {
 		return "__Host-rdl_session"
 	}
 	return "rdl_session"
@@ -100,7 +100,7 @@ func (p *panelAPI) cookieName() string {
 
 func (p *panelAPI) setCookie(w http.ResponseWriter, token string, maxAge int) {
 	// WithPanel exige HTTPS em produção e fora do computador local.
-	http.SetCookie(w, &http.Cookie{Name: p.cookieName(), Value: token, Path: "/", MaxAge: maxAge, HttpOnly: true, Secure: p.secure, SameSite: http.SameSiteStrictMode})
+	http.SetCookie(w, &http.Cookie{Name: p.cookieName(), Value: token, Path: "/", MaxAge: maxAge, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 }
 
 func (p *panelAPI) login(w http.ResponseWriter, r *http.Request) {

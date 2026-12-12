@@ -19,12 +19,6 @@ linters:
       - common-false-positives
       - std-error-handling
     rules:
-      # Apenas o cookie de desenvolvimento em HTTP local (sessão §4.4).
-      # WithPanel exige Secure em produção e fora do host local (TestPanelOrigins).
-      - path: internal/httpapi/panel.go
-        linters: [gosec]
-        text: "G124:"
-        source: 'HttpOnly: true, Secure: p\.secure, SameSite: http\.SameSiteStrictMode'
       # Nos testes, segurança e erros ignorados de propósito não importam.
       - path: _test\.go
         linters:

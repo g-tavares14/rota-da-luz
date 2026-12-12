@@ -13,7 +13,7 @@ import (
 func TestPanelOrigins(t *testing.T) {
 	for _, tc := range []struct {
 		origin              string
-		prod, valid, secure bool
+		prod, valid, prefix bool
 	}{
 		{"", false, true, false}, {"", true, false, false}, {"http://exemplo.org", false, false, false},
 		{"http://localhost:5173", true, false, false}, {"https://exemplo.org/path", true, false, false},
@@ -33,7 +33,7 @@ func TestPanelOrigins(t *testing.T) {
 		res := w.Result()
 		c := res.Cookies()[0]
 		res.Body.Close()
-		if c.Secure != tc.secure || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || !tc.secure && c.Name != "rdl_session" {
+		if !c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || !tc.prefix && c.Name != "rdl_session" {
 			t.Fatal("cookie incompatível com a origem")
 		}
 	}

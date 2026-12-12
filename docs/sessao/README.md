@@ -295,8 +295,9 @@ códigos para ele sem saber a senha. Da mesma forma, a confirmação do app
   termina de qualquer jeito (um turno de trabalho). Cada pedido conta como
   uso; a API grava `last_used_at` no máximo uma vez por minuto para não
   escrever no banco a cada pedido.
-- Em `development` (`http://localhost`) o cookie se chama `rdl_session`, sem
-  `Secure` e sem o prefixo `__Host-`, que exigem HTTPS em alguns navegadores.
+- Em `development` (`http://localhost`) o cookie se chama `rdl_session` e
+  mantém `Secure`. Use um navegador que aceite cookies seguros em localhost
+  ou configure HTTPS local. Fora de localhost a origem exige HTTPS.
 - No computador, o Vite repassa `/v1` para a API (`server.proxy`), assim o
   painel e a API ficam na mesma origem e não precisa de CORS.
 

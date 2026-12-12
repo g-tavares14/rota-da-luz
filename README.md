@@ -192,7 +192,8 @@ Fica em `painel/`, separado do app: React 19 + TypeScript, Vite e React
 Router. Inicie a API e [crie o usuário da equipe](api/README.md#equipe-da-associação).
 O Vite encaminha `/v1` para a porta 8080. Abra o painel em
 `http://localhost:5173` e confirme a senha com o código que chegou ao
-[Mailpit local](http://localhost:8025).
+[Mailpit local](http://localhost:8025). Use localhost no navegador, com
+suporte a cookies `Secure` locais (como no Chromium), ou configure HTTPS.
 
 ```sh
 cd painel
