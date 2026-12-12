@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+
 	"net/http"
 	"net/netip"
 	"strings"
@@ -11,6 +12,7 @@ import (
 type Option func(*routerOptions)
 
 type routerOptions struct {
+	stamps          *stampEndpoint
 	trustedProxies  []netip.Prefix
 	maxInFlight     int
 	maxSendInFlight int

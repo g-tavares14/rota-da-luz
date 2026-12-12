@@ -25,6 +25,7 @@ import (
 	"github.com/g-tavares14/rota-da-luz/api/internal/routemap"
 	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 	"github.com/g-tavares14/rota-da-luz/api/internal/sms"
+	"github.com/g-tavares14/rota-da-luz/api/internal/stamp"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
 	"github.com/g-tavares14/rota-da-luz/api/migrations"
 )
@@ -75,6 +76,10 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	var tilesInfo *route.PackageMap
+	key, err := stamp.PublicKey(os.Getenv("STAMP_PUBLIC_KEY"))
+	if err != nil {
+		return err
+	}
 	routerOpts := []httpapi.Option{httpapi.WithTrustedProxies(cfg.TrustedProxies)}
 	if tiles != nil {
 		defer func() { _ = tiles.Close() }()
@@ -87,6 +92,7 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer db.Close()
+	routerOpts = append(routerOpts, httpapi.WithStamps(postgres.Stamps{Pool: db}, key))
 	log.Info("conectado ao banco")
 
 	if err := postgres.Migrate(ctx, db, migrations.FS, log); err != nil {
