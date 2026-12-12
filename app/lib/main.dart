@@ -9,5 +9,5 @@ Future<void> main() async {
   // Lê os tokens antes da primeira tela, para quem já entrou abrir direto
   // lá dentro. Enquanto isso, o celular mostra a tela de abertura.
   final sessao = await Sessao.carregar(CofreSeguro());
-  runApp(RotaDaLuzApp(sessao: sessao, offline: true));
+  runApp(RotaDaLuzApp(sessao: sessao));
 }

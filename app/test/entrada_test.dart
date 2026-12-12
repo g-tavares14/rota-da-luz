@@ -6,11 +6,12 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/api/cliente_api.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/aviso_de_alerta.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/telas/entrada/tela_codigo.dart';
 import 'package:rota_da_luz/telas/entrada/tela_entrar.dart';
+
+import 'app_de_teste.dart';
 
 http.Response _jsonResposta(int status, Map<String, Object?> corpo) =>
     http.Response(
@@ -54,7 +55,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      RotaDaLuzApp(localInicial: rota, api: api, modoTema: modoTema),
+      AppDeTeste(localInicial: rota, api: api, modoTema: modoTema),
     );
     await tester.pumpAndSettle();
   }

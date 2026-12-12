@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/avatar_de_iniciais.dart';
 import 'package:rota_da_luz/componentes/botao_voltar.dart';
 import 'package:rota_da_luz/componentes/cartao_de_aviso.dart';
@@ -11,6 +10,8 @@ import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/telas/abas/tela_caminho.dart';
 import 'package:rota_da_luz/telas/avisos/tela_avisos.dart';
 
+import 'app_de_teste.dart';
+
 void main() {
   Future<void> abrir(
     WidgetTester tester,
@@ -20,7 +21,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(RotaDaLuzApp(localInicial: rota, modoTema: modo));
+    await tester.pumpWidget(AppDeTeste(localInicial: rota, modoTema: modo));
     await tester.pumpAndSettle();
   }
 
@@ -45,7 +46,7 @@ void main() {
       tester.view.physicalSize = const Size(390, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(const RotaDaLuzApp(localInicial: Rotas.perfil));
+      await tester.pumpWidget(const AppDeTeste(localInicial: Rotas.perfil));
       await tester.pumpAndSettle();
 
       expect(find.text('AR'), findsOneWidget);
@@ -170,7 +171,7 @@ void main() {
       tester.view.physicalSize = const Size(390, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(const RotaDaLuzApp(localInicial: Rotas.avisos));
+      await tester.pumpWidget(const AppDeTeste(localInicial: Rotas.avisos));
       await tester.pumpAndSettle();
 
       const titulos = [

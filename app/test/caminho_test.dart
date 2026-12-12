@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/aviso_de_alerta.dart';
 import 'package:rota_da_luz/componentes/botao_voltar.dart';
 import 'package:rota_da_luz/componentes/cartao_de_apoio.dart';
@@ -13,6 +12,8 @@ import 'package:rota_da_luz/telas/caminho/tela_etapa.dart';
 import 'package:rota_da_luz/telas/caminho/tela_etapas.dart';
 import 'package:rota_da_luz/telas/carimbos/tela_chegada.dart';
 
+import 'app_de_teste.dart';
+
 void main() {
   Future<void> abrir(
     WidgetTester tester,
@@ -23,7 +24,7 @@ void main() {
     tester.view.physicalSize = tamanho;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(RotaDaLuzApp(localInicial: rota, modoTema: modo));
+    await tester.pumpWidget(AppDeTeste(localInicial: rota, modoTema: modo));
     await tester.pumpAndSettle();
   }
 

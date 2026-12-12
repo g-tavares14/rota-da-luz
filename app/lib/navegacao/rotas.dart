@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/perfil_api.dart';
 import '../api/verificacao_api.dart';
-import '../dados/caminhada_exemplo.dart';
+import '../modelos/previa_da_caminhada.dart';
 import '../offline/caminhada.dart';
 import '../offline/telas.dart';
 import '../sessao/cliente_da_sessao.dart';
@@ -112,12 +112,14 @@ String telaDeQuemEntrou(Sessao sessao) =>
 /// Entrar, menos nas telas de segurança. O cadastro precisa da sessão para
 /// salvar: sem ela, também leva a Entrar.
 GoRouter criarRoteador({
-  Caminhada? caminhada,
+  required Caminhada? caminhada,
+  required PreviaDaCaminhada? previa,
   String localInicial = Rotas.boasVindas,
   required VerificacaoApi verificacao,
   required Sessao sessao,
   required ClienteDaSessao clienteDaSessao,
 }) {
+  assert((previa == null) != (caminhada == null));
   final perfilApi = PerfilApi(clienteDaSessao);
   final chaveRaiz = GlobalKey<NavigatorState>(debugLabel: 'raiz');
   return GoRouter(
@@ -265,7 +267,7 @@ GoRouter criarRoteador({
               GoRoute(
                 path: Rotas.caminho,
                 builder: (context, state) => caminhada == null
-                    ? const TelaCaminho()
+                    ? TelaCaminho(previa: previa!)
                     : TelaOffline(caminhada, Rotas.caminho),
                 routes: [
                   GoRoute(
@@ -275,13 +277,14 @@ GoRouter criarRoteador({
                   GoRoute(
                     path: 'etapas',
                     builder: (context, state) => caminhada == null
-                        ? const TelaEtapas()
+                        ? TelaEtapas(etapas: previa!.etapas)
                         : TelaOffline(caminhada, Rotas.etapas),
                     routes: [
                       GoRoute(
                         path: ':numero',
                         redirect: (context, state) =>
-                            caminhada == null && _etapaPeloNumero(state) == null
+                            caminhada == null &&
+                                _etapaPeloNumero(state, previa!.etapas) == null
                             ? Rotas.etapas
                             : null,
                         builder: (context, state) => caminhada != null
@@ -293,10 +296,10 @@ GoRouter criarRoteador({
                                 ),
                               )
                             : TelaEtapa(
-                                detalhe: detalheDeExemplo(
-                                  _etapaPeloNumero(state)!,
+                                detalhe: previa!.detalhe(
+                                  _etapaPeloNumero(state, previa.etapas)!,
                                 ),
-                                totalDeEtapas: etapasDeExemplo.length,
+                                totalDeEtapas: previa.etapas.length,
                               ),
                       ),
                     ],
@@ -310,7 +313,7 @@ GoRouter criarRoteador({
               GoRoute(
                 path: Rotas.mapa,
                 builder: (context, state) => caminhada == null
-                    ? const TelaMapa()
+                    ? TelaMapa(momento: previa!.dia)
                     : TelaOffline(caminhada, Rotas.mapa),
                 routes: [
                   // Abre sozinho quando a geofence avisar que saiu da rota.
@@ -357,9 +360,9 @@ GoRouter criarRoteador({
 }
 
 /// Etapa do endereço `/caminho/etapas/:numero`, ou null se não existe.
-Etapa? _etapaPeloNumero(GoRouterState state) {
+Etapa? _etapaPeloNumero(GoRouterState state, List<Etapa> etapas) {
   final numero = int.tryParse(state.pathParameters['numero'] ?? '');
-  for (final etapa in etapasDeExemplo) {
+  for (final etapa in etapas) {
     if (etapa.numero == numero) return etapa;
   }
   return null;

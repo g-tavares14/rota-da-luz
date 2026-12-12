@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/selo_de_carimbo.dart';
 import 'package:rota_da_luz/dados/passaporte_exemplo.dart';
 import 'package:rota_da_luz/navegacao/casca_com_abas.dart';
@@ -12,6 +11,8 @@ import 'package:rota_da_luz/telas/carimbos/tela_certificado.dart';
 import 'package:rota_da_luz/telas/carimbos/tela_chegada.dart';
 import 'package:rota_da_luz/telas/carimbos/tela_ler_qr.dart';
 
+import 'app_de_teste.dart';
+
 void main() {
   Future<void> abrir(
     WidgetTester tester,
@@ -21,7 +22,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(RotaDaLuzApp(localInicial: rota, modoTema: modo));
+    await tester.pumpWidget(AppDeTeste(localInicial: rota, modoTema: modo));
     await tester.pumpAndSettle();
   }
 

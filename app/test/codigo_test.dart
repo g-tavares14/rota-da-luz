@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/api/cliente_api.dart';
 import 'package:rota_da_luz/api/falha_da_api.dart';
 import 'package:rota_da_luz/api/verificacao_api.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/campo_de_codigo.dart';
 import 'package:rota_da_luz/componentes/reenvio_de_codigo.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
@@ -21,6 +20,8 @@ import 'package:rota_da_luz/telas/entrada/tela_cadastro.dart';
 import 'package:rota_da_luz/telas/entrada/tela_codigo.dart';
 import 'package:rota_da_luz/telas/entrada/tela_entrar.dart';
 import 'package:rota_da_luz/tema/tema.dart';
+
+import 'app_de_teste.dart';
 
 void main() {
   void usarTelaDeReferencia(WidgetTester tester) {
@@ -35,7 +36,7 @@ void main() {
     ClienteApi? api,
   }) async {
     usarTelaDeReferencia(tester);
-    await tester.pumpWidget(RotaDaLuzApp(localInicial: rota, api: api));
+    await tester.pumpWidget(AppDeTeste(localInicial: rota, api: api));
     await tester.pumpAndSettle();
   }
 
@@ -411,7 +412,7 @@ void main() {
     testWidgets('a paleta Noite também monta a tela', (tester) async {
       usarTelaDeReferencia(tester);
       await tester.pumpWidget(
-        RotaDaLuzApp(
+        AppDeTeste(
           modoTema: ThemeMode.dark,
           localInicial: Rotas.codigoPara('(12) 99123-4567'),
         ),
@@ -567,7 +568,7 @@ void main() {
     }) async {
       usarTelaDeReferencia(tester);
       await tester.pumpWidget(
-        RotaDaLuzApp(
+        AppDeTeste(
           localInicial: Rotas.entrar,
           api: apiDaEntrada(cadastroCompleto: cadastroCompleto),
           sessao: sessao,
@@ -588,7 +589,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       final sessao = await Sessao.carregar(cofre);
       addTearDown(sessao.dispose);
-      await tester.pumpWidget(RotaDaLuzApp(sessao: sessao));
+      await tester.pumpWidget(AppDeTeste(sessao: sessao));
       await tester.pumpAndSettle();
     }
 
@@ -633,7 +634,7 @@ void main() {
       addTearDown(sessao.dispose);
       usarTelaDeReferencia(tester);
       await tester.pumpWidget(
-        RotaDaLuzApp(
+        AppDeTeste(
           localInicial: Rotas.entrar,
           api: apiDaEntrada(cadastroCompleto: true),
           sessao: sessao,
@@ -695,7 +696,7 @@ void main() {
       );
       usarTelaDeReferencia(tester);
       await tester.pumpWidget(
-        RotaDaLuzApp(localInicial: Rotas.entrar, sessao: sessao),
+        AppDeTeste(localInicial: Rotas.entrar, sessao: sessao),
       );
       await tester.pumpAndSettle();
 

@@ -22,7 +22,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const RotaDaLuzApp(offline: true));
+    await tester.pumpWidget(const RotaDaLuzApp());
     await tester.pumpAndSettle();
     await tester.tap(find.text('SOS · Pedir ajuda'));
     await tester.pumpAndSettle();

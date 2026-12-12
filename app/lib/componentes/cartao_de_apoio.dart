@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../dados/caminhada_exemplo.dart';
+import '../modelos/previa_da_caminhada.dart';
 import '../tema/tema.dart';
 import 'distancia.dart';
 import 'icone_de_ponto.dart';

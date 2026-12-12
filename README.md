@@ -115,8 +115,8 @@ primeiros socorros. A atualização usa ETag e a retomada do mapa usa Range.
 
 O SOS abre o telefone com 193, 192 ou 190 e mostra a última posição
 disponível na sessão. O envio de alertas à associação, SMS e a detecção
-de parada estão pendentes. Os testes de interface também podem instanciar
-`RotaDaLuzApp` com `offline: false` para visualizar as telas de exemplo.
+de parada estão pendentes. Os dados de exemplo da caminhada ficam em `app/test/app_de_teste.dart`.
+O app usa o pacote do aparelho por padrão.
 
 As telas de carimbos e certificado ainda são só visuais e usam o passaporte de
 exemplo de `app/lib/dados/passaporte_exemplo.dart` (4 de 9 carimbos). A câmera

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api/cliente_api.dart';
 import 'api/verificacao_api.dart';
+import 'modelos/previa_da_caminhada.dart';
 import 'navegacao/rotas.dart';
 import 'offline/caminhada.dart';
 import 'sessao/cliente_da_sessao.dart';
@@ -20,7 +21,7 @@ class RotaDaLuzApp extends StatefulWidget {
     this.localInicial = Rotas.boasVindas,
     this.api,
     this.sessao,
-    this.offline = false,
+    this.previa,
   });
 
   /// Por enquanto segue o modo escuro do celular. A troca automática para a
@@ -38,7 +39,7 @@ class RotaDaLuzApp extends StatefulWidget {
 
   /// O ponto de entrada ativa os serviços do aparelho. As prévias das
   /// telas podem rodar sem plugins, rede ou armazenamento persistente.
-  final bool offline;
+  final PreviaDaCaminhada? previa;
 
   @override
   State<RotaDaLuzApp> createState() => _RotaDaLuzAppState();
@@ -74,18 +75,19 @@ class _RotaDaLuzAppState extends State<RotaDaLuzApp> {
     _criouSessao = sessao == null;
     _sessao = sessao ?? Sessao(cofre: CofreNaMemoria());
     final cliente = ClienteDaSessao(api: _api, sessao: _sessao);
-    if (widget.offline) {
+    if (widget.previa == null) {
       _caminhada = Caminhada(_sessao, cliente);
       unawaited(_caminhada!.iniciar());
     }
     _roteador = criarRoteador(
       caminhada: _caminhada,
+      previa: widget.previa,
       localInicial: widget.localInicial,
       verificacao: VerificacaoApi(_api),
       sessao: _sessao,
       clienteDaSessao: cliente,
     );
-    if (widget.offline) _roteador.routerDelegate.addListener(_mudouTela);
+    if (widget.previa == null) _roteador.routerDelegate.addListener(_mudouTela);
   }
 
   @override
@@ -111,7 +113,7 @@ class _RotaDaLuzAppState extends State<RotaDaLuzApp> {
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _roteador,
-      builder: !widget.offline
+      builder: widget.previa != null
           ? null
           : (context, child) => ListenableBuilder(
               listenable: _local,
