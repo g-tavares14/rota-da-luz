@@ -189,8 +189,10 @@ em `app/lib/sessao/` ([especificação da sessão](docs/sessao/README.md)).
 ## Painel web da associação
 
 Fica em `painel/`, separado do app: React 19 + TypeScript, Vite e React
-Router. Por enquanto é só visual, com dados de exemplo em
-`painel/src/dados/exemplo.ts`; não fala com nenhuma API.
+Router. Inicie a API e [crie o usuário da equipe](api/README.md#equipe-da-associação).
+O Vite encaminha `/v1` para a porta 8080. Abra o painel em
+`http://localhost:5173` e confirme a senha com o código que chegou ao
+[Mailpit local](http://localhost:8025).
 
 ```sh
 cd painel
@@ -201,24 +203,23 @@ npm run tipos        # checagem de tipos
 npm run formatar     # Prettier
 ```
 
-Para comparar com o canvas de design: `npm run build && npm run capturas` tira
-uma captura de cada página a 1280 px (precisa do Playwright com o Chromium) em
-`painel/capturas/`.
+As prévias com dados fictícios ficam no suporte aos testes de layout.
+O painel usa os dados da API mesmo quando uma lista está vazia.
+As capturas das páginas protegidas dependem de uma sessão autenticada.
 
 | Endereço        | Página                            |
 | --------------- | --------------------------------- |
 | `/entrar`       | Entrar no painel                  |
 | `/`             | Visão geral                       |
-| `/ocorrencias`  | Ocorrência SOS aberta             |
+| `/ocorrencias`  | Ocorrências (em breve)            |
 | `/peregrinos`   | Peregrinos                        |
 | `/certificados` | Certificados (revisão antifraude) |
-| `/avisos`       | Avisos                            |
+| `/avisos`       | Avisos (em breve)                 |
 | `/pontos`       | Pontos de carimbo                 |
 
 - Mesma paleta Sol e mesmas fontes do app (copiadas em
   `painel/src/tema/fontes/`, licença OFL). Cores como variáveis CSS em
   `painel/src/tema/base.css`; os testes de `cores.test.ts` conferem o
   contraste AAA.
-- Vermelho só para SOS. Enquanto houver uma ocorrência aberta, a faixa
-  vermelha aparece no topo de todas as páginas.
+- O vermelho fica reservado para SOS.
 - Cada página tem o próprio `.module.css` ao lado do `.tsx`.

@@ -14,7 +14,7 @@ protegidas do app, com `GET /v1/me` (seção 7), a renovação com troca
 par no `flutter_secure_storage` e o app reabre logado (3.3, em
 `app/lib/sessao/`), e o `ClienteDaSessao` renova o par sozinho e segue a
 regra de sem internet (3.4), e o Perfil tem "Sair deste celular" (3.6).
-Falta o login do painel.
+O painel usa senha, confirmação por SMS e cookie de sessão (seção 4).
 
 **Nomes:** rotas, campos do JSON, valores, tabelas e variáveis de ambiente
 aparecem já em inglês, como ficam na `api/` (regra do `CLAUDE.md`). O texto e
