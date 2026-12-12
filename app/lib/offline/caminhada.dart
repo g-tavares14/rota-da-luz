@@ -7,9 +7,12 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../api/cliente_api.dart';
 import '../api/endereco_da_api.dart';
 import '../fila/banco_da_fila.dart';
 import '../fila/fila_de_saida.dart';
+import '../passaporte/ponto.dart';
+import '../passaporte/regioes.dart';
 import '../rota/geometria_da_rota.dart';
 import '../sessao/cliente_da_sessao.dart';
 import '../sessao/sessao.dart';
@@ -54,6 +57,11 @@ class Progresso {
 
 class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   Caminhada(this.sessao, this.cliente);
+
+  @visibleForTesting
+  Caminhada.semRede(this.sessao, this.cliente, BancoDaFila banco)
+    : _bancoFila = banco,
+      _conta = sessao.credenciais?.contaId;
   final Sessao sessao;
   final ClienteDaSessao cliente;
   final _http = http.Client();
@@ -76,6 +84,53 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   bool _fechado = false;
   int _geracao = 0;
   String? _conta;
+
+  final regioes = Regioes();
+  void Function(String slug)? aoCarimbar;
+  String? erroCarimbo;
+  Map<(String, bool), ({String metodo, String estado})> get selos =>
+      _conta == null ? {} : _bancoFila?.passaporte(_conta!) ?? {};
+
+  bool registrar(Json dados, {DateTime? quando}) {
+    final conta = _conta;
+    final banco = _bancoFila;
+    if (_fechado ||
+        banco == null ||
+        conta == null ||
+        conta != sessao.credenciais?.contaId ||
+        !sessao.cadastroCompleto) {
+      return false;
+    }
+    erroCarimbo = null;
+    try {
+      final novo = banco.carimbar(conta, dados, quando ?? DateTime.now());
+      if (novo) {
+        _avisar();
+        _sincronizar(imediato: true);
+      }
+      return novo;
+    } on Exception {
+      erroCarimbo =
+          'Não foi possível guardar o carimbo. Confira o espaço livre.';
+      _avisar();
+      return false;
+    }
+  }
+
+  void verificarPontos(Position leitura) {
+    final atual = pacote;
+    if (_fechado || atual == null || !_ativo) return;
+    final existentes = selos;
+    for (final ponto in atual.carimbos) {
+      final estado = existentes[(ponto.slug, ponto.teste)]?.estado;
+      if (estado != null && estado != 'expired') continue;
+      final dados = ponto.porGps(leitura, DateTime.now());
+      if (dados != null && registrar(dados, quando: leitura.timestamp)) {
+        aoCarimbar?.call(ponto.slug);
+        break;
+      }
+    }
+  }
 
   void _avisar() {
     if (!_fechado) notifyListeners();
@@ -174,21 +229,26 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(localizar());
   }
 
-  void _sincronizar() {
+  void _sincronizar({bool imediato = false}) {
     if (_fila == null || !sessao.aberta || _fechado) return;
-    _envio ??= _fila!
-        .aoVoltarOSinal()
+    _envio ??= (imediato ? _fila!.enviar() : _fila!.aoVoltarOSinal())
         .catchError((Object _) {
           // Os itens continuam no banco para a próxima tentativa.
         })
-        .whenComplete(() => _envio = null);
+        .whenComplete(() {
+          _envio = null;
+          _avisar();
+        });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) return;
     _ativo = state == AppLifecycleState.resumed;
-    if (_ativo) _sincronizar();
+    if (_ativo) {
+      _avisar();
+      _sincronizar();
+    }
     unawaited(localizar());
   }
 
@@ -198,7 +258,11 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
     _gps = null;
     await anterior?.cancel();
     if (_fechado || geracao != _geracao) return;
-    if (!_ativo || !sessao.cadastroCompleto) return;
+    if (!sessao.cadastroCompleto) {
+      await regioes.atualizar(null, null);
+      return;
+    }
+    if (!_ativo) return;
     try {
       servicoDesligado = !await Geolocator.isLocationServiceEnabled();
       var permissao = await Geolocator.checkPermission();
@@ -206,6 +270,16 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
         permissao = await Geolocator.requestPermission();
       }
       if (_fechado || geracao != _geracao) return;
+      unawaited(
+        regioes
+            .atualizar(
+              permissao == LocationPermission.always && !servicoDesligado
+                  ? _conta
+                  : null,
+              pacote,
+            )
+            .then((_) => _avisar()),
+      );
       ajustes = permissao == LocationPermission.deniedForever;
       if ((servicoDesligado ||
               permissao == LocationPermission.denied ||
@@ -234,6 +308,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
                 if (geracao != _geracao) return;
                 final atual = progresso;
                 if (atual == null) return;
+                verificarPontos(p);
                 atual.atualizar(PontoGeo(p.latitude, p.longitude), p.accuracy);
                 situacao = p.accuracy > atual.pacote.limite / 2
                     ? 'GPS impreciso'
