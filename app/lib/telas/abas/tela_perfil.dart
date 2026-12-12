@@ -10,6 +10,7 @@ import '../../componentes/seletor_em_segmentos.dart';
 import '../../componentes/titulo_de_secao.dart';
 import '../../modelos/perfil.dart';
 import '../../navegacao/rotas.dart';
+import '../../offline/caminhada.dart';
 import '../../tema/tema.dart';
 
 /// Como o app escolhe as cores: sempre Sol, sempre Noite, ou automático
@@ -27,9 +28,10 @@ const tamanhosDeTexto = ['Normal', 'Grande', 'Muito grande'];
 ///
 /// "Sair deste celular" aparece com a sessão aberta e chama [sair].
 class TelaPerfil extends StatefulWidget {
-  const TelaPerfil({super.key, this.perfil, this.sair});
+  const TelaPerfil({super.key, this.perfil, this.sair, this.caminhada});
 
   final Perfil? perfil;
+  final Caminhada? caminhada;
 
   /// Revoga a sessão e apaga os tokens e a cópia do perfil.
   final Future<void> Function()? sair;
@@ -121,7 +123,9 @@ class _TelaPerfilState extends State<TelaPerfil> {
                         child: Text(_nome, style: tema.textTheme.headlineSmall),
                       ),
                       Text(
-                        '$_modalidade · etapa $_etapa de $_totalDeEtapas',
+                        widget.caminhada != null
+                            ? _modalidade
+                            : '$_modalidade · etapa $_etapa de $_totalDeEtapas',
                         style: tema.textTheme.titleSmall,
                       ),
                     ],
@@ -215,9 +219,13 @@ class _TelaPerfilState extends State<TelaPerfil> {
             const SizedBox(height: MedidasRota.espacoM + 4),
             LinhaDeAjuste(
               titulo: 'Pacote offline',
-              descricao: _pacote,
+              descricao: widget.caminhada == null
+                  ? _pacote
+                  : widget.caminhada!.pacote == null
+                  ? 'Ainda não baixado'
+                  : 'Versão ${widget.caminhada!.pacote!.versao}',
               controle: OutlinedButton(
-                onPressed: () => _avisarQueFalta('Atualizar o pacote offline'),
+                onPressed: () => context.push(Rotas.pacote),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, MedidasRota.alvoMinimo),
                   padding: const EdgeInsets.symmetric(horizontal: 20),

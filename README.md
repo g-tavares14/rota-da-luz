@@ -53,6 +53,8 @@ app/lib/
   tema/                    tokens de design: cores, fontes e medidas
   navegacao/               rotas (go_router) e barra de abas com o SOS
   componentes/             peças reutilizáveis
+  offline/                 pacote local, GPS, mapa e telas de caminhada
+  fila/                    fila persistente de envios por conta
   dados/                   dados de exemplo das telas visuais
   telas/                   telas, separadas por área (entrada, abas, carimbos, sos)
 ```
@@ -80,8 +82,8 @@ app/lib/
 | `/mapa`                 | Aba Mapa                                           |
 | `/carimbos`             | Aba Carimbos: o passaporte digital                 |
 | `/perfil`               | Aba Perfil                                         |
-| `/sos`                  | Pedir ajuda: segurar o SOS por 3 s                 |
-| `/sos/enviado`          | Alerta enviado (troca o SOS)                       |
+| `/sos`                  | Pedir ajuda e abrir o discador                      |
+| `/sos/enviado`          | Pedir ajuda enquanto o envio está pendente                       |
 | `/primeiros-socorros`   | Primeiros socorros, sem internet                   |
 | `/tudo-bem`             | "Tudo bem?" quando fica parado demais              |
 | `/carimbos/certificado` | Certificado, dentro da aba Carimbos                |
@@ -98,11 +100,23 @@ regras e mensagens da API conferidas antes na tela
 guardada no celular e tem "Sair deste celular". "Editar" e "Contato de
 emergência" no Perfil ainda não abrem o formulário.
 
-SOS só visual por enquanto: segurar o botão abre "Alerta enviado", mas nada é
-enviado; os números 193, 192 e 190 mostram um aviso em vez de ligar; nome,
-contato e posição são os dados de exemplo do design
-(`app/lib/telas/sos/dados_de_exemplo.dart`). "Tudo bem?" ainda não abre
-sozinho: a detecção de parada entra depois.
+### Caminhada offline
+
+O app iniciado por `main.dart` usa o [pacote local](docs/app-offline/README.md).
+Na primeira vez, abra Caminho, configure a localização e baixe a rota. O
+Perfil permite atualizar o pacote. A rota e os apoios provisórios são para
+testes. O GPS funciona em primeiro plano e a consulta manual dispensa
+permissão. A posição usada para navegar não é enviada à associação.
+
+A API deve ter uma rota importada. Para o mapa de fundo, configure
+`ROUTE_TILES_FILE` conforme o [guia de geração](api/data/mapa/README.md).
+Sem o arquivo, continuam disponíveis o traçado, os pontos, as etapas e os
+primeiros socorros. A atualização usa ETag e a retomada do mapa usa Range.
+
+O SOS abre o telefone com 193, 192 ou 190 e mostra a última posição
+disponível na sessão. O envio de alertas à associação, SMS e a detecção
+de parada estão pendentes. Os dados de exemplo da caminhada ficam em `app/test/app_de_teste.dart`.
+O app usa o pacote do aparelho por padrão.
 
 As telas de carimbos e certificado ainda são só visuais e usam o passaporte de
 exemplo de `app/lib/dados/passaporte_exemplo.dart` (4 de 9 carimbos). A câmera

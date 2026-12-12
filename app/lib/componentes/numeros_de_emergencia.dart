@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
 import '../tema/tema.dart';
 
 /// Números de emergência do Brasil que o app oferece para ligar.
@@ -14,17 +16,28 @@ enum ServicoDeEmergencia {
   final String nome;
 }
 
-/// Liga para o serviço.
-///
-/// Só visual por enquanto: a ligação de verdade entra numa próxima entrega.
-/// Até lá o aviso lembra o número para discar no telefone.
-void ligarPara(BuildContext context, ServicoDeEmergencia servico) {
+/// Abre o discador. Se ele não existir, mantém o número visível.
+Future<void> ligarPara(
+  BuildContext context,
+  ServicoDeEmergencia servico,
+) async {
+  try {
+    if (await launchUrl(
+      Uri(scheme: 'tel', path: servico.numero),
+      mode: LaunchMode.externalApplication,
+    )) {
+      return;
+    }
+  } on Exception {
+    // O aparelho pode não ter telefonia.
+  }
+  if (!context.mounted) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         content: Text(
-          'A ligação pelo app chega em breve. '
+          'Não foi possível abrir o telefone. '
           'Disque ${servico.numero} (${servico.nome}) no telefone.',
         ),
       ),

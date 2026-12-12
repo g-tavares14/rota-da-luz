@@ -7,7 +7,6 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/api/cliente_api.dart';
 import 'package:rota_da_luz/api/falha_da_api.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/sessao/cliente_da_sessao.dart';
 import 'package:rota_da_luz/sessao/cofre.dart';
@@ -16,6 +15,8 @@ import 'package:rota_da_luz/sessao/sessao.dart';
 import 'package:rota_da_luz/telas/abas/tela_caminho.dart';
 import 'package:rota_da_luz/telas/entrada/tela_entrar.dart';
 import 'package:rota_da_luz/telas/sos/tela_sos.dart';
+
+import 'app_de_teste.dart';
 
 /// Relógio fixo dos testes.
 final agora = DateTime.utc(2027, 3, 10, 9);
@@ -341,7 +342,7 @@ void main() {
       addTearDown(tester.view.reset);
       final cliente = api.cliente();
       await tester.pumpWidget(
-        RotaDaLuzApp(localInicial: local, api: cliente, sessao: sessao),
+        AppDeTeste(localInicial: local, api: cliente, sessao: sessao),
       );
       await tester.pumpAndSettle();
       return ClienteDaSessao(api: cliente, sessao: sessao, agora: () => agora);

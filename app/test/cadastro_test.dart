@@ -5,7 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/api/cliente_api.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/opcao_em_cartao.dart';
 import 'package:rota_da_luz/componentes/tela_protegida.dart';
 import 'package:rota_da_luz/modelos/perfil.dart';
@@ -16,6 +15,8 @@ import 'package:rota_da_luz/sessao/sessao.dart';
 import 'package:rota_da_luz/telas/entrada/tela_cadastro.dart';
 import 'package:rota_da_luz/telas/entrada/tela_entrar.dart';
 import 'package:rota_da_luz/telas/entrada/tela_permissoes.dart';
+
+import 'app_de_teste.dart';
 
 http.Response _json(int status, Map<String, Object?> corpo) => http.Response(
   jsonEncode(corpo),
@@ -79,7 +80,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      RotaDaLuzApp(localInicial: Rotas.cadastro, api: api, sessao: sessao),
+      AppDeTeste(localInicial: Rotas.cadastro, api: api, sessao: sessao),
     );
     await tester.pumpAndSettle();
   }
@@ -329,7 +330,7 @@ void main() {
     addTearDown(sessao.dispose);
     await sessao.abrir(_contaNova());
     await tester.pumpWidget(
-      RotaDaLuzApp(
+      AppDeTeste(
         localInicial: Rotas.cadastro,
         sessao: sessao,
         modoTema: ThemeMode.dark,

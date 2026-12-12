@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/api/cliente_api.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/modelos/perfil.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/sessao/cofre.dart';
@@ -11,6 +10,8 @@ import 'package:rota_da_luz/sessao/credenciais.dart';
 import 'package:rota_da_luz/sessao/sessao.dart';
 import 'package:rota_da_luz/telas/abas/tela_perfil.dart';
 import 'package:rota_da_luz/telas/entrada/tela_boas_vindas.dart';
+
+import 'app_de_teste.dart';
 
 const _perfil = Perfil(
   contaId: '5f1c',
@@ -63,7 +64,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      RotaDaLuzApp(localInicial: Rotas.perfil, api: api, sessao: sessao),
+      AppDeTeste(localInicial: Rotas.perfil, api: api, sessao: sessao),
     );
     await tester.pumpAndSettle();
   }
@@ -145,7 +146,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const RotaDaLuzApp(localInicial: Rotas.perfil));
+    await tester.pumpWidget(const AppDeTeste(localInicial: Rotas.perfil));
     await tester.pumpAndSettle();
 
     expect(find.byType(TelaPerfil), findsOneWidget);

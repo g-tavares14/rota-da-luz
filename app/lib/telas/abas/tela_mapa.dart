@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../componentes/distancia.dart';
 import '../../componentes/icone_de_ponto.dart';
 import '../../componentes/pilula.dart';
-import '../../dados/caminhada_exemplo.dart';
+import '../../modelos/previa_da_caminhada.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
 import '../mapa/desenho_do_mapa.dart';
@@ -16,7 +16,8 @@ import '../mapa/painel_do_mapa.dart';
 /// Só visual: o mapa é um desenho de exemplo até entrar o mapa offline de
 /// verdade (PMTiles + GPX) e o GPS.
 class TelaMapa extends StatefulWidget {
-  const TelaMapa({super.key});
+  const TelaMapa({super.key, required this.momento});
+  final MomentoDaCaminhada momento;
 
   @override
   State<TelaMapa> createState() => _TelaMapaState();
@@ -35,7 +36,7 @@ class _TelaMapaState extends State<TelaMapa> {
 
   @override
   Widget build(BuildContext context) {
-    final momento = caminhadaDeDia;
+    final momento = widget.momento;
 
     return Scaffold(
       body: Stack(
