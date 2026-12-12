@@ -6,6 +6,7 @@ import '../api/verificacao_api.dart';
 import '../modelos/previa_da_caminhada.dart';
 import '../offline/caminhada.dart';
 import '../offline/telas.dart';
+import '../passaporte/telas.dart';
 import '../sessao/cliente_da_sessao.dart';
 import '../sessao/sessao.dart';
 import '../telas/abas/tela_caminho.dart';
@@ -220,21 +221,28 @@ GoRouter criarRoteador({
       GoRoute(
         path: Rotas.lerQr,
         parentNavigatorKey: chaveRaiz,
-        pageBuilder: (context, state) =>
-            const MaterialPage(fullscreenDialog: true, child: TelaLerQr()),
+        pageBuilder: (context, state) => MaterialPage(
+          fullscreenDialog: true,
+          child: caminhada == null
+              ? const TelaLerQr()
+              : LeitorDeCarimbo(caminhada),
+        ),
       ),
       GoRoute(
         path: Rotas.carimboRecebido,
         parentNavigatorKey: chaveRaiz,
-        builder: (context, state) => TelaCarimboRecebido(
-          idDaCidade: state.pathParameters['cidade']!,
-          peloQr: state.uri.queryParameters['por'] == 'qr',
-        ),
+        builder: (context, state) => caminhada != null
+            ? Passaporte(caminhada, slug: state.pathParameters['cidade'])
+            : TelaCarimboRecebido(
+                idDaCidade: state.pathParameters['cidade']!,
+                peloQr: state.uri.queryParameters['por'] == 'qr',
+              ),
       ),
       GoRoute(
         path: Rotas.chegada,
         parentNavigatorKey: chaveRaiz,
-        builder: (context, state) => const TelaChegada(),
+        builder: (context, state) =>
+            caminhada != null ? Passaporte(caminhada) : const TelaChegada(),
       ),
       // Troca o SOS depois de segurar o botão. Só sai por "Cancelar alerta".
       GoRoute(
@@ -331,11 +339,15 @@ GoRouter criarRoteador({
             routes: [
               GoRoute(
                 path: Rotas.carimbos,
-                builder: (context, state) => const TelaCarimbos(),
+                builder: (context, state) => caminhada != null
+                    ? Passaporte(caminhada)
+                    : const TelaCarimbos(),
                 routes: [
                   GoRoute(
                     path: 'certificado',
-                    builder: (context, state) => const TelaCertificado(),
+                    builder: (context, state) => caminhada != null
+                        ? Passaporte(caminhada)
+                        : const TelaCertificado(),
                   ),
                 ],
               ),

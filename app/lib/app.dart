@@ -87,6 +87,18 @@ class _RotaDaLuzAppState extends State<RotaDaLuzApp> {
       sessao: _sessao,
       clienteDaSessao: cliente,
     );
+    _caminhada?.aoCarimbar = (slug) {
+      if (mounted &&
+          _roteador.routerDelegate.currentConfiguration.isNotEmpty &&
+          const {
+            Rotas.caminho,
+            Rotas.mapa,
+            Rotas.etapas,
+            Rotas.carimbos,
+          }.contains(_roteador.state.uri.path)) {
+        unawaited(_roteador.push<void>(Rotas.carimboDe(slug)));
+      }
+    };
     if (widget.previa == null) _roteador.routerDelegate.addListener(_mudouTela);
   }
 

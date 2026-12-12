@@ -50,6 +50,9 @@ dependencies:
   vector_map_tiles: ^9.0.0-beta.9
   vector_tile_renderer: ^6.1.0
   vector_map_tiles_pmtiles: ^1.5.2
+  native_geofence: ^1.5.1
+  mobile_scanner: ^7.5.1
+  cryptography: ^2.9.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
