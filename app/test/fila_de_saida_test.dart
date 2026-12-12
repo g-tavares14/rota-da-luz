@@ -124,6 +124,7 @@ void main() {
           .prontos(contaId: 'conta-a', agora: agora, limite: 1)
           .single;
       banco.recusar(item.id, 'invalid');
+      expect(banco.passaporte('conta-a').values.single.motivo, 'invalid');
       expect(banco.passaporte('conta-a').values.single.estado, 'rejected');
       expect(banco.carimbar('conta-a', dados, agora), isTrue);
       banco.apagarAntigos(agora.add(const Duration(days: 31)));

@@ -6,6 +6,8 @@ import '../api/cliente_api.dart';
 import 'item_da_fila.dart';
 import 'uuid_v7.dart';
 
+typedef Selo = ({String metodo, String estado, String? motivo});
+
 /// A tabela `outbox` no SQLite do app (especificação da fila, seção 2).
 ///
 /// Guarda os itens antes de qualquer envio: se o app fechar no meio, o item
@@ -98,15 +100,14 @@ class BancoDaFila {
     }
   }
 
-  Map<(String, bool), ({String metodo, String estado})> passaporte(
-    String conta,
-  ) => {
+  Map<(String, bool), Selo> passaporte(String conta) => {
     for (final linha in _db.select(
-      'SELECT point,provisional,method,state FROM passport WHERE account_id=?',
+      'SELECT p.point,p.provisional,p.method,p.state,o.error FROM passport p LEFT JOIN outbox o ON o.id=p.id WHERE p.account_id=?',
       [conta],
     ))
       (linha['point'] as String, linha['provisional'] == 1): (
         metodo: linha['method'] as String,
+        motivo: linha['error'] as String?,
         estado: linha['state'] as String,
       ),
   };

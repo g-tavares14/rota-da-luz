@@ -88,7 +88,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   final regioes = Regioes();
   void Function(String slug)? aoCarimbar;
   String? erroCarimbo;
-  Map<(String, bool), ({String metodo, String estado})> get selos =>
+  Map<(String, bool), Selo> get selos =>
       _conta == null ? {} : _bancoFila?.passaporte(_conta!) ?? {};
 
   bool registrar(Json dados, {DateTime? quando}) {
