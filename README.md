@@ -54,6 +54,7 @@ app/lib/
   navegacao/               rotas (go_router) e barra de abas com o SOS
   componentes/             peças reutilizáveis
   offline/                 pacote local, GPS, mapa e telas de caminhada
+  passaporte/              regiões, leitura de QR e carimbos por conta
   fila/                    fila persistente de envios por conta
   dados/                   dados de exemplo das telas visuais
   telas/                   telas, separadas por área (entrada, abas, carimbos, sos)
@@ -86,8 +87,8 @@ app/lib/
 | `/sos/enviado`          | Pedir ajuda enquanto o envio está pendente                       |
 | `/primeiros-socorros`   | Primeiros socorros, sem internet                   |
 | `/tudo-bem`             | "Tudo bem?" quando fica parado demais              |
-| `/carimbos/certificado` | Certificado, dentro da aba Carimbos                |
-| `/ler-qr`               | Ler QR do painel, em tela cheia                    |
+| `/carimbos/certificado` | Passaporte até a emissão do certificado            |
+| `/ler-qr`               | Ler QR ou digitar o código                         |
 | `/carimbo/<cidade>`     | "Você ganhou o carimbo", ex.: `/carimbo/paraibuna` |
 | `/chegada`              | Chegada em Aparecida e liberação do certificado    |
 
@@ -118,10 +119,26 @@ disponível na sessão. O envio de alertas à associação, SMS e a detecção
 de parada estão pendentes. Os dados de exemplo da caminhada ficam em `app/test/app_de_teste.dart`.
 O app usa o pacote do aparelho por padrão.
 
-As telas de carimbos e certificado ainda são só visuais e usam o passaporte de
-exemplo de `app/lib/dados/passaporte_exemplo.dart` (4 de 9 carimbos). A câmera
-e o NFC, o envio para a associação, o PDF e o QR de verificação de verdade vêm
-nas próximas entregas.
+O passaporte usa os pontos do pacote local. Na rota provisória os selos
+são de teste e não valem para o certificado. A emissão de certificado e
+o NFC ficam para entregas futuras.
+
+Com o app aberto, o GPS confirma a entrada no raio do ponto. Para permitir
+a detecção em segundo plano, selecione a localização “Sempre” nos ajustes
+do aparelho. O sistema pode atrasar o aviso. Sem essa permissão ainda é
+possível usar o GPS durante o uso ou registrar a passagem pelo código.
+
+Para habilitar a câmera, configure a chave pública Ed25519 da associação
+(32 bytes em base64 padrão) em `STAMP_PUBLIC_KEY` na API e compile o app
+com `flutter run --dart-define=STAMP_PUBLIC_KEY=...` em `app/`. Use somente
+a chave pública. O QR é verificado offline. O código digitado fica pendente
+de revisão pela associação, mesmo depois do envio.
+
+Para testar em aparelho com o pacote baixado, ative o modo avião e simule
+a entrada em um ponto. Confira “Guardado no celular”, reabra o app e volte
+ao mesmo ponto. O carimbo deve aparecer uma vez. Ao recuperar a conexão,
+a fila envia o lote para `POST /v1/outbox` e a aba passa a mostrar “Enviado”.
+Repita com o app em segundo plano e confira o passaporte ao reabrir.
 
 ### Pedidos à API
 
