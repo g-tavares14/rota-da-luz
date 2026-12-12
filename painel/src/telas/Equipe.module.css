@@ -1,0 +1,128 @@
+.pagina,
+.cartao,
+.pagina label,
+.indicador {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pagina {
+  gap: 24px;
+}
+.pagina h2,
+.pagina p {
+  margin: 0;
+  line-height: 1.45;
+}
+.linha,
+.destaque {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.linha span {
+  align-self: center;
+}
+.grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 18px;
+}
+.cartao,
+.indicador,
+.destaque,
+.tabela {
+  background: var(--branco);
+  border: var(--borda);
+  border-radius: var(--raio-cartao);
+  padding: 22px;
+  overflow-wrap: anywhere;
+}
+.indicador {
+  font-size: 19px;
+  color: var(--tinta);
+  text-decoration: none;
+  font-weight: 700;
+}
+.indicador:hover {
+  background: var(--amarelo-luz);
+  color: var(--tinta);
+}
+.indicador strong {
+  font: 700 38px var(--fonte-mono);
+  color: var(--azul-rota);
+}
+.destaque {
+  background: var(--amarelo-luz);
+  align-items: center;
+  justify-content: space-between;
+}
+.destaque strong {
+  font-size: 26px;
+}
+.pagina button,
+.destaque a {
+  border: var(--borda);
+  border-radius: var(--raio-campo);
+  background: var(--azul-rota);
+  color: var(--branco);
+  font-weight: 700;
+  padding: 12px 18px;
+  min-height: 48px;
+  text-decoration: none;
+}
+.pagina button:hover,
+.destaque a:hover {
+  background: var(--azul-escuro);
+}
+.pagina button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.pagina .recusa {
+  color: var(--tinta);
+  background: var(--branco);
+}
+.pagina .recusa:hover {
+  background: var(--tinta);
+  color: var(--branco);
+}
+.pagina label {
+  flex: 1;
+  min-width: min(155px, 100%);
+  gap: 6px;
+  font-weight: 700;
+}
+.pagina input,
+.pagina textarea {
+  border: var(--borda);
+  border-radius: var(--raio-campo);
+  padding: 12px;
+  width: 100%;
+  min-height: 48px;
+  font-weight: 400;
+}
+.pagina [role="alert"] {
+  color: var(--tinta);
+  font-weight: 700;
+}
+.tabela {
+  overflow: auto;
+  padding: 0;
+}
+.tabela table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.tabela thead {
+  background: var(--tinta);
+  color: var(--branco);
+}
+.tabela td,
+.tabela th {
+  padding: 16px;
+  border-bottom: 1px solid var(--papel);
+  white-space: nowrap;
+}
