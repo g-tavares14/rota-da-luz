@@ -38,24 +38,33 @@ const (
 )
 
 // NewRouter monta todas as rotas da API, com uma linha de registro por
-// pedido (logRequests). Cada rota /v1 passa pelo limite de pedidos ao mesmo
+// pedido (logRequests). O pacote offline (GET /v1/route/package) é público e
+// fica no mesmo limite das rotas rápidas; o mapa offline (GET /v1/route/map),
+// também público, tem limite próprio de downloads. Cada rota /v1 passa pelo limite de pedidos ao mesmo
 // tempo depois do casamento no ServeMux, assim o registro mostra a rota real
 // mesmo nos 503 de sobrecarga. O envio de códigos tem limite próprio para
 // lentidão do provedor de SMS/SMTP não travar sessões nem perfil; /health
 // (e a futura rota de SOS) ficam fora do corte. Antes de tudo,
 // resolveClientIP descobre o IP de quem pediu (decisão 0023).
-func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profiles, log *slog.Logger, opts ...Option) http.Handler {
+func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profiles, packages RoutePackages, log *slog.Logger, opts ...Option) http.Handler {
 	o := routerOptions{
 		maxInFlight:     maxInFlight,
 		maxSendInFlight: maxSendInFlight,
+		maxMapInFlight:  maxMapInFlight,
 	}
 	for _, opt := range opts {
 		opt(&o)
 	}
 	fast := newLimiter(o.maxInFlight, log)
 	send := newLimiter(o.maxSendInFlight, log)
+	maps := newLimiter(o.maxMapInFlight, log)
 
 	mux := http.NewServeMux()
+	if o.stamps != nil {
+		stamps := fast.wrap(requireApp(sessions, log, o.stamps.handler(log)))
+		mux.HandleFunc("POST /v1/stamps", stamps)
+		mux.HandleFunc("POST /v1/outbox", stamps)
+	}
 	mux.HandleFunc("GET /health", health(db, log))
 	mux.HandleFunc("POST /v1/verifications", send.wrap(requestCode(codes, log)))
 	mux.HandleFunc("POST /v1/verifications/{id}/confirmation", fast.wrap(confirmCode(codes, log)))
@@ -63,6 +72,8 @@ func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profile
 	mux.HandleFunc("DELETE /v1/sessions/current", fast.wrap(requireApp(sessions, log, logout(sessions, log))))
 	mux.HandleFunc("GET /v1/me", fast.wrap(requireApp(sessions, log, me(profiles, log))))
 	mux.HandleFunc("PUT /v1/me/profile", fast.wrap(requireApp(sessions, log, saveProfile(profiles, log))))
+	mux.HandleFunc("GET /v1/route/package", fast.wrap(routePackage(packages, log)))
+	mux.HandleFunc("GET /v1/route/map", maps.wrap(routeMap(o.routeMap, log)))
 	return resolveClientIP(o.trustedProxies, logRequests(log, mux))
 }
 

@@ -55,7 +55,7 @@ func TestRouterUsesTrustedProxies(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			codes := &fakeCodes{sent: verification.Sent{}}
-			router := NewRouter(fakeDB{}, codes, nil, nil, discardLog, WithTrustedProxies(c.trusted))
+			router := NewRouter(fakeDB{}, codes, nil, nil, nil, discardLog, WithTrustedProxies(c.trusted))
 			req := httptest.NewRequest(http.MethodPost, "/v1/verifications",
 				strings.NewReader(`{"channel":"sms","destination":"1","purpose":"app_login"}`))
 			req.Header.Set("Content-Type", "application/json")

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../dados/caminhada_exemplo.dart';
+import '../modelos/previa_da_caminhada.dart';
 
 /// Ícone de cada tipo de ponto do caminho. Usado nos cartões, no mapa e na
 /// lista "À frente", para o mesmo ponto ter sempre o mesmo desenho.

@@ -1,0 +1,85 @@
+{
+  "slug": "rota-da-luz",
+  "name": "Rota da Luz",
+  "provisional": true,
+  "gpx_file": "rota-provisoria.gpx",
+  "stamp_points": [
+    {
+      "slug": "mogi-das-cruzes",
+      "town": "Mogi das Cruzes",
+      "name": "Centro de Mogi das Cruzes",
+      "seal_label": "Mogi das\nCruzes",
+      "lat": -23.5229,
+      "lon": -46.1881
+    },
+    {
+      "slug": "guararema",
+      "town": "Guararema",
+      "name": "Centro de Guararema",
+      "lat": -23.415,
+      "lon": -46.035
+    },
+    {
+      "slug": "santa-branca",
+      "town": "Santa Branca",
+      "name": "Centro de Santa Branca",
+      "seal_label": "Santa\nBranca",
+      "lat": -23.3967,
+      "lon": -45.8836
+    },
+    {
+      "slug": "paraibuna",
+      "town": "Paraibuna",
+      "name": "Centro de Paraibuna",
+      "lat": -23.3864,
+      "lon": -45.6622
+    },
+    {
+      "slug": "redencao-da-serra",
+      "town": "Redenção da Serra",
+      "name": "Centro de Redenção da Serra",
+      "seal_label": "Redenção\nda Serra",
+      "lat": -23.266,
+      "lon": -45.5393
+    },
+    {
+      "slug": "taubate",
+      "town": "Taubaté",
+      "name": "Centro de Taubaté",
+      "lat": -23.0262,
+      "lon": -45.5558
+    },
+    {
+      "slug": "pindamonhangaba",
+      "town": "Pindamonhangaba",
+      "name": "Centro de Pindamonhangaba",
+      "seal_label": "Pindamo-\nnhangaba",
+      "lat": -22.9246,
+      "lon": -45.4613
+    },
+    {
+      "slug": "roseira",
+      "town": "Roseira",
+      "name": "Centro de Roseira",
+      "lat": -22.8981,
+      "lon": -45.3053
+    },
+    {
+      "slug": "aparecida",
+      "town": "Aparecida",
+      "name": "Santuário de Aparecida",
+      "lat": -22.8513,
+      "lon": -45.2342,
+      "is_final": true
+    }
+  ],
+  "stages": [
+    { "number": 1, "start_town": "Mogi das Cruzes", "end_town": "Guararema" },
+    { "number": 2, "start_town": "Guararema", "end_town": "Santa Branca" },
+    { "number": 3, "start_town": "Santa Branca", "end_town": "Paraibuna" },
+    { "number": 4, "start_town": "Paraibuna", "end_town": "Redenção da Serra" },
+    { "number": 5, "start_town": "Redenção da Serra", "end_town": "Taubaté" },
+    { "number": 6, "start_town": "Taubaté", "end_town": "Pindamonhangaba" },
+    { "number": 7, "start_town": "Pindamonhangaba", "end_town": "Aparecida" }
+  ]
+}

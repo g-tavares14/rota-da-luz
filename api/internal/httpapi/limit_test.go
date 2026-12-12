@@ -87,7 +87,7 @@ func TestSendLimitIsolatedAndLogsRealRouteOn503(t *testing.T) {
 	}
 	var buf bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&buf, nil))
-	router := NewRouter(fakeDB{}, codes, &fakeSessions{err: session.ErrNotFound}, nil, log, withLimits(1, 1))
+	router := NewRouter(fakeDB{}, codes, &fakeSessions{err: session.ErrNotFound}, nil, nil, log, withLimits(1, 1))
 
 	newCodeReq := func() *http.Request {
 		req := httptest.NewRequest(http.MethodPost, "/v1/verifications",

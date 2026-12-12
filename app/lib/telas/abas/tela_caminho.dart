@@ -6,7 +6,7 @@ import '../../componentes/cartao_de_apoio.dart';
 import '../../componentes/cartao_proximo_ponto.dart';
 import '../../componentes/pilula.dart';
 import '../../componentes/texto_de_trecho.dart';
-import '../../dados/caminhada_exemplo.dart';
+import '../../modelos/previa_da_caminhada.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
 
@@ -15,14 +15,15 @@ import '../../tema/tema.dart';
 /// Só visual, com os dados de exemplo do design. Na paleta Noite a tela
 /// mostra o momento "já escureceu" do design (lanterna, pouso e abrigo).
 class TelaCaminho extends StatelessWidget {
-  const TelaCaminho({super.key});
+  const TelaCaminho({super.key, required this.previa});
+  final PreviaDaCaminhada previa;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final noite = tema.brightness == Brightness.dark;
     // Provisório: quando o GPS e o relógio entrarem, o momento vem deles.
-    final momento = noite ? caminhadaDeNoite : caminhadaDeDia;
+    final momento = noite ? previa.noite : previa.dia;
     final etapa = momento.etapa;
 
     return Scaffold(
@@ -67,9 +68,9 @@ class TelaCaminho extends StatelessWidget {
               runSpacing: MedidasRota.espacoP,
               children: noite
                   ? [
-                      const Pilula(
+                      Pilula(
                         icone: Icons.dark_mode_outlined,
-                        texto: 'Noite · $horaDeNoiteDeExemplo',
+                        texto: 'Noite · ${previa.hora}',
                       ),
                       Pilula(
                         icone: Icons.flashlight_on_outlined,
@@ -82,17 +83,17 @@ class TelaCaminho extends StatelessWidget {
                         ),
                       ),
                     ]
-                  : const [
+                  : [
                       Pilula(
                         icone: Icons.thermostat,
-                        texto: '$temperaturaDeExemplo °C',
+                        texto: '${previa.temperatura} °C',
                         rotuloSemantico:
-                            'Calor: $temperaturaDeExemplo graus agora',
+                            'Calor: ${previa.temperatura} graus agora',
                         estilo: EstiloDePilula.alerta,
                       ),
                       Pilula(
                         icone: Icons.wb_twilight,
-                        texto: 'Anoitece $anoiteceDeExemplo',
+                        texto: 'Anoitece ${previa.anoitece}',
                       ),
                     ],
             ),

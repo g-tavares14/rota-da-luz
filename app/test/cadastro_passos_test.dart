@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/caixa_de_marcar.dart';
 import 'package:rota_da_luz/componentes/cartao_de_permissao.dart';
 import 'package:rota_da_luz/componentes/item_com_estado.dart';
@@ -12,6 +11,8 @@ import 'package:rota_da_luz/telas/entrada/tela_pacote.dart';
 import 'package:rota_da_luz/telas/entrada/tela_permissoes.dart';
 import 'package:rota_da_luz/tema/tema.dart';
 
+import 'app_de_teste.dart';
+
 void main() {
   void usarTelaDeReferencia(WidgetTester tester) {
     tester.view.physicalSize = const Size(390, 844);
@@ -21,7 +22,7 @@ void main() {
 
   Future<void> abrir(WidgetTester tester, String rota) async {
     usarTelaDeReferencia(tester);
-    await tester.pumpWidget(RotaDaLuzApp(localInicial: rota));
+    await tester.pumpWidget(AppDeTeste(localInicial: rota));
     await tester.pumpAndSettle();
   }
 

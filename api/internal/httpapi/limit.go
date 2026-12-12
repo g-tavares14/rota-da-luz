@@ -17,6 +17,10 @@ const (
 	// ou e-mail pode esperar até 10 s pelo provedor externo, e lentidão nele
 	// não pode derrubar a renovação de sessão nem o perfil.
 	maxSendInFlight = 64
+	// maxMapInFlight limita os downloads do mapa offline (GET
+	// /v1/route/map): numa rede lenta, cada um fica minutos aberto e não
+	// pode ocupar as vagas das rotas rápidas.
+	maxMapInFlight = 64
 )
 
 // overloadRetryAfter é quantos segundos o app espera antes de tentar de novo

@@ -19,7 +19,7 @@ func logLines(t *testing.T, req *http.Request, opts ...Option) []map[string]any 
 	var buf bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&buf, nil))
 	codes := &fakeCodes{err: verification.ErrInvalidCode}
-	router := NewRouter(fakeDB{}, codes, &fakeSessions{}, nil, log, opts...)
+	router := NewRouter(fakeDB{}, codes, &fakeSessions{}, nil, nil, log, opts...)
 	router.ServeHTTP(httptest.NewRecorder(), req)
 
 	var lines []map[string]any

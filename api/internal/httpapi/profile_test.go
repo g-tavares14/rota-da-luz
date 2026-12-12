@@ -31,7 +31,7 @@ var profileOwner = session.Account{ID: uuid.NewV4(), Phone: "+5512991234567"}
 func putProfile(t *testing.T, profiles Profiles, log *slog.Logger, contentType, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	sessions := &fakeSessions{current: session.Current{ID: uuid.NewV4(), Account: profileOwner}}
-	router := NewRouter(fakeDB{}, nil, sessions, profiles, log)
+	router := NewRouter(fakeDB{}, nil, sessions, profiles, nil, log)
 	req := httptest.NewRequest(http.MethodPut, "/v1/me/profile", strings.NewReader(body))
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Authorization", "Bearer "+testTokens(t).Access)
@@ -168,7 +168,7 @@ func TestSaveProfileRejectsRequest(t *testing.T) {
 
 func TestSaveProfileUnauthorized(t *testing.T) {
 	profiles := &fakeProfiles{}
-	router := NewRouter(fakeDB{}, nil, &fakeSessions{err: session.ErrNotFound}, profiles, discardLog)
+	router := NewRouter(fakeDB{}, nil, &fakeSessions{err: session.ErrNotFound}, profiles, nil, discardLog)
 	for _, authorization := range []string{"", "Bearer " + testTokens(t).Access} {
 		req := httptest.NewRequest(http.MethodPut, "/v1/me/profile", strings.NewReader(profileBody))
 		req.Header.Set("Content-Type", "application/json")
@@ -210,7 +210,7 @@ func TestSaveProfileDatabaseError(t *testing.T) {
 }
 
 func TestSaveProfileOnlyAcceptsPUT(t *testing.T) {
-	router := NewRouter(fakeDB{}, nil, &fakeSessions{}, &fakeProfiles{}, discardLog)
+	router := NewRouter(fakeDB{}, nil, &fakeSessions{}, &fakeProfiles{}, nil, discardLog)
 	req := httptest.NewRequest(http.MethodPost, "/v1/me/profile", strings.NewReader(profileBody))
 	req.Header.Set("Authorization", "Bearer "+testTokens(t).Access)
 	rec := httptest.NewRecorder()

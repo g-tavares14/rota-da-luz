@@ -1,12 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/navegacao/casca_com_abas.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
 import 'package:rota_da_luz/telas/abas/tela_mapa.dart';
 import 'package:rota_da_luz/telas/mapa/desenho_do_mapa.dart';
 import 'package:rota_da_luz/telas/mapa/painel_do_mapa.dart';
 import 'package:rota_da_luz/telas/mapa/tela_fora_da_rota.dart';
+
+import 'app_de_teste.dart';
 
 void main() {
   Future<void> abrir(
@@ -18,7 +19,7 @@ void main() {
     tester.view.physicalSize = tamanho;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(RotaDaLuzApp(localInicial: rota, modoTema: modo));
+    await tester.pumpWidget(AppDeTeste(localInicial: rota, modoTema: modo));
     await tester.pumpAndSettle();
   }
 

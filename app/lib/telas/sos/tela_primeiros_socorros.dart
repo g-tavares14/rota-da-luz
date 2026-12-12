@@ -13,7 +13,8 @@ import 'conteudo_primeiros_socorros.dart';
 /// Um assunto aberto por vez; abre já no primeiro (insolação), o mais
 /// comum na caminhada.
 class TelaPrimeirosSocorros extends StatefulWidget {
-  const TelaPrimeirosSocorros({super.key});
+  const TelaPrimeirosSocorros({super.key, this.assuntos = assuntosDeSocorro});
+  final List<AssuntoDeSocorro> assuntos;
 
   @override
   State<TelaPrimeirosSocorros> createState() => _TelaPrimeirosSocorrosState();
@@ -58,7 +59,7 @@ class _TelaPrimeirosSocorrosState extends State<TelaPrimeirosSocorros> {
               ],
             ),
             const SizedBox(height: MedidasRota.espacoG - 4),
-            for (final (i, assunto) in assuntosDeSocorro.indexed) ...[
+            for (final (i, assunto) in widget.assuntos.indexed) ...[
               if (i > 0) const SizedBox(height: MedidasRota.espacoM - 4),
               SecaoRecolhivel(
                 key: ValueKey('assunto-$i'),

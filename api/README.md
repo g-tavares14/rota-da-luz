@@ -3,11 +3,14 @@
 API em Go para o app do peregrino e o painel da associação, com PostgreSQL +
 PostGIS. Por enquanto tem a rota de saúde, o pedido do código de entrada
 por SMS ou e-mail, a confirmação dele, que abre a sessão do app, a
-renovação e a saída da sessão, a conta com o perfil (`GET /v1/me`) e o
-cadastro do peregrino (`PUT /v1/me/profile`)
+renovação e a saída da sessão, a conta com o perfil (`GET /v1/me`), o
+cadastro do peregrino (`PUT /v1/me/profile`), o pacote offline da rota
+(`GET /v1/route/package`) e o mapa offline (`GET /v1/route/map`)
 ([verificação](../docs/verificacao-por-codigo/README.md),
 [sessão](../docs/sessao/README.md),
-[cadastro](../docs/cadastro/README.md)). O login do painel entra nas próximas
+[cadastro](../docs/cadastro/README.md),
+[pacote offline](../docs/pacote-offline/README.md),
+[mapa offline](../docs/mapa-offline/README.md)). O login do painel entra nas próximas
 entregas.
 
 Usa só a biblioteca padrão para HTTP (`net/http`), `pgx` v5 para o banco,
@@ -62,22 +65,58 @@ requisições em andamento terminarem. `docker compose down` para os serviços
 | `db`    | localhost:5432                     | PostgreSQL 17 + PostGIS 3.5         |
 | `mail`  | http://localhost:8025 (SMTP: 1025) | Mailpit, caixa falsa com os e-mails |
 
+### Gravar a rota no banco
+
+A rota (linha, etapas, pontos de carimbo e apoios) entra pelo comando
+`import-route`, que lê um manifesto em JSON e o GPX ao lado dele
+([especificação](../docs/rota/README.md)). Enquanto o traçado oficial não
+chega, use a rota provisória ([decisão 0027](../docs/decisoes/0027-rota-provisoria.md)):
+
+```sh
+go run ./cmd/import-route -manifest data/rota-provisoria/rota.json
+```
+
+Ele aplica as migrações que faltam, grava tudo numa transação e diz no log o
+que mudou. Rodar de novo com os mesmos arquivos não muda nada. Com um GPX
+novo, troca a linha e as etapas, recalcula o `route_m` dos pontos e apoios e
+soma 1 na versão; se algum ficar a mais de 500 m da linha nova, nada é
+gravado e o log diz quais. Depois da primeira carga, os pontos de carimbo
+só mudam pelo painel; `-replace-stamp-points` troca pelos do manifesto
+enquanto nenhum carimbo tiver sido dado. Detalhes da rota provisória em
+[data/rota-provisoria](data/rota-provisoria/README.md).
+
+### Gerar o mapa offline
+
+O mapa do corredor (PMTiles, ~10 MB) não fica no git. Gere uma vez com o
+script, que precisa do Python e do tippecanoe
+([detalhes](data/mapa/README.md)):
+
+```sh
+python3 -m venv /tmp/venv && /tmp/venv/bin/pip install pyarrow fsspec aiohttp shapely numpy pyproj
+brew install tippecanoe
+/tmp/venv/bin/python data/mapa/gerar_tiles.py data/rota-provisoria/rota.json data/mapa/rota-da-luz.pmtiles
+```
+
+e ponha o caminho em `ROUTE_TILES_FILE=data/mapa/rota-da-luz.pmtiles` no
+`.env`. Sem ela, a API sobe sem mapa.
+
 ## Variáveis de ambiente
 
-| Variável          | Padrão                                       | O que é                                                    |
-| ----------------- | -------------------------------------------- | ---------------------------------------------------------- |
-| `APP_ENV`         | (obrigatória)                                | `development` ou `production`                              |
-| `PORT`            | `8080`                                       | porta HTTP da API                                          |
-| `DATABASE_URL`    | (obrigatória)                                | conexão com o PostgreSQL, `postgres://...`                 |
-| `SMS_PROVIDER`    | `mailpit`                                    | SMS falso: `mailpit` (log + Mailpit) ou `console` (só log) |
-| `SMTP_HOST`       | `localhost`                                  | servidor SMTP dos e-mails                                  |
-| `SMTP_PORT`       | `1025`                                       | porta do SMTP                                              |
-| `SMTP_USERNAME`   | vazio                                        | login do SMTP (vazio: sem login, como no Mailpit)          |
-| `SMTP_PASSWORD`   | vazio                                        | senha do SMTP (segredo)                                    |
-| `EMAIL_FROM`      | `Rota da Luz <nao-responda@rotadaluz.local>` | remetente dos e-mails                                      |
-| `CODE_SECRET`     | sorteada ao subir                            | chave do HMAC dos códigos (segredo)                        |
-| `CPF_KEY`         | fixa, só para desenvolvimento                | chave dos CPFs: 32 bytes em base64 (segredo)               |
-| `TRUSTED_PROXIES` | vazio                                        | IPs e redes dos proxies da frente, separados por vírgula   |
+| Variável           | Padrão                                       | O que é                                                    |
+| ------------------ | -------------------------------------------- | ---------------------------------------------------------- |
+| `APP_ENV`          | (obrigatória)                                | `development` ou `production`                              |
+| `PORT`             | `8080`                                       | porta HTTP da API                                          |
+| `DATABASE_URL`     | (obrigatória)                                | conexão com o PostgreSQL, `postgres://...`                 |
+| `SMS_PROVIDER`     | `mailpit`                                    | SMS falso: `mailpit` (log + Mailpit) ou `console` (só log) |
+| `SMTP_HOST`        | `localhost`                                  | servidor SMTP dos e-mails                                  |
+| `SMTP_PORT`        | `1025`                                       | porta do SMTP                                              |
+| `SMTP_USERNAME`    | vazio                                        | login do SMTP (vazio: sem login, como no Mailpit)          |
+| `SMTP_PASSWORD`    | vazio                                        | senha do SMTP (segredo)                                    |
+| `EMAIL_FROM`       | `Rota da Luz <nao-responda@rotadaluz.local>` | remetente dos e-mails                                      |
+| `CODE_SECRET`      | sorteada ao subir                            | chave do HMAC dos códigos (segredo)                        |
+| `CPF_KEY`          | fixa, só para desenvolvimento                | chave dos CPFs: 32 bytes em base64 (segredo)               |
+| `TRUSTED_PROXIES`  | vazio                                        | IPs e redes dos proxies da frente, separados por vírgula   |
+| `ROUTE_TILES_FILE` | vazio                                        | caminho do mapa offline (PMTiles); vazio: sem mapa         |
 
 Em `production` a API não sobe com o SMS falso, sem uma `CODE_SECRET` de
 pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP e no banco: a
@@ -85,7 +124,8 @@ pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP e no banco: a
 na mesma máquina (`localhost` ou socket Unix, como o proxy do provedor). A `CPF_KEY`
 não pode se perder: sem ela, os CPFs guardados não abrem mais. Ainda não
 existe provedor de SMS de verdade (a Zenvia entra depois), então por enquanto
-ela só roda em `development`.
+ela só roda em `development`. Sem `ROUTE_TILES_FILE`, a API sobe e avisa no
+log em `production`; com um arquivo que não é o mapa, não sobe.
 
 ## Testes e checagens
 
@@ -109,13 +149,15 @@ gofmt -l .                           # lista arquivos fora do formato
 | `DELETE /v1/sessions/current`              | encerra a sessão dona do token de acesso (rota protegida)             |
 | `GET /v1/me`                               | devolve a conta dona do token, com o perfil (rota protegida)          |
 | `PUT /v1/me/profile`                       | salva o perfil e completa a conta (rota protegida)                    |
+| `GET /v1/route/package`                    | pacote offline da rota, com `ETag` e `304` (público)                  |
+| `GET /v1/route/map`                        | mapa offline (PMTiles), com `ETag`, `Range` e `304` (público)         |
 
 ### Prazos e sobrecarga
 
 Cada instância atende até **512 pedidos simultâneos** nas rotas rápidas (`/v1/me`,
 sessões, perfil e confirmação) e até **64 pedidos simultâneos** à parte em
 `POST /v1/verifications` (para lentidão no provedor de SMS/SMTP não travar o
-restante da API). Com tudo ocupado, a API responde na hora, sem fila:
+restante da API) e até **64 downloads simultâneos** do mapa offline. Com tudo ocupado, a API responde na hora, sem fila:
 
 ```json
 { "error": "overloaded", "message": "Muita gente usando agora. Tentamos de novo daqui a pouco." }
@@ -343,6 +385,66 @@ Nada do perfil vai para o log.
 As regras e as mensagens de cada campo estão na
 [especificação](../docs/cadastro/README.md#7-api).
 
+### `GET /v1/route/package`
+
+O pacote offline: rota, etapas, pontos de carimbo, apoios, os números de
+emergência (193, 192 e 190) e os primeiros socorros num JSON só, para o app
+usar na caminhada sem internet. Não precisa de login. Detalhes na
+[especificação](../docs/pacote-offline/README.md).
+
+```sh
+curl -i --compressed localhost:8080/v1/route/package
+# 200, ETag: W/"rota-da-luz-v1-defc9ea4e75d", Content-Encoding: gzip
+curl -i -H 'If-None-Match: W/"rota-da-luz-v1-defc9ea4e75d"' localhost:8080/v1/route/package
+# 304, sem corpo
+```
+
+| HTTP | `error`           | Quando                                                 |
+| ---- | ----------------- | ------------------------------------------------------ |
+| 200  |                   | primeira vez ou versão nova; gzip se o app aceita      |
+| 304  |                   | o `If-None-Match` bate com o `ETag` da versão de agora |
+| 404  | `route_not_found` | o banco não tem a rota: rode o `import-route`          |
+
+O `ETag` junta a versão da rota (`routes.version`) e o começo do SHA-256 do
+JSON: muda sozinho quando o banco ou o código mudam o pacote. Cada instância
+monta o pacote uma vez por versão e guarda na memória; nos outros pedidos,
+só lê a versão no banco. Com a rota provisória, o pacote tem 49 KB, 22 KB
+com gzip.
+
+Os números de emergência e os primeiros socorros ficam em
+`internal/emergency/content.json`, embutido no binário. Para mudar um texto,
+edite o arquivo e rode `go test ./internal/emergency/`: o teste confere as
+regras (só 193, 192 e 190, nessa ordem; ícones que o app conhece; tamanho
+dos textos), e a API não sobe com o arquivo errado.
+
+O campo `map` diz qual é o mapa offline atual (endereço, tamanho, SHA-256,
+zooms e atribuição), ou `null` quando a API subiu sem ele.
+
+### `GET /v1/route/map`
+
+O mapa offline do corredor da rota, o arquivo PMTiles de `ROUTE_TILES_FILE`
+inteiro. Não precisa de login. Detalhes na
+[especificação](../docs/mapa-offline/README.md).
+
+```sh
+curl -o mapa.pmtiles -D - localhost:8080/v1/route/map
+# 200, ETag: "97a2e4cdafc4e527", Content-Type: application/vnd.pmtiles
+curl -D - -o resto.bin -H 'Range: bytes=4000000-' -H 'If-Range: "97a2e4cdafc4e527"' localhost:8080/v1/route/map
+# 206, do byte 4.000.000 até o fim
+```
+
+| HTTP | `error`         | Quando                                                         |
+| ---- | --------------- | -------------------------------------------------------------- |
+| 200  |                 | o arquivo inteiro (sem gzip: os tiles já vêm comprimidos)      |
+| 206  |                 | com `Range`: o app retomando um download que caiu              |
+| 304  |                 | o `If-None-Match` bate com o `ETag`                            |
+| 404  | `map_not_found` | a API subiu sem `ROUTE_TILES_FILE`                             |
+| 416  |                 | `Range` fora do arquivo                                        |
+
+A resposta tem 10 minutos para sair, e não os 20 s das outras rotas, para
+caber numa rede lenta. A API lê o arquivo uma vez ao subir (cabeçalho e
+SHA-256); trocar o mapa é trocar o arquivo e reiniciar.
+
 ## Registro de pedidos
 
 Cada pedido, menos o `/health`, vira uma linha JSON no log:
@@ -370,23 +472,30 @@ Sinais de ataque para alertar no provedor de logs:
 ```
 api/
   cmd/api/main.go          ponto de entrada: config, banco, migrações, enviadores e HTTP
+  cmd/import-route/        comando que grava a rota (GPX + manifesto) no banco
   internal/
     config/                lê as variáveis de ambiente
     verification/          regras do código: destino, sorteio, HMAC, limites, envio e confirmação
     session/               tokens opacos, prazos, renovação e saída das sessões do app
     profile/               cadastro: regras dos campos, CPF cifrado e perfil
-    postgres/              pool pgx, migrações e as tabelas verifications, accounts, sessions e profiles
+    emergency/             números de emergência e primeiros socorros do pacote (content.json)
+    routemap/              abre e confere o arquivo do mapa offline (PMTiles)
+    route/                 entrada do import-route (GPX, manifesto, simplificação, etapas, apoios
+                           hipotéticos) e o pacote offline (polyline6, JSON, gzip, ETag e cache)
+    postgres/              pool pgx, migrações e as tabelas verifications, accounts, sessions, profiles e da rota
     email/                 envio por SMTP (go-mail)
     sms/                   SMS falsos: no log e no Mailpit
     httpapi/               rotas e servidor (desligamento gracioso)
   migrations/              migrações SQL do banco (goose), embutidas no binário
+  data/rota-provisoria/    rota provisória: manifesto, GPX e o script que gerou o traçado
+  data/mapa/               script que gera o mapa offline do corredor
   docker-compose.yml       PostgreSQL/PostGIS e Mailpit para desenvolvimento
   .env.example             modelo das variáveis de ambiente
 ```
 
 O pacote se chama `httpapi` para não colidir com o `net/http`. As rotas
 recebem o banco e os serviços por interfaces (`DBChecker`, `Codes`,
-`AppSessions`, `Profiles`), e o `verification.Service`, o `session.Service` e
+`AppSessions`, `Profiles`, `RoutePackages`, `RouteMap`), e o `verification.Service`, o `session.Service` e
 o `profile.Service` recebem o repositório (e os enviadores) do mesmo jeito,
 assim os testes usam falsos sem rede nem banco.
 
@@ -395,3 +504,11 @@ Uma tarefa dentro da API apaga a cada hora (LGPD):
 - as verificações com mais de 24 horas;
 - as sessões vencidas ou revogadas há mais de 30 dias;
 - as contas sem uso há 2 anos, com o perfil e as sessões.
+
+### Carimbos
+
+`POST /v1/stamps` e `POST /v1/outbox` usam a sessão do app e recebem até 200
+itens de carimbo por pedido (256 KiB). Ver [contrato e assinatura do QR](../docs/carimbos/README.md).
+Defina `STAMP_PUBLIC_KEY` com a chave pública Ed25519 da associação em base64.
+Sem chave, os carimbos GPS e a digitação continuam disponíveis. Os pedidos
+manuais aguardam revisão mesmo depois de aceitos pela fila.

@@ -62,7 +62,7 @@ func TestRunServesUntilCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	addr := freeAddr(t)
-	done := startRun(ctx, t, addr, NewRouter(fakeDB{}, nil, nil, nil, discardLog))
+	done := startRun(ctx, t, addr, NewRouter(fakeDB{}, nil, nil, nil, nil, discardLog))
 
 	resp, err := http.Get("http://" + addr + "/health")
 	if err != nil {

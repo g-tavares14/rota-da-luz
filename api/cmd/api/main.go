@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -16,11 +17,15 @@ import (
 
 	"github.com/g-tavares14/rota-da-luz/api/internal/config"
 	"github.com/g-tavares14/rota-da-luz/api/internal/email"
+	"github.com/g-tavares14/rota-da-luz/api/internal/emergency"
 	"github.com/g-tavares14/rota-da-luz/api/internal/httpapi"
 	"github.com/g-tavares14/rota-da-luz/api/internal/postgres"
 	"github.com/g-tavares14/rota-da-luz/api/internal/profile"
+	"github.com/g-tavares14/rota-da-luz/api/internal/route"
+	"github.com/g-tavares14/rota-da-luz/api/internal/routemap"
 	"github.com/g-tavares14/rota-da-luz/api/internal/session"
 	"github.com/g-tavares14/rota-da-luz/api/internal/sms"
+	"github.com/g-tavares14/rota-da-luz/api/internal/stamp"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
 	"github.com/g-tavares14/rota-da-luz/api/migrations"
 )
@@ -64,15 +69,44 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	// O mapa é conferido antes do banco: arquivo errado não deixa a API
+	// subir (docs/mapa-offline/README.md, seção 4.1).
+	tiles, err := openRouteMap(cfg, log)
+	if err != nil {
+		return err
+	}
+	var tilesInfo *route.PackageMap
+	key, err := stamp.PublicKey(os.Getenv("STAMP_PUBLIC_KEY"))
+	if err != nil {
+		return err
+	}
+	routerOpts := []httpapi.Option{httpapi.WithTrustedProxies(cfg.TrustedProxies)}
+	if tiles != nil {
+		defer func() { _ = tiles.Close() }()
+		tilesInfo = tiles.Info()
+		routerOpts = append(routerOpts, httpapi.WithRouteMap(tiles))
+	}
+
 	db, err := postgres.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	routerOpts = append(routerOpts, httpapi.WithStamps(postgres.Stamps{Pool: db}, key))
 	log.Info("conectado ao banco")
 
 	if err := postgres.Migrate(ctx, db, migrations.FS, log); err != nil {
 		return err
+	}
+	routes := postgres.NewRoutes(db)
+	// Números de emergência e primeiros socorros do pacote offline: conteúdo
+	// embutido, conferido antes de a API atender (decisão 0009).
+	emergencyContent, err := emergency.Load()
+	if err != nil {
+		return err
+	}
+	if cfg.Env == config.EnvProduction {
+		warnProvisionalRoute(ctx, routes, log)
 	}
 
 	mailer, err := email.NewSMTP(email.SMTPConfig{
@@ -110,8 +144,9 @@ func run(log *slog.Logger) error {
 		codes,
 		session.NewService(sessions, log),
 		profile.NewService(postgres.NewProfiles(db), cpfCipher, log),
+		route.NewPackages(routes, route.MainSlug, emergencyContent, tilesInfo, log),
 		log,
-		httpapi.WithTrustedProxies(cfg.TrustedProxies),
+		routerOpts...,
 	)
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
 }
@@ -123,6 +158,29 @@ func newSMSSender(cfg config.Config, log *slog.Logger, mailer *email.SMTP) verif
 		return sms.NewMailpit(log, mailer)
 	}
 	return sms.NewConsole(log)
+}
+
+// openRouteMap abre o mapa offline de ROUTE_TILES_FILE. Sem a variável,
+// devolve nil (a API sobe sem mapa) e, em produção, avisa no log.
+func openRouteMap(cfg config.Config, log *slog.Logger) (*routemap.Map, error) {
+	if cfg.RouteTilesFile == "" {
+		if cfg.Env == config.EnvProduction {
+			log.Warn("ROUTE_TILES_FILE vazia: a API sobe sem o mapa offline e o app fica sem mapa para baixar")
+		}
+		return nil, nil
+	}
+	m, err := routemap.Open(cfg.RouteTilesFile)
+	if err != nil {
+		return nil, err
+	}
+	log.Info("mapa offline pronto",
+		slog.String("path", m.Path),
+		slog.Int64("bytes", m.Bytes),
+		slog.String("sha256", m.SHA256),
+		slog.Int("min_zoom", m.MinZoom),
+		slog.Int("max_zoom", m.MaxZoom),
+	)
+	return m, nil
 }
 
 // cleaner apaga os dados velhos de uma tabela (LGPD).
@@ -196,4 +254,27 @@ func watchSMSConversion(ctx context.Context, log *slog.Logger, db *pgxpool.Pool,
 			log.ErrorContext(ctx, "falha ao coordenar a checagem de conversão dos SMS", slog.Any("error", err))
 		}
 	}
+}
+
+// provisionalCounter conta o que ainda é provisório na rota.
+type provisionalCounter interface {
+	Provisional(ctx context.Context) (postgres.ProvisionalSummary, error)
+}
+
+// warnProvisionalRoute avisa no log, ao subir em produção, se a rota ou algum
+// ponto de carimbo ainda é provisório (docs/rota/README.md, seção 5.3). Não
+// impede a API de subir: o piloto pode precisar dela assim.
+func warnProvisionalRoute(ctx context.Context, routes provisionalCounter, log *slog.Logger) {
+	s, err := routes.Provisional(ctx)
+	if err != nil {
+		log.Warn("não deu para conferir se a rota é provisória", slog.Any("error", err))
+		return
+	}
+	if s.Routes == 0 && s.StampPoints == 0 {
+		return
+	}
+	log.Warn(fmt.Sprintf("rota provisória em produção: %d pontos de carimbo sem coordenada oficial", s.StampPoints),
+		slog.Int("provisional_routes", s.Routes),
+		slog.Int("provisional_stamp_points", s.StampPoints),
+	)
 }

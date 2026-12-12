@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:rota_da_luz/app.dart';
 import 'package:rota_da_luz/componentes/botao_voltar.dart';
 import 'package:rota_da_luz/navegacao/casca_com_abas.dart';
 import 'package:rota_da_luz/navegacao/rotas.dart';
@@ -10,6 +9,8 @@ import 'package:rota_da_luz/telas/abas/tela_mapa.dart';
 import 'package:rota_da_luz/telas/abas/tela_perfil.dart';
 import 'package:rota_da_luz/telas/entrada/tela_entrar.dart';
 import 'package:rota_da_luz/telas/sos/tela_sos.dart';
+
+import 'app_de_teste.dart';
 
 void main() {
   // Tela do tamanho de referência do design (390 × 844).
@@ -21,7 +22,7 @@ void main() {
 
   testWidgets('abre na tela de boas-vindas', (tester) async {
     usarTelaDeReferencia(tester);
-    await tester.pumpWidget(const RotaDaLuzApp());
+    await tester.pumpWidget(const AppDeTeste());
     await tester.pumpAndSettle();
 
     expect(find.text('Rota da Luz'), findsOneWidget);
@@ -34,7 +35,7 @@ void main() {
     tester,
   ) async {
     usarTelaDeReferencia(tester);
-    await tester.pumpWidget(const RotaDaLuzApp());
+    await tester.pumpWidget(const AppDeTeste());
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Começar'));
@@ -50,7 +51,7 @@ void main() {
 
   testWidgets('a barra de abas troca entre as quatro abas', (tester) async {
     usarTelaDeReferencia(tester);
-    await tester.pumpWidget(const RotaDaLuzApp(localInicial: Rotas.caminho));
+    await tester.pumpWidget(const AppDeTeste(localInicial: Rotas.caminho));
     await tester.pumpAndSettle();
     expect(find.byType(TelaCaminho), findsOneWidget);
     // A barra fica embaixo e não toma a tela.
@@ -74,7 +75,7 @@ void main() {
     tester,
   ) async {
     usarTelaDeReferencia(tester);
-    await tester.pumpWidget(const RotaDaLuzApp(localInicial: Rotas.mapa));
+    await tester.pumpWidget(const AppDeTeste(localInicial: Rotas.mapa));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(BotaoSos));
@@ -90,7 +91,7 @@ void main() {
   testWidgets('a paleta Noite também monta as telas', (tester) async {
     usarTelaDeReferencia(tester);
     await tester.pumpWidget(
-      const RotaDaLuzApp(modoTema: ThemeMode.dark, localInicial: Rotas.caminho),
+      const AppDeTeste(modoTema: ThemeMode.dark, localInicial: Rotas.caminho),
     );
     await tester.pumpAndSettle();
 

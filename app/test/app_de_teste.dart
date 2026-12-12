@@ -1,31 +1,32 @@
-/// Dados de exemplo das telas da caminhada, iguais aos do design.
-///
-/// Só para as telas visuais: quando o app ler o GPX oficial e a posição do
-/// GPS, estes valores saem daqui. As distâncias por etapa ainda não são as
-/// oficiais da associação.
-library;
+import 'package:rota_da_luz/app.dart';
+import 'package:rota_da_luz/modelos/previa_da_caminhada.dart';
 
-/// Situação de uma etapa para o peregrino.
-enum SituacaoDaEtapa { feita, hoje, futura }
+class AppDeTeste extends RotaDaLuzApp {
+  const AppDeTeste({
+    super.key,
+    super.localInicial,
+    super.modoTema,
+    super.api,
+    super.sessao,
+  }) : super(previa: const _Previa());
+}
 
-class Etapa {
-  const Etapa({
-    required this.numero,
-    required this.origem,
-    required this.destino,
-    required this.km,
-    required this.situacao,
-    this.detalhe,
-  });
-
-  final int numero;
-  final String origem;
-  final String destino;
-  final int km;
-  final SituacaoDaEtapa situacao;
-
-  /// Complemento da linha de baixo, ex.: "feita em 16/11", "etapa longa".
-  final String? detalhe;
+class _Previa implements PreviaDaCaminhada {
+  const _Previa();
+  @override
+  List<Etapa> get etapas => etapasDeExemplo;
+  @override
+  MomentoDaCaminhada get dia => caminhadaDeDia;
+  @override
+  MomentoDaCaminhada get noite => caminhadaDeNoite;
+  @override
+  String get hora => horaDeNoiteDeExemplo;
+  @override
+  String get anoitece => anoiteceDeExemplo;
+  @override
+  int get temperatura => temperaturaDeExemplo;
+  @override
+  DetalheDaEtapa detalhe(Etapa etapa) => detalheDeExemplo(etapa);
 }
 
 const etapasDeExemplo = <Etapa>[
@@ -85,63 +86,6 @@ const etapasDeExemplo = <Etapa>[
     detalhe: 'passa por Roseira',
   ),
 ];
-
-/// Tipo de ponto pelo caminho. Define o ícone.
-enum TipoDePonto { agua, comida, pouso, apoio, perigo, carimbo }
-
-/// Um ponto de apoio perto do peregrino, como no cartão "Água · 1,2 km".
-class PontoDeApoio {
-  const PontoDeApoio({
-    required this.tipo,
-    required this.titulo,
-    required this.descricao,
-    required this.distanciaKm,
-  });
-
-  final TipoDePonto tipo;
-  final String titulo;
-  final String descricao;
-  final double distanciaKm;
-}
-
-/// Um alerta do trecho, ex.: "Trecho de rodovia em 2,3 km".
-class AlertaDoTrecho {
-  const AlertaDoTrecho({required this.titulo, required this.texto});
-
-  final String titulo;
-  final String texto;
-}
-
-/// Tudo o que a aba Caminho mostra num momento da caminhada.
-class MomentoDaCaminhada {
-  const MomentoDaCaminhada({
-    required this.etapa,
-    required this.totalDeEtapas,
-    required this.proximoPonto,
-    required this.faltaKm,
-    required this.tempoEstimado,
-    required this.chegada,
-    required this.feitoKm,
-    required this.pontos,
-    required this.alerta,
-  });
-
-  final Etapa etapa;
-  final int totalDeEtapas;
-  final String proximoPonto;
-  final double faltaKm;
-
-  /// Ex.: "≈ 3 h a pé".
-  final String tempoEstimado;
-
-  /// Ex.: "~15:40".
-  final String chegada;
-  final double feitoKm;
-  final List<PontoDeApoio> pontos;
-  final AlertaDoTrecho alerta;
-
-  double get progresso => (feitoKm / etapa.km).clamp(0, 1);
-}
 
 /// De dia, no meio da etapa 4 (tela "Caminho" do design).
 final caminhadaDeDia = MomentoDaCaminhada(
@@ -211,48 +155,6 @@ final caminhadaDeNoite = MomentoDaCaminhada(
 const temperaturaDeExemplo = 34;
 const anoiteceDeExemplo = '18:12';
 const horaDeNoiteDeExemplo = '19:05';
-
-/// Um ponto à frente na tela da etapa, ex.: "km 15,8 · Água · bica pública".
-class PontoAFrente {
-  const PontoAFrente({
-    required this.km,
-    required this.tipo,
-    required this.texto,
-  });
-
-  final double km;
-  final TipoDePonto tipo;
-  final String texto;
-}
-
-/// Detalhe de uma etapa (tela "Etapa" do design).
-class DetalheDaEtapa {
-  const DetalheDaEtapa({
-    required this.etapa,
-    required this.horasAPe,
-    required this.subidaM,
-    required this.altitudeMinM,
-    required this.altitudeMaxM,
-    required this.perfil,
-    required this.voceKm,
-    required this.aFrente,
-    required this.aviso,
-  });
-
-  final Etapa etapa;
-  final int horasAPe;
-  final int subidaM;
-  final int altitudeMinM;
-  final int altitudeMaxM;
-
-  /// Altitudes (m) em pontos igualmente espaçados do km 0 ao fim.
-  final List<double> perfil;
-
-  /// Onde o peregrino está, ou null se não está nesta etapa.
-  final double? voceKm;
-  final List<PontoAFrente> aFrente;
-  final String? aviso;
-}
 
 /// Detalhe de exemplo. A etapa de hoje tem os dados do design; as outras
 /// usam um perfil genérico até o GPX chegar.

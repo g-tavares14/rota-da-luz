@@ -2,13 +2,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../componentes/texto_de_trecho.dart';
-import '../../dados/caminhada_exemplo.dart';
+import '../../modelos/previa_da_caminhada.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
 
 /// Lista das 7 etapas, com o progresso da rota inteira.
 class TelaEtapas extends StatelessWidget {
-  const TelaEtapas({super.key, this.etapas = etapasDeExemplo});
+  const TelaEtapas({super.key, required this.etapas});
 
   final List<Etapa> etapas;
 

@@ -59,7 +59,10 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	// O public fica depois do schema do teste: é onde estão os tipos e as
+	// funções do PostGIS (geography, ST_*). As tabelas e o controle do goose
+	// são criados no primeiro schema da lista, o do teste.
+	cfg.ConnConfig.RuntimeParams["search_path"] = schema + ",public"
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatalf("pool: %v", err)

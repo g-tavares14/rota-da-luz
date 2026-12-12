@@ -105,7 +105,7 @@ func testTokens(t *testing.T) session.Tokens {
 
 func getMe(t *testing.T, sessions AppSessions, profiles Profiles, authorization string) *httptest.ResponseRecorder {
 	t.Helper()
-	router := NewRouter(fakeDB{}, nil, sessions, profiles, discardLog)
+	router := NewRouter(fakeDB{}, nil, sessions, profiles, nil, discardLog)
 	req := httptest.NewRequest(http.MethodGet, "/v1/me", nil)
 	if authorization != "" {
 		req.Header.Set("Authorization", authorization)
@@ -246,7 +246,7 @@ func TestMeDatabaseError(t *testing.T) {
 }
 
 func TestMeOnlyAcceptsGET(t *testing.T) {
-	router := NewRouter(fakeDB{}, nil, &fakeSessions{}, nil, discardLog)
+	router := NewRouter(fakeDB{}, nil, &fakeSessions{}, nil, nil, discardLog)
 	req := httptest.NewRequest(http.MethodPost, "/v1/me", nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

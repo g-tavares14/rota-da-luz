@@ -7,7 +7,7 @@ import '../../componentes/botao_voltar.dart';
 import '../../componentes/distancia.dart';
 import '../../componentes/icone_de_ponto.dart';
 import '../../componentes/texto_de_trecho.dart';
-import '../../dados/caminhada_exemplo.dart';
+import '../../modelos/previa_da_caminhada.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
 

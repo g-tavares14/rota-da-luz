@@ -64,6 +64,10 @@ type Config struct {
 	// TRUSTED_PROXIES. Só deles a API aceita o X-Forwarded-For (decisão
 	// 0023). Vazia: vale o endereço da conexão.
 	TrustedProxies []netip.Prefix
+	// RouteTilesFile é o caminho do mapa offline (PMTiles), de
+	// ROUTE_TILES_FILE. Vazia: a API sobe sem mapa
+	// (docs/mapa-offline/README.md, seção 4.1).
+	RouteTilesFile string
 }
 
 // cpfKeyBytes é o tamanho da chave dos CPFs (AES-256).
@@ -97,6 +101,8 @@ func LoadFrom(lookup func(string) string) (Config, error) {
 		SMTPPassword: lookup("SMTP_PASSWORD"),
 		EmailFrom:    valueOrDefault(lookup("EMAIL_FROM"), defaultEmailFrom),
 		CodeSecret:   lookup("CODE_SECRET"),
+		// Só o caminho: o arquivo é aberto e conferido pelo main.
+		RouteTilesFile: lookup("ROUTE_TILES_FILE"),
 	}
 
 	// Sem padrão de propósito: um deploy que esquecesse a variável subiria

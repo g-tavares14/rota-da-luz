@@ -1,0 +1,57 @@
+{
+  "emergency_numbers": [
+    { "number": "193", "name": "Bombeiros" },
+    { "number": "192", "name": "SAMU" },
+    { "number": "190", "name": "Polícia" }
+  ],
+  "first_aid": [
+    {
+      "id": "heatstroke",
+      "icon": "sun",
+      "title": "Insolação e desidratação",
+      "steps": [
+        "Leve para a sombra e afrouxe a roupa.",
+        "Molhe a pele e abane. Pano úmido na nuca e nas axilas.",
+        "Está consciente? Dê água aos poucos."
+      ],
+      "when_to_get_help": "Confusão, vômito ou desmaio: ligue 192.",
+      "call": "192"
+    },
+    {
+      "id": "blisters",
+      "icon": "bandage",
+      "title": "Bolhas nos pés",
+      "steps": [
+        "Bolha fechada: não estoure. Proteja com curativo ou gaze.",
+        "Bolha aberta: lave com água e sabão e cubra com curativo limpo.",
+        "Troque a meia molhada e deixe o pé secar nas paradas."
+      ],
+      "when_to_get_help": "Pus, vermelhidão que se espalha ou febre: procure um posto de saúde.",
+      "call": null
+    },
+    {
+      "id": "sprain",
+      "icon": "walk",
+      "title": "Torção ou entorse",
+      "steps": [
+        "Pare e não force o pé.",
+        "Compressa fria por 20 minutos, com um pano entre o gelo e a pele.",
+        "Deixe a perna para cima e enfaixe sem apertar."
+      ],
+      "when_to_get_help": "Não consegue pisar, o osso parece fora do lugar ou a dor é muito forte: ligue 193 para o resgate.",
+      "call": "193"
+    },
+    {
+      "id": "venomous-bite",
+      "icon": "bite",
+      "title": "Picada de cobra ou escorpião",
+      "steps": [
+        "Afaste-se do bicho. Não tente pegar nem matar.",
+        "Lave com água e sabão. Não corte, não chupe e não amarre.",
+        "Deite a pessoa, mantenha calma e parada. Tire anel e calçado apertado."
+      ],
+      "when_to_get_help": "Ligue 192: o soro só existe no hospital.",
+      "call": "192"
+    }
+  ]
+}

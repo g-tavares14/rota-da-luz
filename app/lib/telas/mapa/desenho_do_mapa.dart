@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../componentes/icone_de_ponto.dart';
-import '../../dados/caminhada_exemplo.dart';
+import '../../modelos/previa_da_caminhada.dart';
 import '../../tema/tema.dart';
 
 /// Mapa de exemplo da etapa 4, desenhado à mão como no design.

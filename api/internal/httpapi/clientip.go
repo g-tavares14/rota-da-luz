@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+
 	"net/http"
 	"net/netip"
 	"strings"
@@ -11,9 +12,12 @@ import (
 type Option func(*routerOptions)
 
 type routerOptions struct {
+	stamps          *stampEndpoint
 	trustedProxies  []netip.Prefix
 	maxInFlight     int
 	maxSendInFlight int
+	maxMapInFlight  int
+	routeMap        RouteMap
 }
 
 // WithTrustedProxies diz quais conexões vêm dos proxies da frente (o
@@ -28,6 +32,11 @@ func withLimits(fast, send int) Option {
 		o.maxInFlight = fast
 		o.maxSendInFlight = send
 	}
+}
+
+// withMapLimit ajusta o limite de downloads do mapa nos testes.
+func withMapLimit(limit int) Option {
+	return func(o *routerOptions) { o.maxMapInFlight = limit }
 }
 
 // clientIPKey guarda no contexto o IP resolvido por resolveClientIP.
