@@ -129,16 +129,11 @@ void main() {
       expect(find.text('Sim'), findsOneWidget);
     });
 
-    testWidgets('o que ainda não existe avisa em vez de não fazer nada', (
-      tester,
-    ) async {
+    testWidgets('Atualizar abre a tela do pacote offline', (tester) async {
       await abrir(tester, Rotas.perfil);
 
       await tocar(tester, find.text('Atualizar'));
-      expect(
-        find.text('Atualizar o pacote offline vem numa próxima versão.'),
-        findsOneWidget,
-      );
+      expect(find.text('Baixe a rota antes de sair'), findsOneWidget);
     });
 
     testWidgets('funciona na paleta Noite', (tester) async {

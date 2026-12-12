@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api/cliente_api.dart';
 import 'api/verificacao_api.dart';
 import 'navegacao/rotas.dart';
+import 'offline/caminhada.dart';
 import 'sessao/cliente_da_sessao.dart';
 import 'sessao/cofre.dart';
 import 'sessao/sessao.dart';
@@ -17,6 +20,7 @@ class RotaDaLuzApp extends StatefulWidget {
     this.localInicial = Rotas.boasVindas,
     this.api,
     this.sessao,
+    this.offline = false,
   });
 
   /// Por enquanto segue o modo escuro do celular. A troca automática para a
@@ -32,6 +36,10 @@ class RotaDaLuzApp extends StatefulWidget {
   /// começa sem ninguém dentro e guarda a sessão só na memória.
   final Sessao? sessao;
 
+  /// O ponto de entrada ativa os serviços do aparelho. As prévias das
+  /// telas podem rodar sem plugins, rede ou armazenamento persistente.
+  final bool offline;
+
   @override
   State<RotaDaLuzApp> createState() => _RotaDaLuzAppState();
 }
@@ -44,6 +52,17 @@ class _RotaDaLuzAppState extends State<RotaDaLuzApp> {
   late final Sessao _sessao;
   late final bool _criouSessao;
   late final GoRouter _roteador;
+  Caminhada? _caminhada;
+  late final _local = ValueNotifier(widget.localInicial);
+
+  void _mudouTela() {
+    // O roteador também notifica durante a montagem da primeira tela.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _roteador.routerDelegate.currentConfiguration.isNotEmpty) {
+        _local.value = _roteador.state.uri.path;
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -54,17 +73,27 @@ class _RotaDaLuzAppState extends State<RotaDaLuzApp> {
     final sessao = widget.sessao;
     _criouSessao = sessao == null;
     _sessao = sessao ?? Sessao(cofre: CofreNaMemoria());
+    final cliente = ClienteDaSessao(api: _api, sessao: _sessao);
+    if (widget.offline) {
+      _caminhada = Caminhada(_sessao, cliente);
+      unawaited(_caminhada!.iniciar());
+    }
     _roteador = criarRoteador(
+      caminhada: _caminhada,
       localInicial: widget.localInicial,
       verificacao: VerificacaoApi(_api),
       sessao: _sessao,
-      clienteDaSessao: ClienteDaSessao(api: _api, sessao: _sessao),
+      clienteDaSessao: cliente,
     );
+    if (widget.offline) _roteador.routerDelegate.addListener(_mudouTela);
   }
 
   @override
   void dispose() {
+    _roteador.routerDelegate.removeListener(_mudouTela);
+    _local.dispose();
     _roteador.dispose();
+    _caminhada?.dispose();
     if (_criouSessao) _sessao.dispose();
     if (_criouApi) _api.fechar();
     super.dispose();
@@ -82,6 +111,50 @@ class _RotaDaLuzAppState extends State<RotaDaLuzApp> {
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _roteador,
+      builder: !widget.offline
+          ? null
+          : (context, child) => ListenableBuilder(
+              listenable: _local,
+              child: child,
+              builder: (context, conteudo) {
+                final local = _local.value;
+                final mostrar =
+                    {
+                      Rotas.boasVindas,
+                      Rotas.entrar,
+                      Rotas.codigo,
+                      Rotas.cadastro,
+                      Rotas.primeirosSocorros,
+                      Rotas.lerQr,
+                      Rotas.chegada,
+                      Rotas.tudoBem,
+                    }.contains(local) ||
+                    local.startsWith('/carimbo/');
+                return Column(
+                  children: [
+                    if (mostrar)
+                      Material(
+                        color: PaletaRota.of(context).sos,
+                        child: SafeArea(
+                          bottom: false,
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: TextButton(
+                              onPressed: () => _roteador.push<void>(Rotas.sos),
+                              style: TextButton.styleFrom(
+                                foregroundColor: PaletaRota.of(context)
+                                    .textoSobreSos,
+                              ),
+                              child: const Text('SOS · Pedir ajuda'),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Expanded(child: conteudo!),
+                  ],
+                );
+              },
+            ),
     );
   }
 }

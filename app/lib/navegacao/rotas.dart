@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../api/perfil_api.dart';
 import '../api/verificacao_api.dart';
 import '../dados/caminhada_exemplo.dart';
+import '../offline/caminhada.dart';
+import '../offline/telas.dart';
 import '../sessao/cliente_da_sessao.dart';
 import '../sessao/sessao.dart';
 import '../telas/abas/tela_caminho.dart';
@@ -110,6 +112,7 @@ String telaDeQuemEntrou(Sessao sessao) =>
 /// Entrar, menos nas telas de segurança. O cadastro precisa da sessão para
 /// salvar: sem ela, também leva a Entrar.
 GoRouter criarRoteador({
+  Caminhada? caminhada,
   String localInicial = Rotas.boasVindas,
   required VerificacaoApi verificacao,
   required Sessao sessao,
@@ -184,22 +187,32 @@ GoRouter criarRoteador({
       ),
       GoRoute(
         path: Rotas.permissoes,
-        builder: (context, state) => const TelaPermissoes(),
+        builder: (context, state) => caminhada == null
+            ? const TelaPermissoes()
+            : TelaOffline(caminhada, Rotas.permissoes),
       ),
       GoRoute(
         path: Rotas.pacote,
-        builder: (context, state) => const TelaPacote(),
+        builder: (context, state) => caminhada == null
+            ? const TelaPacote()
+            : TelaOffline(caminhada, Rotas.pacote),
       ),
       GoRoute(
         path: Rotas.largada,
-        builder: (context, state) => const TelaLargada(),
+        builder: (context, state) => caminhada == null
+            ? const TelaLargada()
+            : TelaOffline(caminhada, Rotas.pacote),
       ),
       // O SOS abre por cima das abas, em tela cheia.
       GoRoute(
         path: Rotas.sos,
         parentNavigatorKey: chaveRaiz,
-        pageBuilder: (context, state) =>
-            const MaterialPage(fullscreenDialog: true, child: TelaSos()),
+        pageBuilder: (context, state) => MaterialPage(
+          fullscreenDialog: true,
+          child: caminhada == null
+              ? const TelaSos()
+              : TelaOffline(caminhada, Rotas.sos),
+        ),
       ),
       // A câmera do QR também abre em tela cheia, por cima das abas.
       GoRoute(
@@ -225,12 +238,16 @@ GoRouter criarRoteador({
       GoRoute(
         path: Rotas.alertaEnviado,
         parentNavigatorKey: chaveRaiz,
-        builder: (context, state) => const TelaAlertaEnviado(),
+        builder: (context, state) => caminhada == null
+            ? const TelaAlertaEnviado()
+            : TelaOffline(caminhada, Rotas.sos),
       ),
       GoRoute(
         path: Rotas.primeirosSocorros,
         parentNavigatorKey: chaveRaiz,
-        builder: (context, state) => const TelaPrimeirosSocorros(),
+        builder: (context, state) => caminhada == null
+            ? const TelaPrimeirosSocorros()
+            : TelaOffline(caminhada, Rotas.primeirosSocorros),
       ),
       // Pergunta de segurança quando o peregrino fica parado muito tempo.
       GoRoute(
@@ -247,7 +264,9 @@ GoRouter criarRoteador({
             routes: [
               GoRoute(
                 path: Rotas.caminho,
-                builder: (context, state) => const TelaCaminho(),
+                builder: (context, state) => caminhada == null
+                    ? const TelaCaminho()
+                    : TelaOffline(caminhada, Rotas.caminho),
                 routes: [
                   GoRoute(
                     path: 'avisos',
@@ -255,18 +274,30 @@ GoRouter criarRoteador({
                   ),
                   GoRoute(
                     path: 'etapas',
-                    builder: (context, state) => const TelaEtapas(),
+                    builder: (context, state) => caminhada == null
+                        ? const TelaEtapas()
+                        : TelaOffline(caminhada, Rotas.etapas),
                     routes: [
                       GoRoute(
                         path: ':numero',
                         redirect: (context, state) =>
-                            _etapaPeloNumero(state) == null
+                            caminhada == null && _etapaPeloNumero(state) == null
                             ? Rotas.etapas
                             : null,
-                        builder: (context, state) => TelaEtapa(
-                          detalhe: detalheDeExemplo(_etapaPeloNumero(state)!),
-                          totalDeEtapas: etapasDeExemplo.length,
-                        ),
+                        builder: (context, state) => caminhada != null
+                            ? TelaOffline(
+                                caminhada,
+                                Rotas.etapas,
+                                numero: int.tryParse(
+                                  state.pathParameters['numero'] ?? '',
+                                ),
+                              )
+                            : TelaEtapa(
+                                detalhe: detalheDeExemplo(
+                                  _etapaPeloNumero(state)!,
+                                ),
+                                totalDeEtapas: etapasDeExemplo.length,
+                              ),
                       ),
                     ],
                   ),
@@ -278,12 +309,16 @@ GoRouter criarRoteador({
             routes: [
               GoRoute(
                 path: Rotas.mapa,
-                builder: (context, state) => const TelaMapa(),
+                builder: (context, state) => caminhada == null
+                    ? const TelaMapa()
+                    : TelaOffline(caminhada, Rotas.mapa),
                 routes: [
                   // Abre sozinho quando a geofence avisar que saiu da rota.
                   GoRoute(
                     path: 'fora-da-rota',
-                    builder: (context, state) => const TelaForaDaRota(),
+                    builder: (context, state) => caminhada == null
+                        ? const TelaForaDaRota()
+                        : TelaOffline(caminhada, Rotas.mapa),
                   ),
                 ],
               ),
@@ -309,6 +344,7 @@ GoRouter criarRoteador({
                 path: Rotas.perfil,
                 builder: (context, state) => TelaPerfil(
                   perfil: sessao.perfil,
+                  caminhada: caminhada,
                   sair: sessao.aberta ? clienteDaSessao.sair : null,
                 ),
               ),
