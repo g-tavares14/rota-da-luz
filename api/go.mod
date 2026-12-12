@@ -1,6 +1,6 @@
 module github.com/g-tavares14/rota-da-luz/api
 
-go 1.27
+go 1.27.5
 
 require (
 	github.com/jackc/pgx/v5 v5.13.0
