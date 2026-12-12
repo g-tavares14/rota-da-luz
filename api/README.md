@@ -504,3 +504,11 @@ Uma tarefa dentro da API apaga a cada hora (LGPD):
 - as verificações com mais de 24 horas;
 - as sessões vencidas ou revogadas há mais de 30 dias;
 - as contas sem uso há 2 anos, com o perfil e as sessões.
+
+### Carimbos
+
+`POST /v1/stamps` e `POST /v1/outbox` usam a sessão do app e recebem até 200
+itens de carimbo por pedido (256 KiB). Ver [contrato e assinatura do QR](../docs/carimbos/README.md).
+Defina `STAMP_PUBLIC_KEY` com a chave pública Ed25519 da associação em base64.
+Sem chave, os carimbos GPS e a digitação continuam disponíveis. Os pedidos
+manuais aguardam revisão mesmo depois de aceitos pela fila.
