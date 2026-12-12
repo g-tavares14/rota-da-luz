@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -110,12 +111,23 @@ void main() {
       expect(find.byType(TelaMapa), findsOneWidget);
     });
 
-    testWidgets('tocar num número avisa que a ligação ainda não existe', (
-      tester,
-    ) async {
+    testWidgets('sem discador, orienta a discar manualmente', (tester) async {
       await abrir(tester, Rotas.sos);
 
-      await tocar(tester, find.byKey(const ValueKey('ligar-193')));
+      final numeros = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/url_launcher'),
+        (chamada) async {
+          final args = chamada.arguments as Map<Object?, Object?>;
+          numeros.add(args['url']! as String);
+          return numeros.last != 'tel:193';
+        },
+      );
+      for (final n in ['190', '192', '193']) {
+        await tocar(tester, find.byKey(ValueKey('ligar-$n')));
+        await tester.pumpAndSettle();
+      }
+      expect(numeros, ['tel:190', 'tel:192', 'tel:193']);
       expect(find.textContaining('Disque 193 (Bombeiros)'), findsOneWidget);
     });
   });
