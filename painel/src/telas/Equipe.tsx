@@ -198,7 +198,9 @@ function Editor({ ponto: p, feito }: { ponto: Ponto; feito: () => void }) {
             defaultValue={p.radius}
           />
         </label>
-        <button disabled={salvando}>Salvar ponto</button>
+        <button type="submit" disabled={salvando}>
+          Salvar ponto
+        </button>
       </div>
       {erro && <p role="alert">{erro}</p>}
     </form>
@@ -291,7 +293,9 @@ export function Peregrinos() {
           Nome do peregrino
           <input name="nome" type="search" maxLength={100} />
         </label>
-        <button disabled={ocupado}>Buscar</button>
+        <button type="submit" disabled={ocupado}>
+          Buscar
+        </button>
         <button
           type="button"
           disabled={ocupado || !registros?.length}
