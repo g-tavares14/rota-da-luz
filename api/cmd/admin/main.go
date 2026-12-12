@@ -21,7 +21,8 @@ func main() {
 }
 
 func run(args []string) error {
-	if !(len(args) == 4 && args[0] == "create" || len(args) == 2 && (args[0] == "disable" || args[0] == "password")) {
+	valid := len(args) == 4 && args[0] == "create" || len(args) == 2 && (args[0] == "disable" || args[0] == "password")
+	if !valid {
 		return errors.New("uso: admin create EMAIL NOME CELULAR | password EMAIL | disable EMAIL")
 	}
 	var name, phone, password string

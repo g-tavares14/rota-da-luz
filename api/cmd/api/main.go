@@ -131,9 +131,16 @@ func run(log *slog.Logger) error {
 	)
 	log.Info("enviadores prontos", slog.String("sms", cfg.SMSProvider), slog.String("smtp", cfg.SMTPHost))
 
+	panel := postgres.Panel{Pool: db}
+	panelOpt, err := httpapi.WithPanel(panel, codes, verification.NewHasher([]byte(cfg.CodeSecret)), os.Getenv("PANEL_ORIGIN"), cfg.Env == config.EnvProduction, log)
+	if err != nil {
+		return err
+	}
+	routerOpts = append(routerOpts, panelOpt)
 	sessions := postgres.NewSessions(db)
 	go cleanupLoop(ctx, log, db, cleanupInterval, map[string]cleaner{
 		"verificações": repo,
+		"acessos":      panel,
 		"sessões":      sessions,
 		"contas":       postgres.NewAccounts(db),
 	})

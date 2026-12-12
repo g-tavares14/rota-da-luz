@@ -12,6 +12,7 @@ import (
 type Option func(*routerOptions)
 
 type routerOptions struct {
+	panel           *panelAPI
 	stamps          *stampEndpoint
 	trustedProxies  []netip.Prefix
 	maxInFlight     int

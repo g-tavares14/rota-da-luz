@@ -119,6 +119,7 @@ func (s *Service) RequestCode(ctx context.Context, req Request) (Sent, error) {
 	createCtx, cancelCreate := context.WithTimeout(ctx, createTimeout)
 	v, err := s.repo.Create(createCtx, Verification{
 		ID:          id,
+		PanelUserID: req.PanelUserID,
 		Channel:     dest.Channel,
 		Destination: dest.Value,
 		Purpose:     req.Purpose,
