@@ -110,6 +110,19 @@ void main() {
       }
     }
 
+    test(
+      'reconexão envia os três registros na ordem definida pela fila',
+      () async {
+        guardarSemSinal(2, TipoDeItem.posicao);
+        guardarSemSinal(1, TipoDeItem.carimbo);
+        await criarFila().aoVoltarOSinal();
+        final itens = itensDo(pedidos.single);
+        expect(itens.map((i) => i['type']), ['stamp', 'position', 'position']);
+        expect(itens.map((i) => (i['data']! as Json)['i']), [0, 1, 0]);
+        expect(banco.contar(), 0);
+      },
+    );
+
     test('item novo sai na hora e some da fila quando chega', () async {
       final fila = criarFila();
 
