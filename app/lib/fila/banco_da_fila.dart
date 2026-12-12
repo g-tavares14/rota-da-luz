@@ -4,6 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../api/cliente_api.dart';
 import 'item_da_fila.dart';
+import 'uuid_v7.dart';
 
 /// A tabela `outbox` no SQLite do app (especificação da fila, seção 2).
 ///
@@ -24,6 +25,18 @@ class BancoDaFila {
   final Database _db;
 
   static const _criar = '''
+    PRAGMA busy_timeout = 3000;
+    CREATE TABLE IF NOT EXISTS passport (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL,
+      point TEXT NOT NULL,
+      provisional INTEGER NOT NULL,
+      method TEXT NOT NULL,
+      recorded_at INTEGER NOT NULL,
+      state TEXT NOT NULL DEFAULT 'pending',
+      UNIQUE(account_id, point, provisional)
+    );
+
     CREATE TABLE IF NOT EXISTS outbox (
       id TEXT PRIMARY KEY,
       account_id TEXT NOT NULL,
@@ -38,7 +51,65 @@ class BancoDaFila {
     );
     CREATE INDEX IF NOT EXISTS outbox_ready
       ON outbox (state, account_id, priority, next_try_at);
+    CREATE TRIGGER IF NOT EXISTS passport_sent AFTER DELETE ON outbox
+    WHEN OLD.type='stamp' AND OLD.state='pending' BEGIN
+      UPDATE passport SET state='sent' WHERE id=OLD.id AND state='pending';
+    END;
+    CREATE TRIGGER IF NOT EXISTS passport_rejected AFTER UPDATE OF state ON outbox
+    WHEN NEW.type='stamp' AND NEW.state='rejected' BEGIN
+      UPDATE passport SET state='rejected' WHERE id=NEW.id;
+    END;
   ''';
+
+  /// Uma única transação disputa o ponto com a captura em segundo plano.
+  bool carimbar(String conta, Json dados, DateTime quando) {
+    final item = ItemDaFila(
+      id: uuidV7(),
+      contaId: conta,
+      tipo: TipoDeItem.carimbo,
+      dados: dados,
+      registradoEm: quando,
+    );
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      final valores = [
+        conta,
+        dados['point'],
+        dados['provisional'] == true ? 1 : 0,
+      ];
+      _db.execute(
+        "DELETE FROM passport WHERE account_id=? AND point=? AND provisional=? AND state IN ('rejected','expired')",
+        valores,
+      );
+      _db.execute(
+        'INSERT INTO passport (id,account_id,point,provisional,method,recorded_at) VALUES (?,?,?,?,?,?) ON CONFLICT(account_id,point,provisional) DO NOTHING',
+        [item.id, ...valores, dados['method'], quando.millisecondsSinceEpoch],
+      );
+      final novo = _db.updatedRows == 1;
+      if (novo) {
+        guardar(item);
+        if (_db.updatedRows != 1) throw Exception('Falha ao gravar na fila');
+      }
+      _db.execute('COMMIT');
+      return novo;
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  Map<(String, bool), ({String metodo, String estado})> passaporte(
+    String conta,
+  ) => {
+    for (final linha in _db.select(
+      'SELECT point,provisional,method,state FROM passport WHERE account_id=?',
+      [conta],
+    ))
+      (linha['point'] as String, linha['provisional'] == 1): (
+        metodo: linha['method'] as String,
+        estado: linha['state'] as String,
+      ),
+  };
 
   /// Grava [item] como `pending`. Um id que já está na fila é ignorado.
   void guardar(ItemDaFila item) {
@@ -102,10 +173,21 @@ class BancoDaFila {
   /// Apaga os itens registrados antes de [limite], enviados ou não (seção
   /// 6). Devolve quantos saíram.
   int apagarAntigos(DateTime limite) {
-    _db.execute('DELETE FROM outbox WHERE recorded_at < ?', [
-      limite.millisecondsSinceEpoch,
-    ]);
-    return _db.updatedRows;
+    final args = [limite.millisecondsSinceEpoch];
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      _db.execute(
+        "UPDATE passport SET state='expired' WHERE state='pending' AND recorded_at < ?",
+        args,
+      );
+      _db.execute('DELETE FROM outbox WHERE recorded_at < ?', args);
+      final total = _db.updatedRows;
+      _db.execute('COMMIT');
+      return total;
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
   /// Quantos itens há no estado [estado] (`pending` ou `rejected`).

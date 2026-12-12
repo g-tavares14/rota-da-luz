@@ -95,6 +95,42 @@ void main() {
       );
     }
 
+    const dados = {'point': 'destino', 'method': 'gps', 'provisional': true};
+    test(
+      'passaporte sincroniza uma vez e separa conta e rota provisória',
+      () async {
+        expect(banco.carimbar('conta-a', dados, agora), isTrue);
+        expect(banco.carimbar('conta-a', dados, agora), isFalse);
+        expect(banco.passaporte('conta-b'), isEmpty);
+        expect(
+          banco.passaporte('conta-a')[('destino', true)]?.estado,
+          'pending',
+        );
+        await criarFila().aoVoltarOSinal();
+        expect(itensDo(pedidos.single).single['data'], dados);
+        expect(banco.passaporte('conta-a')[('destino', true)]?.estado, 'sent');
+        expect(banco.carimbar('conta-a', dados, agora), isFalse);
+        expect(banco.carimbar('conta-b', dados, agora), isTrue);
+        expect(
+          banco.carimbar('conta-a', {...dados, 'provisional': false}, agora),
+          isTrue,
+        );
+        expect(banco.contar(), 2);
+      },
+    );
+    test('recusa e expiração permitem uma nova captura', () {
+      banco.carimbar('conta-a', dados, agora);
+      final item = banco
+          .prontos(contaId: 'conta-a', agora: agora, limite: 1)
+          .single;
+      banco.recusar(item.id, 'invalid');
+      expect(banco.passaporte('conta-a').values.single.estado, 'rejected');
+      expect(banco.carimbar('conta-a', dados, agora), isTrue);
+      banco.apagarAntigos(agora.add(const Duration(days: 31)));
+      expect(banco.passaporte('conta-a').values.single.estado, 'expired');
+      expect(banco.carimbar('conta-a', dados, agora), isTrue);
+    });
+
     /// Guarda [n] itens sem mandar, como se o celular estivesse sem sinal.
     void guardarSemSinal(int n, TipoDeItem tipo) {
       for (var i = 0; i < n; i++) {
