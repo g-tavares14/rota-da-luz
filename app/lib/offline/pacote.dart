@@ -122,6 +122,21 @@ class Pacote {
             etapa.inicio == (i == 0 ? 0 : etapas[i - 1].fim),
       );
     }
+    final slugs = <String>{};
+    for (final ponto in lista('stamp_points')) {
+      final slug = ponto['slug'];
+      final raio = ponto['radius_m'];
+      _exigir(
+        slug is String &&
+            RegExp(r'^[a-z0-9]+(-[a-z0-9]+)*$').hasMatch(slug) &&
+            slugs.add(slug) &&
+            ponto['town'] is String &&
+            ponto['seal_label'] is String? &&
+            raio is int &&
+            raio >= 30 &&
+            raio <= 1000,
+      );
+    }
     locais = [
       for (final ponto in lista('stamp_points'))
         LocalDaRota(ponto, carimbo: true),

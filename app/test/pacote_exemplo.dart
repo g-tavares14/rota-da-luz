@@ -50,6 +50,9 @@ String pacote({bool mapa = false, int formato = 3}) => jsonEncode({
   'stamp_points': [
     {
       'name': 'Estação',
+      'slug': 'destino',
+      'town': 'Destino',
+      'radius_m': 100,
       'route_m': 111,
       'lat': 0,
       'lon': 0.001,
