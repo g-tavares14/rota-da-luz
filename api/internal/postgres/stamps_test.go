@@ -71,3 +71,53 @@ func TestStampBatch(t *testing.T) {
 		t.Fatal("fora do raio")
 	}
 }
+
+// As duas tentativas representam aparelhos distintos da mesma conta.
+func TestStampConcurrentAndLate(t *testing.T) {
+	pool := testPool(t)
+	in := testImport(false)
+	in.Manifest.Slug = route.MainSlug
+	mustImport(t, pool, in)
+	owner := openAccount(t, pool, "+5511999990001")
+	store := Stamps{Pool: pool}
+	now := time.Now().UTC().Truncate(time.Second)
+	item := func(point string, at time.Time) stamp.Item {
+		return stamp.Item{ID: uuid.NewV7().String(), Type: "stamp", RecordedAt: at, Data: stamp.Evidence{Point: point, Version: 1, Method: "gps", Distance: ptr(1.0), Accuracy: ptr(4.0), Provisional: ptr(false)}}
+	}
+	start := make(chan struct{})
+	statuses := make(chan string, 2)
+	for range 2 {
+		go func() {
+			<-start
+			results, err := store.Save(t.Context(), owner, []stamp.Item{item("alfa", now)})
+			if err != nil {
+				statuses <- err.Error()
+				return
+			}
+			statuses <- results[0].Status
+		}()
+	}
+	close(start)
+	counts := map[string]int{}
+	for range 2 {
+		counts[<-statuses]++
+	}
+	if counts["accepted"] != 1 || counts["duplicate"] != 1 {
+		t.Fatal(counts)
+	}
+	check := func(want bool) {
+		t.Helper()
+		var review bool
+		err := pool.QueryRow(t.Context(), "SELECT needs_review FROM stamps WHERE account_id=$1 AND recorded_at=$2", owner, now).Scan(&review)
+		if err != nil || review != want {
+			t.Fatalf("revisão após sincronização = %v, esperava %v, erro %v", review, want, err)
+		}
+	}
+	check(false)
+	// A passagem anterior chega por último e muda a avaliação do carimbo já salvo.
+	results, err := store.Save(t.Context(), owner, []stamp.Item{item("gama", now.Add(-time.Minute))})
+	if err != nil || results[0].Status != "accepted" {
+		t.Fatalf("lote atrasado %v, erro %v", results, err)
+	}
+	check(true)
+}
