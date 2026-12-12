@@ -73,3 +73,36 @@ Testar limites do raio e precisão, abertura dentro da região, retorno à
 mesma cidade, QR falso, código digitado pendente, troca de conta, reinício
 offline, repetição de lote, concorrência e chegada fora de ordem. Verificar
 que carimbos de teste não liberam certificado oficial.
+
+## Contrato da primeira entrega
+
+Os dois endereços protegidos, `POST /v1/outbox` e `POST /v1/stamps`, aceitam o
+mesmo envelope de [lote](../fila-de-saida/README.md) e usam o mesmo armazenamento.
+Nesta fase só há itens `stamp`. O app envia pelo primeiro endereço.
+
+```json
+{"items":[{"id":"019372a4-1f0e-7c3a-9b1d-2f6e8a4c5d10","type":"stamp","recorded_at":"2026-12-12T12:00:00Z","data":{"point":"guararema","version":1,"provisional":true,"method":"gps","distance_m":23.5,"accuracy_m":8}}]}
+```
+
+O ponto é o slug na Rota da Luz. Para QR, substituir as medidas por `qr`.
+O valor é `v1.1.rota-da-luz.<slug>.<ambiente>.<assinatura>`. O segundo campo
+identifica a chave 1. O ambiente é `test` ou `official`. Assinar os cinco
+primeiros campos separados por pontos em UTF-8 com Ed25519. Codificar a
+assinatura em base64url sem padding. Configurar a mesma chave pública de
+32 bytes em base64 padrão em `STAMP_PUBLIC_KEY` na API e por
+`--dart-define=STAMP_PUBLIC_KEY=...` no Flutter. Sem chave, a verificação
+fica indisponível. Nunca colocar a chave privada no aplicativo ou no servidor.
+Para digitação, usar `method: manual` e `code` com 6 a 12 dígitos.
+A validação de um pedido manual cabe à associação, mesmo após sincronizar.
+
+A API calcula o indicador de teste com os dados do banco e os do evento.
+Um evento de versão divergente também fica restrito a teste. Não misturar
+testes com registros oficiais na deduplicação ou na revisão. Os registros
+pertencem à conta e saem junto dela. Não armazenar coordenadas do peregrino.
+
+Para a revisão por sinais combinados, comparar cidades sucessivas em ordem
+de ocorrência. Usar como sinais a inversão da ordem, velocidade acima de
+12 km/h a pé ou 60 km/h de bicicleta e precisão pior que metade do raio.
+Somente a combinação de dois sinais aciona a revisão automática do conjunto.
+Esses limiares iniciais precisam de calibração no piloto. Um pedido manual
+fica pendente por definição. NFC adiado até confirmação de etiquetas.
