@@ -99,12 +99,8 @@ func (p *panelAPI) cookieName() string {
 }
 
 func (p *panelAPI) setCookie(w http.ResponseWriter, token string, maxAge int) {
-	if p.secure {
-		http.SetCookie(w, &http.Cookie{Name: p.cookieName(), Value: token, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
-		return
-	}
-	// O Vite local usa HTTP em desenvolvimento (especificação da sessão, seção 4.4).
-	http.SetCookie(w, &http.Cookie{Name: p.cookieName(), Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
+	// WithPanel exige HTTPS em produção e fora do computador local.
+	http.SetCookie(w, &http.Cookie{Name: p.cookieName(), Value: token, Path: "/", MaxAge: maxAge, HttpOnly: true, Secure: p.secure, SameSite: http.SameSiteStrictMode})
 }
 
 func (p *panelAPI) login(w http.ResponseWriter, r *http.Request) {
