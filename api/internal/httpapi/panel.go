@@ -35,10 +35,15 @@ func WithPanel(store postgres.Panel, codes Codes, hasher verification.Hasher, or
 	if err != nil || u.Hostname() == "" || u.Scheme+"://"+u.Host != origin || u.Scheme != "https" && (production || u.Scheme != "http") {
 		return nil, errors.New("PANEL_ORIGIN inválida")
 	}
+	if u.Scheme == "http" && u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1" && u.Hostname() != "::1" {
+		return nil, errors.New("use HTTPS fora do computador local")
+	}
+	production = production || u.Scheme == "https"
 	return func(o *routerOptions) { o.panel = &panelAPI{store, codes, hasher, origin, production, log} }, nil
 }
 
 func (p *panelAPI) register(m *http.ServeMux, fast *concurrencyLimiter) {
+	p.dataRoutes(m, fast)
 	// Limita a memória usada em paralelo pelo Argon2id.
 	login := newLimiter(4, p.log)
 	m.HandleFunc("POST /v1/panel/login", p.originCheck(login.wrap(p.login)))
@@ -68,7 +73,7 @@ type protectedPanel func(http.ResponseWriter, *http.Request, postgres.PanelUser)
 
 func (p *panelAPI) protect(next protectedPanel) http.HandlerFunc {
 	return p.originCheck(func(w http.ResponseWriter, r *http.Request) {
-		cookie, err := r.Cookie(p.cookie("").Name)
+		cookie, err := r.Cookie(p.cookieName())
 		if err != nil || !session.ValidPanelToken(cookie.Value) {
 			writeUnauthorized(w, p.log)
 			return
@@ -86,16 +91,20 @@ func (p *panelAPI) protect(next protectedPanel) http.HandlerFunc {
 	})
 }
 
-func (p *panelAPI) cookie(token string) *http.Cookie {
-	name := "rdl_session"
+func (p *panelAPI) cookieName() string {
 	if p.secure {
-		name = "__Host-rdl_session"
+		return "__Host-rdl_session"
 	}
-	cookie := &http.Cookie{Name: name, Value: token, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode}
-	if !p.secure {
-		cookie.Secure = false
+	return "rdl_session"
+}
+
+func (p *panelAPI) setCookie(w http.ResponseWriter, token string, maxAge int) {
+	if p.secure {
+		http.SetCookie(w, &http.Cookie{Name: p.cookieName(), Value: token, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
+		return
 	}
-	return cookie
+	// O Vite local usa HTTP em desenvolvimento (especificação da sessão, seção 4.4).
+	http.SetCookie(w, &http.Cookie{Name: p.cookieName(), Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
 }
 
 func (p *panelAPI) login(w http.ResponseWriter, r *http.Request) {
@@ -151,7 +160,7 @@ func (p *panelAPI) confirm(w http.ResponseWriter, r *http.Request) {
 		writeConfirmCodeError(w, r, p.log, err)
 		return
 	}
-	http.SetCookie(w, p.cookie(token))
+	p.setCookie(w, token, 0)
 	p.user(w, user)
 }
 
@@ -160,13 +169,11 @@ func (p *panelAPI) user(w http.ResponseWriter, user postgres.PanelUser) {
 }
 
 func (p *panelAPI) logout(w http.ResponseWriter, r *http.Request, _ postgres.PanelUser) {
-	expired := p.cookie("")
-	cookie, _ := r.Cookie(expired.Name)
+	cookie, _ := r.Cookie(p.cookieName())
 	if err := p.store.Logout(r.Context(), cookie.Value); err != nil {
 		writeInternalError(w, r, p.log, "falha ao encerrar sessão", err)
 		return
 	}
-	expired.MaxAge = -1
-	http.SetCookie(w, expired)
+	p.setCookie(w, "", -1)
 	w.WriteHeader(http.StatusNoContent)
 }

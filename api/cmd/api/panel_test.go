@@ -53,7 +53,7 @@ func TestPanelSignIn(t *testing.T) {
 	}
 	router := httpapi.NewRouter(db, codes, nil, nil, nil, log, opt)
 	var cookie *http.Cookie
-	call := func(path, body, site string, status int) *http.Response {
+	call := func(path, body, site string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		method := "POST"
 		if body == "" {
@@ -73,7 +73,7 @@ func TestPanelSignIn(t *testing.T) {
 		if status == 403 && !strings.Contains(w.Body.String(), "forbidden_origin") {
 			t.Fatal(w.Body.String())
 		}
-		return w.Result()
+		return w
 	}
 	const login = `{"email":"Equipe@example.org","password":"uma frase de teste"}`
 	call("panel/me", "", origin, 401)
@@ -93,12 +93,17 @@ func TestPanelSignIn(t *testing.T) {
 	}
 	call("panel/login/confirmation", strings.Replace(confirm, sender.code, wrong, 1), origin, 422)
 	res := call("panel/login/confirmation", confirm, origin, 200)
-	cookie = res.Cookies()[0]
+	response := res.Result()
+	defer response.Body.Close()
+	cookie = response.Cookies()[0]
 	if cookie.Name != "__Host-rdl_session" || !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" || cookie.Domain != "" || cookie.MaxAge != 0 {
 		t.Fatal("atributos do cookie")
 	}
 	call("panel/login/confirmation", confirm, origin, 410)
 	call("panel/me", "", origin, 200)
+	for _, path := range []string{"overview", "points", "reviews", "pilgrims?q=ana"} {
+		call("panel/"+path, "", origin, 200)
+	}
 	call("panel/logout", "{}", "", 403)
 	call("panel/logout", "{}", origin, 204)
 	call("panel/me", "", origin, 401)

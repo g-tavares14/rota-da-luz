@@ -19,6 +19,12 @@ linters:
       - common-false-positives
       - std-error-handling
     rules:
+      # Apenas o cookie de desenvolvimento em HTTP local (sessão §4.4).
+      # O ramo HTTPS acima continua sob G124 e é conferido por TestPanelSignIn.
+      - path: internal/httpapi/panel.go
+        linters: [gosec]
+        text: "G124:"
+        source: 'HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge'
       # Nos testes, segurança e erros ignorados de propósito não importam.
       - path: _test\.go
         linters:
