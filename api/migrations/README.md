@@ -24,3 +24,6 @@ Nunca edite uma migração que já foi para a `main`: crie outra.
 | `00008_add_scale_indexes.sql`                  | índices do orçamento de SMS e da limpeza de sessões |
 | `00009_create_route.sql`                       | PostGIS e a rota: linha, etapas, carimbos e apoios  |
 | `00010_create_stamps.sql`                      | Carimbos por conta e ponto, com revisão manual |
+| `00011_panel.sql` | Equipe, sessões do painel e histórico de entrada |
+| `00012_stamp_reviews.sql` | Decisões de revisão de carimbos |
+| `00013_incidents.sql` | Ocorrências de SOS e última posição |
