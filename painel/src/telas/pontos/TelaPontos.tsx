@@ -4,6 +4,7 @@ import { FaixaSos } from "../../componentes/FaixaSos";
 import { Icone } from "../../componentes/Icone";
 import { Selo } from "../../componentes/Selo";
 import { areasSugeridas, pontos } from "../../dados/pontos";
+import comum from "../Previa.module.css";
 import estilos from "./TelaPontos.module.css";
 
 /** Raio do círculo no desenho (px) para cada metro de área. */
@@ -36,7 +37,7 @@ export function TelaPontos() {
         resumo={`${pontos.length} painéis com QR e NFC. O carimbo automático vale para quem passa dentro da área em volta de cada painel.`}
       />
 
-      <div className={estilos.colunas}>
+      <div className={comum.colunas}>
         <section
           aria-label="Lista de pontos de carimbo"
           className={estilos.lista}
@@ -112,7 +113,7 @@ export function TelaPontos() {
             width="100%"
             role="img"
             aria-label={`Área do carimbo automático: círculo de ${area} m em volta do painel, que fica na rota.`}
-            className={estilos.desenho}
+            className={comum.mapa}
           >
             <rect width="320" height="200" rx="12" fill="#F4F2EC" />
             <path
@@ -204,7 +205,7 @@ export function TelaPontos() {
               <Selo tom={ponto.qr.tom}>{ponto.qr.texto}</Selo>
             </div>
             <p className={estilos.texto}>{ponto.qr.detalhe}</p>
-            <div className={estilos.botoes}>
+            <div className={comum.opcoes}>
               <button type="button" className={`botao ${estilos.botaoMenor}`}>
                 <Icone nome="qr" tamanho={20} />
                 Gerar novo QR

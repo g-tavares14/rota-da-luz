@@ -1,26 +1,3 @@
-.abas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.aba {
-  height: 46px;
-  border: var(--borda);
-  border-radius: 23px;
-  background: var(--branco);
-  padding: 0 18px;
-  font-size: 16px;
-  font-weight: 800;
-}
-.aba:hover {
-  background: var(--papel);
-}
-.aba[aria-selected="true"] {
-  background: var(--tinta);
-  color: var(--branco);
-}
-
 .aviso {
   margin: 0;
   border: var(--borda);
@@ -39,13 +16,6 @@
   padding: 24px 22px;
   font-size: 17px;
   font-weight: 700;
-}
-
-.colunas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: flex-start;
 }
 
 /* Lista de casos */
@@ -111,13 +81,8 @@
 
 /* Detalhe do caso */
 .detalhe {
-  composes: cartao from global;
-  flex: 3 1 520px;
-  min-width: 0;
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  composes: painel from "../Previa.module.css";
+  --largura-painel: 520px;
 }
 
 .topo {
@@ -236,29 +201,6 @@
   border-radius: 12px;
 }
 
-.tabela {
-  width: 100%;
-  min-width: 540px;
-  border-collapse: collapse;
-  font-size: 16px;
-  text-align: left;
-}
-.tabela thead tr {
-  background: var(--papel);
-}
-.tabela th {
-  padding: 10px 14px;
-  border-bottom: var(--borda);
-  font-size: 15px;
-  font-weight: 800;
-}
-.tabela td {
-  padding: 10px 14px;
-}
-.tabela tbody tr + tr td {
-  border-top: 2px solid var(--cinza-menu);
-}
-
 .nomeDoSinal {
   font-weight: 700;
 }
@@ -315,12 +257,6 @@
   gap: 10px;
 }
 
-.botoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .grande {
   min-height: 52px;
   padding: 0 18px;
@@ -340,37 +276,9 @@
   color: var(--vermelho-sos);
 }
 
-.motivo {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.motivo label {
-  font-size: 16px;
-  font-weight: 800;
-}
-.motivo textarea {
-  width: 100%;
-  border: var(--borda);
-  border-radius: 12px;
-  padding: 10px 12px;
-  background: var(--branco);
-  font-size: 16px;
-  line-height: 1.4;
-  font-weight: 600;
-  resize: vertical;
-}
 .motivo textarea[aria-invalid="true"] {
   border-color: var(--vermelho-sos);
   border-width: 3px;
-}
-
-.apoio {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.4;
-  font-weight: 600;
-  color: var(--grafite);
 }
 
 .principio {
@@ -383,4 +291,21 @@
   font-size: 15px;
   line-height: 1.4;
   font-weight: 700;
+}
+
+.aba {
+  composes: escolha from "../Previa.module.css";
+  padding: 0 18px;
+  --altura-opcao: 46px;
+  --raio-opcao: 23px;
+}
+
+.tabela {
+  composes: tabela from "../Previa.module.css";
+  --largura-tabela: 540px;
+  --espaco-cabecalho: 10px 14px;
+}
+
+.motivo {
+  composes: campo from "../Previa.module.css";
 }

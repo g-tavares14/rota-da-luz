@@ -1,62 +1,10 @@
-.colunas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: flex-start;
-}
-
 .formulario {
-  composes: cartao from global;
-  flex: 3 1 460px;
-  min-width: 0;
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  composes: painel from "../Previa.module.css";
 }
 .formulario h2 {
   margin: 0;
   font-size: 22px;
   font-weight: 800;
-}
-
-.grupo {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.grupo legend {
-  padding: 0;
-  margin-bottom: 8px;
-  font-size: 16px;
-  font-weight: 800;
-}
-
-.opcoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.tipo {
-  height: 44px;
-  border: var(--borda);
-  border-radius: 22px;
-  background: var(--branco);
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 16px;
-  font-weight: 800;
-}
-.tipo:hover {
-  background: var(--papel);
-}
-.tipo[aria-pressed="true"] {
-  background: var(--tinta);
-  color: var(--branco);
 }
 
 .etapa {
@@ -93,16 +41,6 @@
   color: var(--grafite);
 }
 
-.campo {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.campo label {
-  font-size: 16px;
-  font-weight: 800;
-}
-
 .titulo {
   height: 52px;
   border: var(--borda);
@@ -125,25 +63,6 @@
   color: var(--grafite);
 }
 
-.mensagem {
-  width: 100%;
-  border: var(--borda);
-  border-radius: 12px;
-  padding: 12px 14px;
-  background: var(--branco);
-  font-size: 17px;
-  line-height: 1.4;
-  font-weight: 600;
-  resize: vertical;
-}
-
-.apoio {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.4;
-  font-weight: 600;
-  color: var(--grafite);
-}
 .apoio:empty {
   display: none;
 }
@@ -205,12 +124,6 @@
   font-weight: 800;
 }
 
-.acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .grande {
   min-height: 52px;
   padding: 0 20px;
@@ -222,26 +135,6 @@
 }
 
 /* Lateral */
-.lateral {
-  flex: 2 1 320px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.cartao {
-  composes: cartao from global;
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.cartao h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-}
 
 .fundoDaPrevia {
   border-radius: 14px;
@@ -338,4 +231,26 @@
 .rodape {
   border-top: 2px solid var(--cinza-menu);
   padding-top: 12px;
+}
+
+.acoes {
+  composes: acoes from "../Previa.module.css";
+}
+
+.tipo {
+  composes: escolha from "../Previa.module.css";
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.apoio {
+  composes: apoio from "../Previa.module.css";
+}
+
+.mensagem {
+  composes: anotacao from "../Previa.module.css";
+  --espaco-texto: 12px 14px;
+  --tamanho-texto: 17px;
 }

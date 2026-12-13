@@ -12,6 +12,7 @@ import {
 } from "../../dados/avisos";
 import { etapas } from "../../dados/visaoGeral";
 import { descreverEtapas, etapasNoResumo } from "./etapas";
+import comum from "../Previa.module.css";
 import estilos from "./TelaAvisos.module.css";
 
 const numerosDasEtapas = etapas.map((e) => e.numero);
@@ -78,7 +79,7 @@ export function TelaAvisos() {
         resumo="Chegam no app quando há sinal e ficam salvos no celular. SMS só para o que é urgente."
       />
 
-      <div className={estilos.colunas}>
+      <div className={comum.colunas}>
         <form
           aria-labelledby="novo-titulo"
           className={estilos.formulario}
@@ -87,9 +88,9 @@ export function TelaAvisos() {
         >
           <h2 id="novo-titulo">Novo aviso</h2>
 
-          <fieldset className={estilos.grupo}>
+          <fieldset className={comum.grupo}>
             <legend>Tipo</legend>
-            <div className={estilos.opcoes}>
+            <div className={comum.opcoes}>
               {tiposDeAviso.map((t) => (
                 <button
                   key={t.id}
@@ -105,9 +106,9 @@ export function TelaAvisos() {
             </div>
           </fieldset>
 
-          <fieldset className={estilos.grupo}>
+          <fieldset className={comum.grupo}>
             <legend>Para quem está nas etapas</legend>
-            <div className={estilos.opcoes}>
+            <div className={comum.opcoes}>
               {numerosDasEtapas.map((n) => (
                 <label key={n} className={estilos.etapa}>
                   <input
@@ -136,7 +137,7 @@ export function TelaAvisos() {
             </p>
           </fieldset>
 
-          <div className={estilos.campo}>
+          <div className={comum.campo}>
             <label htmlFor="titulo">Título</label>
             <input
               id="titulo"
@@ -146,7 +147,7 @@ export function TelaAvisos() {
             />
           </div>
 
-          <div className={estilos.campo}>
+          <div className={comum.campo}>
             <div className={estilos.rotuloComContador}>
               <label htmlFor="mensagem">Mensagem</label>
               <span aria-live="polite">
@@ -167,7 +168,7 @@ export function TelaAvisos() {
             </span>
           </div>
 
-          <div className={`${estilos.campo} ${estilos.validade}`}>
+          <div className={`${comum.campo} ${estilos.validade}`}>
             <label htmlFor="validade">Vale até</label>
             <select
               id="validade"
@@ -228,8 +229,8 @@ export function TelaAvisos() {
           </p>
         </form>
 
-        <div className={estilos.lateral}>
-          <section aria-labelledby="previa-titulo" className={estilos.cartao}>
+        <div className={comum.lateral}>
+          <section aria-labelledby="previa-titulo" className={comum.cartao}>
             <h2 id="previa-titulo">Como aparece no app</h2>
             <div className={estilos.fundoDaPrevia}>
               <div className={estilos.previa}>
@@ -247,7 +248,7 @@ export function TelaAvisos() {
             </div>
           </section>
 
-          <section aria-labelledby="ativos-titulo" className={estilos.cartao}>
+          <section aria-labelledby="ativos-titulo" className={comum.cartao}>
             <h2 id="ativos-titulo">Ativos agora · {ativos.length}</h2>
             <ul className={estilos.ativos}>
               {ativos.map((a) => (

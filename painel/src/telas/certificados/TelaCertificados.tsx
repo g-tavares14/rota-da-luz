@@ -9,6 +9,7 @@ import {
   type Caso,
   type ResultadoDoSinal,
 } from "../../dados/certificados";
+import comum from "../Previa.module.css";
 import estilos from "./TelaCertificados.module.css";
 
 type Aba = "revisar" | "liberados" | "recusados";
@@ -137,7 +138,7 @@ export function TelaCertificados() {
       <div
         role="tablist"
         aria-label="Situação dos certificados"
-        className={estilos.abas}
+        className={comum.opcoes}
       >
         {abas.map((a) => (
           <button
@@ -183,7 +184,7 @@ export function TelaCertificados() {
           id="painel-revisar"
           role="tabpanel"
           aria-labelledby="aba-revisar"
-          className={estilos.colunas}
+          className={comum.colunas}
         >
           <ul aria-label="Casos para revisar" className={estilos.casos}>
             {casos.map((c) => (
@@ -253,7 +254,7 @@ export function TelaCertificados() {
             </div>
 
             <div className={estilos.decisao}>
-              <div className={estilos.botoes}>
+              <div className={comum.acoes}>
                 <button
                   type="button"
                   className={`botao botao-primario ${estilos.grande}`}
@@ -285,6 +286,7 @@ export function TelaCertificados() {
                 <div className={estilos.motivo}>
                   <label htmlFor="motivo">Motivo da recusa</label>
                   <textarea
+                    className={comum.anotacao}
                     id="motivo"
                     rows={3}
                     value={motivo}
@@ -295,12 +297,12 @@ export function TelaCertificados() {
                       setErroMotivo(false);
                     }}
                   />
-                  <span id="motivo-dica" className={estilos.apoio}>
+                  <span id="motivo-dica" className={comum.apoio}>
                     {erroMotivo
                       ? "Escreva o motivo antes de recusar."
                       : "Vai para o peregrino, que pode responder e pedir nova revisão."}
                   </span>
-                  <div className={estilos.botoes}>
+                  <div className={comum.acoes}>
                     <button
                       type="button"
                       className={`botao ${estilos.recusar}`}
@@ -322,7 +324,7 @@ export function TelaCertificados() {
                   </div>
                 </div>
               ) : (
-                <p className={estilos.apoio}>
+                <p className={comum.apoio}>
                   Recusar pede um motivo, que vai para o peregrino. Ele pode
                   responder e pedir nova revisão.
                 </p>
