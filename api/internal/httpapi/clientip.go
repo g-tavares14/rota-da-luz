@@ -12,6 +12,7 @@ import (
 type Option func(*routerOptions)
 
 type routerOptions struct {
+	sos             *sosAPI
 	panel           *panelAPI
 	stamps          *stampEndpoint
 	trustedProxies  []netip.Prefix

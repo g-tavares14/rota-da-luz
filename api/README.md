@@ -550,3 +550,49 @@ de SMS real.
   `POST /reviews/{id}` recebe `decision` (`approved` ou `rejected`) e `reason`.
   O banco preserva a primeira decisão, o autor, a data e o motivo. A revisão
   de um carimbo não emite um certificado e não torna oficial um teste.
+
+## SOS do peregrino
+
+As três rotas de [SOS](../docs/sos/README.md) exigem o token do app, mesmo
+que o cadastro ainda esteja incompleto. Sem sessão, o app deve oferecer os
+canais do aparelho. O pedido de ajuda não passa pela fila de carimbos.
+
+- `POST /v1/sos` cria um alerta com `id` UUID v7 e `recorded_at` em UTC.
+  A resposta traz `id`, `received_at`, `status` e `contact_status`. Reusar
+  o mesmo identificador após perder a resposta devolve o estado atual
+  (200) sem repetir o aviso ao contato. A primeira gravação retorna 201.
+- `GET /v1/sos/{id}` consulta o estado da própria ocorrência.
+- `PUT /v1/sos/{id}/position` recebe o objeto abaixo. No POST, os mesmos
+  campos são opcionais. Substitua a data pela hora real da leitura.
+
+```json
+{
+  "battery_pct": 38,
+  "position": {
+    "lat": -23.3861,
+    "lon": -45.6625,
+    "accuracy_m": 12,
+    "recorded_at": "2026-12-13T12:00:00Z"
+  }
+}
+```
+
+O POST descarta medidas inválidas sem perder o alerta. O PUT exige uma
+posição válida de até cinco minutos (422 se inválida). Uma atualização
+aceita ou repetida retorna 204. Só a leitura mais nova altera a posição.
+Uma ocorrência encerrada retorna 409 na atualização. Identificadores de
+outra conta retornam 404. A rotina horária limpa as medidas após 24 horas
+do encerramento e remove o registro após 30 dias.
+
+Com `SMS_PROVIDER=mailpit` em desenvolvimento, uma cópia do aviso vai para
+o Mailpit local e o estado fica `simulated`. Use apenas dados fictícios.
+O simulador de console fica desativado para SOS para não expor localização
+nos logs. Sem provedor ou em caso de falha, o estado é `failed`. Sem contato
+cadastrado, é `no_contact`. Uma tentativa ainda em curso aparece como
+`pending`. O registro da ocorrência não confirma atendimento nem entrega
+de SMS. O provedor real, a tela do app e o atendimento no painel continuam
+pendentes.
+
+Para reproduzir o fluxo da API, configure `TEST_DATABASE_URL` em um banco
+de teste com PostGIS e rode `go test ./cmd/api -run '^TestSOSLocal$' -count=1`.
+O teste abre um servidor HTTP local e simula o código e o aviso em memória.
