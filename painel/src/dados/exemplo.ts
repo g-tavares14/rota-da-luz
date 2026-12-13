@@ -37,4 +37,6 @@ export const rota = {
     "Roseira",
     "Aparecida",
   ],
-};
+} as const;
+
+export type Cidade = (typeof rota.cidades)[number];

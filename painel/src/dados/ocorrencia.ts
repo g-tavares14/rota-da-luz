@@ -1,14 +1,16 @@
 /** Ocorrência SOS de exemplo (a mesma do canvas de design). */
 
+import { plantonista, sosAtivo } from "./exemplo";
+
 export const ocorrencia = {
-  peregrina: "Ana Paula Ribeiro",
-  primeiroNome: "Ana",
+  peregrina: sosAtivo.peregrina,
+  primeiroNome: sosAtivo.primeiroNome,
   iniciais: "AR",
-  haQuantoTempo: "há 8 min",
-  apertouAs: "14:32",
-  onde: "Etapa 4, km 14,6",
+  haQuantoTempo: sosAtivo.haQuantoTempo,
+  apertouAs: sosAtivo.hora,
+  onde: sosAtivo.onde,
   trecho: "Paraibuna → Redenção da Serra",
-  responsavel: { nome: "Carla Mendes", desde: "14:35" },
+  responsavel: { nome: plantonista.nome, desde: "14:35" },
   celular: { exibido: "(12) 99123-4567", tel: "+5512991234567" },
   documentoMascarado: "•••.456.789-••",
   modo: "A pé",
@@ -40,13 +42,13 @@ export const ocorrencia = {
   ],
   linhaDoTempo: [
     {
-      hora: "14:32",
+      hora: sosAtivo.hora,
       titulo: "Ana segurou o SOS por 3 s",
       detalhe: "No app, sem internet",
       tipo: "sos" as const,
     },
     {
-      hora: "14:32",
+      hora: sosAtivo.hora,
       titulo: "SMS com a posição foi para o Marcos e para a associação",
       detalhe: "Chegou aqui às 14:33",
     },
