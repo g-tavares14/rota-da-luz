@@ -38,6 +38,20 @@ class ClienteDaSessao {
     mensagem: 'Entre de novo para continuar.',
   );
 
+  /// SOS não espera renovação nem repete uma operação com outra conta.
+  Future<Json> sos(String conta, {String? id, Json? corpo}) {
+    final atual = _sessao.credenciais;
+    if (atual == null ||
+        atual.contaId != conta ||
+        !atual.acessoVenceEm.isAfter(_agora())) {
+      throw semSessao;
+    }
+    final token = atual.tokenDeAcesso;
+    if (id == null) return _api.post('/v1/sos', corpo: corpo!, token: token);
+    if (corpo == null) return _api.get('/v1/sos/$id', token: token);
+    return _api.put('/v1/sos/$id/position', corpo: corpo, token: token);
+  }
+
   Future<Json> get(String caminho) =>
       _comToken((token) => _api.get(caminho, token: token));
 
