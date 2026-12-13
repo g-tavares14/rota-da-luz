@@ -110,6 +110,46 @@ class _MapaOfflineState extends State<MapaOffline> {
     super.dispose();
   }
 
+  // O pacote tem a chave do mapa (ETag). Dentro da mesma versão,
+  // reutilize o traçado e todos os pontos até a paleta mudar. A posição
+  // fica por cima, numa camada própria, sem recriar os marcadores fixos.
+  late List<Widget> _camadasDaRota;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cores = PaletaRota.of(context);
+    final noite = Theme.of(context).brightness == Brightness.dark;
+    _camadasDaRota = [
+      PolylineLayer(
+        polylines: [
+          Polyline(
+            points: _linha,
+            strokeWidth: 5,
+            color: noite ? cores.destaque : cores.link,
+            borderStrokeWidth: 2,
+            borderColor: cores.fundo,
+          ),
+        ],
+      ),
+      MarkerLayer(
+        markers: [
+          for (final local in _pacote.locais)
+            Marker(
+              point: _coordenada(local.ponto),
+              child: Tooltip(
+                message: local.nome,
+                child: Icon(
+                  local.carimbo ? Icons.approval : Icons.place,
+                  color: cores.texto,
+                ),
+              ),
+            ),
+        ],
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final cores = PaletaRota.of(context);
@@ -143,31 +183,10 @@ class _MapaOfflineState extends State<MapaOffline> {
                   tileProviders: TileProviders({'rota': tiles}),
                   fileCacheTtl: Duration.zero,
                 ),
-              PolylineLayer(
-                polylines: [
-                  Polyline(
-                    points: _linha,
-                    strokeWidth: 5,
-                    color: noite ? cores.destaque : cores.link,
-                    borderStrokeWidth: 2,
-                    borderColor: cores.fundo,
-                  ),
-                ],
-              ),
-              MarkerLayer(
-                markers: [
-                  for (final local in _pacote.locais)
-                    Marker(
-                      point: _coordenada(local.ponto),
-                      child: Tooltip(
-                        message: local.nome,
-                        child: Icon(
-                          local.carimbo ? Icons.approval : Icons.place,
-                          color: cores.texto,
-                        ),
-                      ),
-                    ),
-                  if (gps != null)
+              ..._camadasDaRota,
+              if (gps != null)
+                MarkerLayer(
+                  markers: [
                     Marker(
                       point: centro,
                       width: 24,
@@ -180,8 +199,8 @@ class _MapaOfflineState extends State<MapaOffline> {
                         ),
                       ),
                     ),
-                ],
-              ),
+                  ],
+                ),
             ],
           ),
         ),
