@@ -2,6 +2,7 @@ import { plantonista, contagensDoMenu } from "../dados/exemplo";
 import { Route, Routes } from "react-router";
 import { CascaDoPainel } from "../componentes/CascaDoPainel";
 import { Rotas } from "../navegacao";
+import { rotasDoPainel } from "../rotasDoPainel";
 import { EmBreve } from "../telas/EmBreve";
 import { TelaAvisos } from "../telas/avisos/TelaAvisos";
 import { TelaCertificados } from "../telas/certificados/TelaCertificados";
@@ -10,6 +11,15 @@ import { TelaOcorrencia } from "../telas/ocorrencia/TelaOcorrencia";
 import { TelaPeregrinos } from "../telas/peregrinos/TelaPeregrinos";
 import { TelaPontos } from "../telas/pontos/TelaPontos";
 import { TelaVisaoGeral } from "../telas/visao-geral/TelaVisaoGeral";
+
+const paginas = rotasDoPainel({
+  [Rotas.visaoGeral]: <TelaVisaoGeral />,
+  [Rotas.pontos]: <TelaPontos />,
+  [Rotas.peregrinos]: <TelaPeregrinos />,
+  [Rotas.certificados]: <TelaCertificados />,
+  [Rotas.avisos]: <TelaAvisos />,
+  [Rotas.ocorrencia]: <TelaOcorrencia />,
+});
 
 /** Prévias dos protótipos, só para os testes de layout. */
 export function App() {
@@ -24,12 +34,7 @@ export function App() {
           />
         }
       >
-        <Route path={Rotas.visaoGeral} element={<TelaVisaoGeral />} />
-        <Route path={Rotas.ocorrencia} element={<TelaOcorrencia />} />
-        <Route path={Rotas.peregrinos} element={<TelaPeregrinos />} />
-        <Route path={Rotas.certificados} element={<TelaCertificados />} />
-        <Route path={Rotas.avisos} element={<TelaAvisos />} />
-        <Route path={Rotas.pontos} element={<TelaPontos />} />
+        {paginas}
         <Route path="*" element={<EmBreve titulo="Página não encontrada" />} />
       </Route>
     </Routes>

@@ -4,8 +4,28 @@ import { expirou, mensagem, pedir, type Usuario } from "./api";
 import { CascaDoPainel } from "./componentes/CascaDoPainel";
 import { CabecalhoDaPagina } from "./componentes/CabecalhoDaPagina";
 import { Rotas } from "./navegacao";
+import { rotasDoPainel } from "./rotasDoPainel";
 import { TelaEntrar } from "./telas/entrar/TelaEntrar";
 import { Resumo, Pontos, Peregrinos, Revisoes } from "./telas/Equipe";
+
+const paginas = rotasDoPainel({
+  [Rotas.visaoGeral]: <Resumo />,
+  [Rotas.pontos]: <Pontos />,
+  [Rotas.peregrinos]: <Peregrinos />,
+  [Rotas.certificados]: <Revisoes />,
+  [Rotas.avisos]: (
+    <CabecalhoDaPagina
+      titulo="Avisos"
+      resumo="Publicação de avisos ainda indisponível."
+    />
+  ),
+  [Rotas.ocorrencia]: (
+    <CabecalhoDaPagina
+      titulo="Ocorrências"
+      resumo="Monitoramento de SOS ainda indisponível."
+    />
+  ),
+});
 
 export function App() {
   const [usuario, definir] = useState<Usuario | null>();
@@ -81,28 +101,7 @@ export function App() {
         <Route
           element={<CascaDoPainel plantonista={plantonista} sair={sair} />}
         >
-          <Route path={Rotas.visaoGeral} element={<Resumo />} />
-          <Route path={Rotas.pontos} element={<Pontos />} />
-          <Route path={Rotas.peregrinos} element={<Peregrinos />} />
-          <Route path={Rotas.certificados} element={<Revisoes />} />
-          <Route
-            path={Rotas.avisos}
-            element={
-              <CabecalhoDaPagina
-                titulo="Avisos"
-                resumo="Publicação de avisos ainda indisponível."
-              />
-            }
-          />
-          <Route
-            path={Rotas.ocorrencia}
-            element={
-              <CabecalhoDaPagina
-                titulo="Ocorrências"
-                resumo="Monitoramento de SOS ainda indisponível."
-              />
-            }
-          />
+          {paginas}
           <Route
             path="*"
             element={<Navigate to={Rotas.visaoGeral} replace />}
