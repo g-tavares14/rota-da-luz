@@ -81,8 +81,11 @@ class _BotaoDeNumero extends StatelessWidget {
     final fundo = preenchido ? p.texto : p.superficie;
     final cor = preenchido ? p.fundo : p.texto;
 
+    Future<void> abrirTelefone() => ligarPara(context, servico);
+
     return Semantics(
       button: true,
+      onTap: abrirTelefone,
       label: 'Ligar ${servico.numero}, ${servico.nome}',
       excludeSemantics: true,
       child: Material(
@@ -94,7 +97,7 @@ class _BotaoDeNumero extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => ligarPara(context, servico),
+          onTap: abrirTelefone,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 72),
             child: Padding(
