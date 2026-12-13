@@ -60,11 +60,11 @@ func (r *Verifications) Create(
 		// created_at é o mesmo relógio que o histórico usou, lido depois
 		// da trava.
 		return tx.QueryRow(ctx, `
-			INSERT INTO verifications (id, channel, destination, limit_key, purpose, code_hash, status, ip, created_at, expires_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8::inet, $9::timestamptz, $9::timestamptz + make_interval(secs => $10))
+			INSERT INTO verifications (id, channel, destination, limit_key, purpose, code_hash, status, ip, created_at, expires_at,panel_user_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8::inet, $9::timestamptz, $9::timestamptz + make_interval(secs => $10),$11)
 			RETURNING created_at, expires_at`,
 			v.ID, v.Channel, v.Destination, limitKey, v.Purpose, v.CodeHash,
-			verification.StatusSending, v.IP.String(), history.Now, validity.Seconds(),
+			verification.StatusSending, v.IP.String(), history.Now, validity.Seconds(), v.PanelUserID,
 		).Scan(&v.CreatedAt, &v.ExpiresAt)
 	})
 	if err != nil {

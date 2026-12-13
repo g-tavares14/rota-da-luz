@@ -46,12 +46,12 @@ describe("tela de entrar", () => {
     expect(screen.getByText("Aparecida")).toBeInTheDocument();
   });
 
-  it("por enquanto, Entrar leva direto para a visão geral", async () => {
+  it("exige credenciais antes de enviar o pedido", async () => {
     const { usuario } = abrirEm("/entrar");
     await usuario.click(screen.getByRole("button", { name: "Entrar" }));
-    expect(screen.getByRole("link", { name: "Visão geral" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(screen.getByLabelText("E-mail")).toBeRequired();
+    expect(
+      screen.queryByRole("link", { name: "Visão geral" }),
+    ).not.toBeInTheDocument();
   });
 });

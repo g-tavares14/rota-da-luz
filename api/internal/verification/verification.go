@@ -53,6 +53,7 @@ const (
 
 // Verification é um código pedido para um destino.
 type Verification struct {
+	PanelUserID *uuid.UUID
 	ID          uuid.UUID
 	Channel     Channel
 	Destination string // E.164 ou e-mail em minúsculas
@@ -68,6 +69,7 @@ type Verification struct {
 
 // Request é o pedido de um código, como chega da rota HTTP.
 type Request struct {
+	PanelUserID *uuid.UUID
 	Channel     Channel
 	Destination string // como a pessoa digitou
 	Purpose     Purpose

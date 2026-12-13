@@ -10,8 +10,7 @@ cadastro do peregrino (`PUT /v1/me/profile`), o pacote offline da rota
 [sessão](../docs/sessao/README.md),
 [cadastro](../docs/cadastro/README.md),
 [pacote offline](../docs/pacote-offline/README.md),
-[mapa offline](../docs/mapa-offline/README.md)). O login do painel entra nas próximas
-entregas.
+[mapa offline](../docs/mapa-offline/README.md)). O painel usa uma sessão separada por cookie.
 
 Usa só a biblioteca padrão para HTTP (`net/http`), `pgx` v5 para o banco,
 [goose](https://github.com/pressly/goose) para as migrações,
@@ -512,3 +511,42 @@ itens de carimbo por pedido (256 KiB). Ver [contrato e assinatura do QR](../docs
 Defina `STAMP_PUBLIC_KEY` com a chave pública Ed25519 da associação em base64.
 Sem chave, os carimbos GPS e a digitação continuam disponíveis. Os pedidos
 manuais aguardam revisão mesmo depois de aceitos pela fila.
+
+## Equipe da associação
+
+Inicie a API uma vez para aplicar as migrações. Em outro terminal Bash,
+dentro de `api/`, carregue o mesmo ambiente. Use um endereço e um celular
+de teste no desenvolvimento. A senha precisa ter pelo menos 12 caracteres.
+
+```bash
+set -a; source .env; set +a
+read -rs -p 'Senha inicial: ' senha
+printf '%s\n' "$senha" | go run ./cmd/admin create equipe@example.org 'Equipe local' +5512991234567
+unset senha
+```
+
+Para substituir a senha, repita a leitura e passe o valor pela entrada
+padrão para `go run ./cmd/admin password equipe@example.org`. Para
+desativar, use `go run ./cmd/admin disable equipe@example.org`.
+Ambas as ações encerram as sessões do usuário.
+
+As rotas ficam sob `/v1/panel`. A [especificação de sessão](../docs/sessao/README.md)
+descreve as duas etapas de entrada, a duração, os limites e a saída.
+`GET /me` identifica o usuário. As escritas exigem JSON e o cabeçalho
+`Origin` igual a `PANEL_ORIGIN` (padrão local `http://localhost:5173`).
+No servidor, configure uma origem HTTPS explícita e publique o painel e
+a API sob a mesma origem. A produção segue bloqueada até haver um provedor
+de SMS real.
+
+- `GET /overview` separa carimbos oficiais, testes e decisões de revisão.
+- `GET /pilgrims?q=Ana&offset=0` busca por nome. A página tem 100 linhas
+  e uma linha adicional indica que existe uma próxima página. A exportação
+  percorre as páginas do filtro e omite contatos e documentos.
+- `GET /points` lista os pontos. `PUT /points/{id}` recebe `lat`, `lon`,
+  `radius` em metros e `version` da rota. A edição recalcula a posição no
+  percurso e incrementa a versão do pacote na mesma transação. A distância
+  máxima ao traçado é de 500 m. Um conflito exige recarregar os dados.
+- `GET /reviews` mostra até 100 passagens pendentes por ordem de ocorrência.
+  `POST /reviews/{id}` recebe `decision` (`approved` ou `rejected`) e `reason`.
+  O banco preserva a primeira decisão, o autor, a data e o motivo. A revisão
+  de um carimbo não emite um certificado e não torna oficial um teste.

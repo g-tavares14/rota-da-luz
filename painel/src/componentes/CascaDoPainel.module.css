@@ -138,6 +138,7 @@
 }
 
 .sair {
+  background: transparent;
   flex: none;
   width: 44px;
   height: 44px;

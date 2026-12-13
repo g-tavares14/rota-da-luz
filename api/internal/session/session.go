@@ -205,3 +205,9 @@ func truncate(s string, n int) string {
 	}
 	return s
 }
+
+// NewPanelToken gera um segredo independente dos tokens do app.
+func NewPanelToken() string { return newToken("rdl_ps_") }
+
+// ValidPanelToken recusa outros tipos de credencial antes da consulta.
+func ValidPanelToken(token string) bool { return validToken(token, "rdl_ps_") }

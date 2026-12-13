@@ -60,6 +60,9 @@ func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profile
 	maps := newLimiter(o.maxMapInFlight, log)
 
 	mux := http.NewServeMux()
+	if o.panel != nil {
+		o.panel.register(mux, fast)
+	}
 	if o.stamps != nil {
 		stamps := fast.wrap(requireApp(sessions, log, o.stamps.handler(log)))
 		mux.HandleFunc("POST /v1/stamps", stamps)
