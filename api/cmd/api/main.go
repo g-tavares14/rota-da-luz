@@ -137,10 +137,18 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	routerOpts = append(routerOpts, panelOpt)
+	incidents := postgres.Incidents{Pool: db}
+	var simulator verification.SMSSender
+	if cfg.Env == config.EnvDevelopment && cfg.SMSProvider == config.SMSMailpit {
+		// A cópia do Mailpit não deve registrar o texto do SOS nem o telefone.
+		simulator = sms.NewMailpit(slog.New(slog.DiscardHandler), mailer)
+	}
+	routerOpts = append(routerOpts, httpapi.WithSOS(incidents, simulator, log))
 	sessions := postgres.NewSessions(db)
 	go cleanupLoop(ctx, log, db, cleanupInterval, map[string]cleaner{
 		"verificações": repo,
 		"acessos":      panel,
+		"ocorrências":  incidents,
 		"sessões":      sessions,
 		"contas":       postgres.NewAccounts(db),
 	})

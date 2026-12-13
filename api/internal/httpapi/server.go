@@ -60,6 +60,9 @@ func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profile
 	maps := newLimiter(o.maxMapInFlight, log)
 
 	mux := http.NewServeMux()
+	if o.sos != nil {
+		o.sos.register(mux, sessions)
+	}
 	if o.panel != nil {
 		o.panel.register(mux, fast)
 	}
