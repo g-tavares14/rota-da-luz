@@ -1,8 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../componentes/barra_de_progresso.dart';
 import '../../componentes/caixa_de_aviso.dart';
-import '../../componentes/circulo_tracejado.dart';
+import '../../componentes/item_com_estado.dart';
+import '../../componentes/passo_com_rodape.dart';
 import '../../dados/passaporte_exemplo.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
@@ -26,122 +28,93 @@ class TelaChegada extends StatelessWidget {
     const enviados = 6;
     final corTopo = p.textoSobreCartaoDestaque;
 
-    return Scaffold(
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: p.cartaoDestaque,
-              border: Border(
-                bottom: BorderSide(color: p.borda, width: MedidasRota.borda),
-              ),
+    return PassoComRodape(
+      faixa: DecoratedBox(
+        decoration: BoxDecoration(
+          color: p.cartaoDestaque,
+          border: Border(
+            bottom: BorderSide(color: p.borda, width: MedidasRota.borda),
+          ),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              MedidasRota.margemTela,
+              MedidasRota.espacoGG,
+              MedidasRota.margemTela,
+              MedidasRota.espacoG,
             ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  MedidasRota.margemTela,
-                  MedidasRota.espacoGG,
-                  MedidasRota.margemTela,
-                  MedidasRota.espacoG,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ETAPA ${PassaporteExemplo.dias} CONCLUÍDA',
+                  style: tema.textTheme.labelMedium?.copyWith(
+                    color: corTopo,
+                    fontSize: 16,
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ETAPA ${PassaporteExemplo.dias} CONCLUÍDA',
-                      style: tema.textTheme.labelMedium?.copyWith(
-                        color: corTopo,
-                        fontSize: 16,
-                      ),
+                const SizedBox(height: MedidasRota.espacoP),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Você chegou a Aparecida!',
+                    style: tema.textTheme.displayMedium?.copyWith(
+                      color: corTopo,
                     ),
-                    const SizedBox(height: MedidasRota.espacoP),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Você chegou a Aparecida!',
-                        style: tema.textTheme.displayMedium?.copyWith(
-                          color: corTopo,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: MedidasRota.espacoM - 4),
-                    Text(
-                      '${PassaporteExemplo.quilometros} km em '
-                      '${PassaporteExemplo.dias} dias · '
-                      '$total de $total carimbos',
-                      style: tema.textTheme.titleMedium?.copyWith(
-                        color: corTopo,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(height: MedidasRota.espacoM - 4),
+                Text(
+                  '${PassaporteExemplo.quilometros} km em '
+                  '${PassaporteExemplo.dias} dias · '
+                  '$total de $total carimbos',
+                  style: tema.textTheme.titleMedium?.copyWith(color: corTopo),
+                ),
+              ],
             ),
           ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                MedidasRota.margemTela,
-                MedidasRota.espacoG,
-                MedidasRota.margemTela,
-                MedidasRota.espacoG,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Liberando o seu certificado',
-                    style: tema.textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: MedidasRota.espacoM),
-                  PassoDaLiberacao(
-                    situacao: SituacaoDoPasso.feito,
-                    texto: '$total carimbos guardados no celular',
-                  ),
-                  PassoDaLiberacao(
-                    situacao: SituacaoDoPasso.andando,
-                    texto: 'Enviando para a associação · $enviados de $total',
-                    progresso: enviados / total,
-                  ),
-                  const PassoDaLiberacao(
-                    situacao: SituacaoDoPasso.falta,
-                    texto: 'Conferência da associação',
-                  ),
-                  const PassoDaLiberacao(
-                    situacao: SituacaoDoPasso.falta,
-                    texto: 'Certificado liberado',
-                  ),
-                  const SizedBox(height: MedidasRota.espacoP),
-                  const CaixaDeAviso(
-                    icone: Icons.verified_user_outlined,
-                    texto:
-                        'Leva alguns minutos. Se algo precisar de revisão, uma '
-                        'pessoa da associação confere e avisamos aqui. Nada é '
-                        'recusado automaticamente.',
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MedidasRota.margemTela,
-                MedidasRota.espacoP,
-                MedidasRota.margemTela,
-                MedidasRota.espacoM,
-              ),
-              child: FilledButton(
-                onPressed: () => context.go(Rotas.certificado),
-                child: const Text('Ver meu certificado'),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
+      conteudo: [
+        Text(
+          'Liberando o seu certificado',
+          style: tema.textTheme.headlineSmall,
+        ),
+        const SizedBox(height: MedidasRota.espacoM),
+        PassoDaLiberacao(
+          situacao: SituacaoDoPasso.feito,
+          texto: '$total carimbos guardados no celular',
+        ),
+        PassoDaLiberacao(
+          situacao: SituacaoDoPasso.andando,
+          texto: 'Enviando para a associação · $enviados de $total',
+          progresso: enviados / total,
+        ),
+        const PassoDaLiberacao(
+          situacao: SituacaoDoPasso.falta,
+          texto: 'Conferência da associação',
+        ),
+        const PassoDaLiberacao(
+          situacao: SituacaoDoPasso.falta,
+          texto: 'Certificado liberado',
+        ),
+        const SizedBox(height: MedidasRota.espacoP),
+        const CaixaDeAviso(
+          icone: Icons.verified_user_outlined,
+          texto:
+              'Leva alguns minutos. Se algo precisar de revisão, uma '
+              'pessoa da associação confere e avisamos aqui. Nada é '
+              'recusado automaticamente.',
+        ),
+      ],
+      rodape: [
+        FilledButton(
+          onPressed: () => context.go(Rotas.certificado),
+          child: const Text('Ver meu certificado'),
+        ),
+      ],
     );
   }
 }
@@ -166,36 +139,11 @@ class PassoDaLiberacao extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = PaletaRota.of(context);
     final tema = Theme.of(context);
-    const lado = 40.0;
     final progresso = this.progresso;
-
-    final Widget bolinha = switch (situacao) {
-      SituacaoDoPasso.feito => Container(
-        width: lado,
-        height: lado,
-        decoration: BoxDecoration(color: p.texto, shape: BoxShape.circle),
-        child: Icon(Icons.check, color: p.fundo, size: 24),
-      ),
-      SituacaoDoPasso.andando => Container(
-        width: lado,
-        height: lado,
-        decoration: BoxDecoration(
-          color: p.destaque,
-          shape: BoxShape.circle,
-          border: Border.all(color: p.texto, width: MedidasRota.borda),
-        ),
-        child: Icon(Icons.arrow_upward, color: p.textoSobreDestaque, size: 20),
-      ),
-      SituacaoDoPasso.falta => SizedBox.square(
-        dimension: lado,
-        child: CirculoTracejado(cor: p.texto, tracos: 10),
-      ),
-    };
-
-    final estado = switch (situacao) {
-      SituacaoDoPasso.feito => 'feito',
-      SituacaoDoPasso.andando => 'em andamento',
-      SituacaoDoPasso.falta => 'ainda não',
+    final (icone, estado) = switch (situacao) {
+      SituacaoDoPasso.feito => (EstadoDoItem.pronto, 'feito'),
+      SituacaoDoPasso.andando => (EstadoDoItem.emAndamento, 'em andamento'),
+      SituacaoDoPasso.falta => (EstadoDoItem.pendente, 'ainda não'),
     };
 
     return Semantics(
@@ -206,7 +154,7 @@ class PassoDaLiberacao extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            bolinha,
+            CirculoDeEstado(icone, envio: true),
             const SizedBox(width: MedidasRota.espacoM - 2),
             Expanded(
               child: Padding(
@@ -224,7 +172,11 @@ class PassoDaLiberacao extends StatelessWidget {
                     ),
                     if (progresso != null) ...[
                       const SizedBox(height: MedidasRota.espacoP),
-                      _Barra(valor: progresso),
+                      BarraDeProgresso(
+                        valor: progresso,
+                        altura: 14,
+                        corTrilho: p.superficie,
+                      ),
                     ],
                   ],
                 ),
@@ -232,32 +184,6 @@ class PassoDaLiberacao extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Barra extends StatelessWidget {
-  const _Barra({required this.valor});
-
-  final double valor;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = PaletaRota.of(context);
-    return Container(
-      height: 14,
-      decoration: BoxDecoration(
-        color: p.superficie,
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: p.texto, width: MedidasRota.borda),
-      ),
-      clipBehavior: Clip.antiAlias,
-      alignment: Alignment.centerLeft,
-      child: FractionallySizedBox(
-        widthFactor: valor.clamp(0.0, 1.0),
-        heightFactor: 1,
-        child: ColoredBox(color: p.texto),
       ),
     );
   }

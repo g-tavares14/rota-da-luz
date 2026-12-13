@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/tema.dart';
+import 'passo_com_rodape.dart';
 
 /// Estrutura das telas de formulário: cabeçalho, título, conteúdo que rola
 /// e o botão principal preso embaixo.
@@ -37,54 +38,23 @@ class LayoutDeFormulario extends StatelessWidget {
     final tema = Theme.of(context);
     final subtitulo = subtituloRico ?? _textoOuNulo(this.subtitulo);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  MedidasRota.margemTela,
-                  MedidasRota.espacoG,
-                  MedidasRota.margemTela,
-                  MedidasRota.espacoG,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    cabecalho,
-                    const SizedBox(height: MedidasRota.espacoG),
-                    Semantics(
-                      header: true,
-                      child: Text(titulo, style: tema.textTheme.headlineLarge),
-                    ),
-                    if (subtitulo != null) ...[
-                      const SizedBox(height: MedidasRota.espacoP),
-                      Text.rich(subtitulo, style: tema.textTheme.bodyLarge),
-                    ],
-                    ?abaixoDoSubtitulo,
-                    const SizedBox(height: MedidasRota.espacoG),
-                    ...conteudo,
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MedidasRota.margemTela,
-                MedidasRota.espacoP,
-                MedidasRota.margemTela,
-                MedidasRota.espacoM,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: rodape,
-              ),
-            ),
-          ],
+    return PassoComRodape(
+      conteudo: [
+        cabecalho,
+        const SizedBox(height: MedidasRota.espacoG),
+        Semantics(
+          header: true,
+          child: Text(titulo, style: tema.textTheme.headlineLarge),
         ),
-      ),
+        if (subtitulo != null) ...[
+          const SizedBox(height: MedidasRota.espacoP),
+          Text.rich(subtitulo, style: tema.textTheme.bodyLarge),
+        ],
+        ?abaixoDoSubtitulo,
+        const SizedBox(height: MedidasRota.espacoG),
+        ...conteudo,
+      ],
+      rodape: rodape,
     );
   }
 
