@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rota_da_luz/api/cliente_api.dart';
@@ -28,6 +29,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('193'), findsOneWidget);
     expect(find.text('SOS · Pedir ajuda'), findsNothing);
+
+    // Exercita a rota de produção sem abrir o telefone do aparelho.
+    final destinos = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/url_launcher'),
+      (chamada) async {
+        final dados = chamada.arguments as Map<Object?, Object?>;
+        destinos.add(dados['url']! as String);
+        return true;
+      },
+    );
+    const servicos = {'193': 'Bombeiros', '192': 'SAMU', '190': 'Polícia'};
+    for (final MapEntry(key: numero, value: nome) in servicos.entries) {
+      await tester.tap(find.text(numero));
+      await tester.pumpAndSettle();
+      tester.semantics.tap(find.semantics.byLabel('Ligar $numero, $nome'));
+      await tester.pumpAndSettle();
+    }
+    expect(destinos, [
+      for (final n in servicos.keys) ...['tel:$n', 'tel:$n'],
+    ]);
     await tester.tap(find.text('Primeiros socorros'));
     await tester.pumpAndSettle();
     expect(find.text('Funciona sem internet'), findsOneWidget);
