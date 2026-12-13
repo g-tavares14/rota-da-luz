@@ -14,6 +14,8 @@ import (
 )
 
 func (p *panelAPI) dataRoutes(m *http.ServeMux, fast *concurrencyLimiter) {
+	// Downloads longos têm limite próprio e passam pela mesma sessão da lista.
+	m.HandleFunc("GET /v1/panel/pilgrims.csv", newLimiter(2, p.log).wrap(p.protect(pilgrimCSV(p.store.ExportPilgrims, p.log))))
 	for path, handler := range map[string]protectedPanel{
 		"GET /v1/panel/overview":      p.overview,
 		"GET /v1/panel/points":        p.points,

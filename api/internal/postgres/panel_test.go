@@ -87,6 +87,13 @@ func TestPanelData(t *testing.T) {
 	if err != nil || string(reviews) != "[]" {
 		t.Fatal(string(reviews), err)
 	}
+	var exported []PilgrimExport
+	if err := p.ExportPilgrims(ctx, "paula", func(row PilgrimExport) error {
+		exported = append(exported, row)
+		return nil
+	}); err != nil || len(exported) != 1 || exported[0].Official != 1 || exported[0].Tests != 0 {
+		t.Fatal("decisão da equipe ausente no CSV", exported, err)
+	}
 	stats, err := p.Overview(ctx)
 	var totals map[string]int
 	if err != nil || json.Unmarshal(stats, &totals) != nil || totals["approved"] != 1 || totals["official"] != 1 || totals["pending"] != 0 {

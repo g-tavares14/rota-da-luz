@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"time"
 	"uuid"
 
 	"github.com/g-tavares14/rota-da-luz/api/internal/route"
@@ -25,21 +26,46 @@ func (p Panel) Overview(ctx context.Context) (json.RawMessage, error) {
 	return data, err
 }
 
-// Pilgrims omite contatos, documentos e dados de saúde. O filtro é literal.
-func (p Panel) Pilgrims(ctx context.Context, search string, offset int) (json.RawMessage, error) {
-	var data json.RawMessage
-	err := p.Pool.QueryRow(ctx, `WITH page AS (
- SELECT account_id,full_name AS name,travel_mode AS mode,created_at
- FROM profiles WHERE strpos(lower(full_name),lower($1))>0
- ORDER BY full_name,account_id LIMIT 101 OFFSET $2
- )
- SELECT coalesce(json_agg(row_to_json(a) ORDER BY a.name,a.id),'[]') FROM (
- SELECT p.account_id AS id,p.name,p.mode,p.created_at,
+// Filtro literal, desempate por conta e regras de contagem são os mesmos
+// para a lista e para o CSV. A lista limita os perfis antes dos joins.
+const matchingProfiles = `SELECT account_id,full_name AS name,travel_mode AS mode,created_at
+ FROM profiles WHERE strpos(lower(full_name),lower($1))>0`
+
+const pilgrimTotals = `SELECT p.account_id AS id,p.name,p.mode,p.created_at,
  count(s.id) FILTER(WHERE NOT s.provisional AND coalesce(d.decision='approved',NOT s.needs_review)) AS official,
  count(s.id) FILTER(WHERE s.provisional) AS tests
  FROM page p LEFT JOIN stamps s ON s.account_id=p.account_id LEFT JOIN stamp_reviews d ON d.stamp_id=s.id
- GROUP BY p.account_id,p.name,p.mode,p.created_at) a`, search, offset).Scan(&data)
+ GROUP BY p.account_id,p.name,p.mode,p.created_at`
+
+// Pilgrims omite contatos, documentos e dados de saúde.
+func (p Panel) Pilgrims(ctx context.Context, search string, offset int) (json.RawMessage, error) {
+	var data json.RawMessage
+	err := p.Pool.QueryRow(ctx, `WITH page AS (`+matchingProfiles+`
+ ORDER BY name,account_id LIMIT 101 OFFSET $2)
+ SELECT coalesce(json_agg(row_to_json(a) ORDER BY a.name,a.id),'[]') FROM (`+pilgrimTotals+`) a`, search, offset).Scan(&data)
 	return data, err
+}
+
+// PilgrimExport contém apenas os campos permitidos no arquivo da equipe.
+type PilgrimExport struct {
+	Name, Mode      string
+	CreatedAt       time.Time
+	Official, Tests int64
+}
+
+// ExportPilgrims lê todas as linhas no snapshot de um único SELECT, sem
+// materializar a lista em Go nem abrir uma consulta a cada página.
+func (p Panel) ExportPilgrims(ctx context.Context, search string, emit func(PilgrimExport) error) error {
+	rows, err := p.Pool.Query(ctx, `WITH page AS (`+matchingProfiles+`)
+ SELECT name,mode,created_at,official,tests FROM (`+pilgrimTotals+`) a ORDER BY name,id`, search)
+	if err != nil {
+		return err
+	}
+	var item PilgrimExport
+	_, err = pgx.ForEachRow(rows, []any{&item.Name, &item.Mode, &item.CreatedAt, &item.Official, &item.Tests}, func() error {
+		return emit(item)
+	})
+	return err
 }
 
 // Points inclui a versão usada pelo formulário para evitar sobrescritas.
