@@ -73,6 +73,58 @@ void main() {
       expect(achada.trecho, anyOf(999, 1000));
     });
 
+    test('o índice é idêntico à projeção linear, inclusive fora da rota', () {
+      final sorteio = math.Random(998);
+      for (final n in [129, 130, 256, 257, 2000, 13146]) {
+        final pontos = rotaDeTeste(n);
+        final rota = GeometriaDaRota(pontos);
+        for (var i = 0; i < 100; i++) {
+          final base = pontos[sorteio.nextInt(n)];
+          final erro = i % 3 == 0 ? 0.0 : (i.isEven ? 0.005 : 0.5);
+          final gps = PontoGeo(
+            base.lat + erro * (sorteio.nextDouble() - 0.5),
+            base.lon + erro * (sorteio.nextDouble() - 0.5),
+          );
+          final linear = rota.procurar(gps, 0, rota.trechos - 1);
+          final achada = rota.localizar(gps);
+          expect(achada.trecho, linear.trecho);
+          expect(achada.metrosFeitos, linear.metrosFeitos);
+          expect(achada.distanciaDaRota, linear.distanciaDaRota);
+          expect(achada.foraDaRota(), linear.foraDaRota());
+        }
+      }
+    });
+
+    test('empate entre folhas: vence o menor trecho, mesmo degenerado', () {
+      // A segunda caixa contém a consulta e é visitada primeiro. A primeira
+      // empata com ela a um grau do Equador, com vários segmentos de tamanho 0.
+      final rota = GeometriaDaRota([
+        ...List.filled(130, const PontoGeo(1, 0)),
+        const PontoGeo(2, 0),
+        const PontoGeo(2, 3),
+        const PontoGeo(-1, 3),
+        ...List.filled(126, const PontoGeo(-1, 0)),
+      ]);
+      final achada = rota.localizar(const PontoGeo(0, 0));
+      expect(achada.trecho, 0);
+      expect(achada.metrosFeitos, 0);
+      expect(achada.distanciaDaRota, 111320);
+    });
+
+    test('no cruzamento, o cursor mantém o trecho da volta pela janela', () {
+      final rota = GeometriaDaRota([
+        const PontoGeo(0, -1),
+        const PontoGeo(0, 1),
+        ...List.filled(200, const PontoGeo(2, 2)),
+        const PontoGeo(1, 0),
+        const PontoGeo(-1, 0),
+      ]);
+      final cursor = CursorNaRota(rota)..atualizar(const PontoGeo(0.5, 0));
+      const cruzamento = PontoGeo(0, 0);
+      expect(rota.localizar(cruzamento).trecho, 0);
+      expect(cursor.atualizar(cruzamento).trecho, rota.trechos - 1);
+    });
+
     test('a 150 m da rota, a pessoa está fora dela', () {
       final rota = GeometriaDaRota(const [
         PontoGeo(-23.0, -46.0),
