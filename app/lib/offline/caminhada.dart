@@ -207,7 +207,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
         total = tamanho;
         fracao = bytes / tamanho;
         _avisar();
-      });
+      }, aoVerificarMapa: _avisar);
       if (!identical(novo, pacote)) {
         progresso = Progresso(novo);
         unawaited(localizar());
@@ -272,12 +272,16 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (!_ativo) return;
     try {
-      servicoDesligado = !await Geolocator.isLocationServiceEnabled();
+      final ligado = await Geolocator.isLocationServiceEnabled();
+      if (_fechado || geracao != _geracao) return;
       var permissao = await Geolocator.checkPermission();
-      if (pedir && permissao == LocationPermission.denied) {
+      // Durante as consultas a pessoa pode sair da conta ou bloquear a tela.
+      if (_fechado || geracao != _geracao) return;
+      if (pedir && ligado && permissao == LocationPermission.denied) {
         permissao = await Geolocator.requestPermission();
       }
       if (_fechado || geracao != _geracao) return;
+      servicoDesligado = !ligado;
       unawaited(
         regioes
             .atualizar(
@@ -325,6 +329,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
                 _avisar();
               },
               onError: (Object _) {
+                if (_fechado || geracao != _geracao) return;
                 situacao = 'GPS indisponível. Tente novamente.';
                 _avisar();
               },
@@ -333,6 +338,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
         situacao = 'Sem permissão de localização. Consulta manual disponível.';
       }
     } on Exception {
+      if (_fechado || geracao != _geracao) return;
       situacao = 'Localização indisponível.';
     }
     _avisar();

@@ -87,6 +87,12 @@ void main() {
       ..atualizar(const PontoGeo(0, 0), 5);
     await abrir(Rotas.pacote);
     expect(find.textContaining('Versão 1'), findsOneWidget);
+    // Metadados sozinhos não bastam para prometer um fundo salvo.
+    app.progresso = Progresso(Pacote.ler(pacote(mapa: true), '2'))
+      ..atualizar(const PontoGeo(0, 0), 5);
+    await abrir(Rotas.pacote);
+    expect(find.textContaining('Mapa salvo'), findsNothing);
+    expect(find.textContaining('O traçado está salvo.'), findsOneWidget);
     await abrir(Rotas.caminho);
     expect(find.text('Origem → Destino'), findsOneWidget);
     await abrir(Rotas.etapas);

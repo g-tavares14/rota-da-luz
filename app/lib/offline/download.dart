@@ -17,6 +17,10 @@ class DownloadDoPacote {
   final http.Client cliente;
   static const prazo = Duration(seconds: 30);
 
+  // Os metadados persistidos não garantem que o arquivo continue no aparelho.
+  MapaLocal? _mapaDisponivel;
+  MapaLocal? get mapaDisponivel => _mapaDisponivel;
+
   File arquivo(MapaLocal mapa) => File('${pasta.path}/${mapa.hash}.pmtiles');
 
   Future<http.StreamedResponse> _pedir(
@@ -32,12 +36,16 @@ class DownloadDoPacote {
 
   Future<Pacote> atualizar(
     Pacote? anterior,
-    void Function(int, int) progresso,
-  ) async {
+    void Function(int, int) progresso, {
+    void Function()? aoVerificarMapa,
+  }) async {
     final mapaAnterior = anterior?.mapa;
     final integro =
         mapaAnterior == null ||
         await _valido(arquivo(mapaAnterior), mapaAnterior);
+    // A leitura local não pode depender de uma resposta do servidor.
+    _mapaDisponivel = integro ? mapaAnterior : null;
+    aoVerificarMapa?.call();
     final resposta = await _pedir('/v1/route/package', {
       if (anterior != null && integro) 'If-None-Match': anterior.etag,
     });
@@ -62,6 +70,7 @@ class DownloadDoPacote {
       await _baixar(mapa, progresso);
     }
     await banco.salvar(pacote);
+    _mapaDisponivel = mapa;
     return pacote;
   }
 

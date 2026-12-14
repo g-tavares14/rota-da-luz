@@ -1,6 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_da_luz/api/cliente_api.dart';
 import 'package:rota_da_luz/offline/caminhada.dart';
@@ -38,6 +41,8 @@ void main() {
     var ativo = false;
     var permissao = 0;
     var pedidos = 0;
+    Completer<int>? resposta;
+    var consultaPendente = false;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('flutter.baseflow.com/geolocator'),
       (chamada) async {
@@ -45,6 +50,10 @@ void main() {
           case 'isLocationServiceEnabled':
             return ativo;
           case 'checkPermission':
+            if (resposta != null) {
+              consultaPendente = true;
+              return await resposta.future;
+            }
             return permissao;
           case 'requestPermission':
             pedidos++;
@@ -56,6 +65,8 @@ void main() {
     );
     await app.localizar();
     expect(app.servicoDesligado, isTrue);
+    await app.localizar(pedir: true);
+    expect(pedidos, 0);
     await app.configurarGps();
     expect(app.situacao, contains('ajustes'));
     ativo = true;
@@ -69,6 +80,16 @@ void main() {
     await app.localizar();
     expect(app.situacao, contains('permitida'));
     expect(app.ajustes, isFalse);
+
+    // A consulta foi iniciada por um toque, mas a tela já não está ativa.
+    resposta = Completer<int>();
+    final tentativa = app.localizar(pedir: true);
+    await tester.pump();
+    expect(consultaPendente, isTrue);
+    app.didChangeAppLifecycleState(AppLifecycleState.paused);
+    resposta.complete(0);
+    await tentativa;
+    expect(pedidos, 1);
   });
 
   test('projeção no GPX provisório de Mogi a Aparecida', () async {
@@ -90,6 +111,36 @@ void main() {
       closeTo(geometria.comprimento, 1),
     );
   });
+
+  for (final limite in [80, 300]) {
+    test('o desvio segue o limite de $limite m do pacote e a precisão', () {
+      final dados = jsonDecode(pacote()) as Map<String, dynamic>;
+      final rota = dados['route'] as Map<String, dynamic>;
+      rota['provisional'] = limite == 300;
+      rota['off_route_m'] = limite;
+      final estado = Progresso(Pacote.ler(jsonEncode(dados), 'v1'));
+      void ler(int metros, [double precisao = 5]) =>
+          estado.atualizar(PontoGeo(metros / 111320, 0.0005), precisao);
+
+      ler(limite + 2);
+      ler(limite + 2);
+      expect(estado.desvio, isFalse);
+      ler(limite + 10);
+      ler(limite + 10, limite / 2 + 1);
+      ler(limite + 10);
+      expect(
+        estado.desvio,
+        isFalse,
+        reason: 'a amostra ruim interrompe a sequência',
+      );
+      ler(limite + 10);
+      expect(estado.desvio, isTrue);
+      ler(limite - 2);
+      expect(estado.desvio, isTrue, reason: 'ainda na faixa de incerteza');
+      ler(limite - 10);
+      expect(estado.desvio, isFalse);
+    });
+  }
 
   test('posição, imprecisão, desvio confirmado e retorno', () {
     final estado = Progresso(Pacote.ler(pacote(), 'abc'));
