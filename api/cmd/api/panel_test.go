@@ -109,14 +109,23 @@ func TestPanelSignIn(t *testing.T) {
 		call("panel/"+path, "", origin, 200)
 	}
 	var account uuid.UUID
-	if err = db.QueryRow(ctx, "INSERT INTO accounts(id,email) VALUES(gen_random_uuid(),'sos@example.org') RETURNING id").Scan(&account); err != nil {
+	if err = db.QueryRow(ctx, "INSERT INTO accounts(id,email,profile_complete) VALUES(gen_random_uuid(),'sos@example.org',true) RETURNING id").Scan(&account); err != nil {
 		t.Fatal(err)
 	}
 	alertID := uuid.NewV7()
-	if _, _, _, err = (postgres.Incidents{Pool: db}).Open(ctx, account, alertID, time.Now(), incident.Reading{}); err != nil {
+	walkID := uuid.NewV7()
+	if _, err = db.Exec(ctx, `INSERT INTO routes(slug,name,geog,length_m,off_route_m,provisional,source_file,source_sha256)
+ VALUES ('rota-da-luz','Teste',ST_GeogFromText('LINESTRING Z(0 0 1,0 0.01 2)'),1100,80,false,'teste.gpx',repeat('a',64))`); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = (postgres.Incidents{Pool: db}).Open(ctx, account, alertID, time.Now(), incident.Reading{WalkID: &walkID}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = db.Exec(ctx, "UPDATE sessions SET last_used_at=now()-interval '7 hours' WHERE audience='panel'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(ctx, `INSERT INTO walk_positions(account_id,walk_id,recorded_at,received_at,position,accuracy_m)
+ VALUES($1,$2,now()-interval '2 minutes',now(),ST_GeogFromText('POINT(0.015 0.005)'),8)`, account, walkID); err != nil {
 		t.Fatal(err)
 	}
 	detail := "panel/incidents/" + alertID.String()
@@ -125,7 +134,9 @@ func TestPanelSignIn(t *testing.T) {
 		t.Fatal("lista de ocorrências incorreta")
 	}
 	call("panel/incidents/invalido", "", origin, 400)
-	call(detail, "", origin, 200)
+	if !strings.Contains(call(detail, "", origin, 200).Body.String(), `"walk_position":null`) {
+		t.Fatal("caminhada visível antes do aceite")
+	}
 	var idle bool
 	if err = db.QueryRow(ctx, "SELECT last_used_at<now()-interval '6 hours' FROM sessions WHERE audience='panel'").Scan(&idle); err != nil || !idle {
 		t.Fatal("consulta automática renovou a sessão", err)
@@ -133,6 +144,10 @@ func TestPanelSignIn(t *testing.T) {
 	call(detail+"/acknowledge", "{}", "", 403)
 	call(detail+"/close", `{"reason":"Antes do aceite"}`, origin, 409)
 	call(detail+"/acknowledge", "{}", origin, 204)
+	after := call(detail, "", origin, 200)
+	if after.Header().Get("Cache-Control") != "no-store" || !strings.Contains(after.Body.String(), `"walk_position":{`) || strings.Contains(after.Body.String(), walkID.String()) {
+		t.Fatal("vínculo ou leitura do responsável")
+	}
 	call(detail+"/acknowledge", "{}", origin, 409)
 	call(detail+"/close", `{"reason":"   "}`, origin, 422)
 	call(detail+"/close", `{"reason":"Atendimento concluído"}`, origin, 204)

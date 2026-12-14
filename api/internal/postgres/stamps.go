@@ -20,35 +20,73 @@ func (s Stamps) Save(ctx context.Context, account uuid.UUID, items []stamp.Item)
 	defer cancel()
 	results := make([]stamp.Result, len(items))
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-		var now time.Time
-		if err := tx.QueryRow(ctx, "SELECT clock_timestamp() FROM accounts WHERE id=$1 FOR UPDATE", account).Scan(&now); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, insertStamps, account, items, now)
+		now, err := lockAccount(ctx, tx, account)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var n int
-			var reason string
-			if err := rows.Scan(&n, &reason); err != nil {
+		var stamps, positions []int
+		for i, item := range items {
+			if item.Position != nil {
+				positions = append(positions, i)
+			} else {
+				stamps = append(stamps, i)
+			}
+		}
+		batch := outboxBatch{tx: tx, account: account, now: now, items: items, results: results}
+		if len(stamps) > 0 {
+			if err := batch.save(ctx, insertStamps, stamps); err != nil {
 				return err
 			}
-			result := stamp.Result{ID: items[n-1].ID, Status: reason}
-			if reason != "accepted" && reason != "duplicate" {
-				result.Status = "rejected"
-				result.Error = reason
+			if _, err := tx.Exec(ctx, reviewStamps, account); err != nil {
+				return err
 			}
-			results[n-1] = result
 		}
-		if err := rows.Err(); err != nil {
-			return err
+		if len(positions) > 0 {
+			return batch.save(ctx, insertPositions, positions)
 		}
-		_, err = tx.Exec(ctx, reviewStamps, account)
-		return err
+		return nil
 	})
 	return results, err
+}
+
+func lockAccount(ctx context.Context, tx pgx.Tx, account uuid.UUID) (time.Time, error) {
+	var now time.Time
+	err := tx.QueryRow(ctx, "SELECT clock_timestamp() FROM (SELECT id FROM accounts WHERE id=$1 FOR UPDATE) locked", account).Scan(&now)
+	return now, err
+}
+
+type outboxBatch struct {
+	tx      pgx.Tx
+	account uuid.UUID
+	now     time.Time
+	items   []stamp.Item
+	results []stamp.Result
+}
+
+func (b outboxBatch) save(ctx context.Context, query string, indices []int) error {
+	items := make([]stamp.Item, len(indices))
+	for i, index := range indices {
+		items[i] = b.items[index]
+	}
+	rows, err := b.tx.Query(ctx, query, b.account, items, b.now)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var n int
+		var reason string
+		if err := rows.Scan(&n, &reason); err != nil {
+			return err
+		}
+		result := stamp.Result{ID: items[n-1].ID, Status: reason}
+		if reason != "accepted" && reason != "duplicate" {
+			result.Status = "rejected"
+			result.Error = reason
+		}
+		b.results[indices[n-1]] = result
+	}
+	return rows.Err()
 }
 
 // A ordem no JSON desempata repetições dentro do pedido. A restrição única

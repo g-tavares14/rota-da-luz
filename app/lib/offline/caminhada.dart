@@ -15,6 +15,7 @@ import '../fila/banco_da_fila.dart';
 import '../fila/fila_de_saida.dart';
 import '../passaporte/ponto.dart';
 import '../passaporte/regioes.dart';
+import '../posicao/posicao_da_caminhada.dart';
 import '../rota/geometria_da_rota.dart';
 import '../sessao/cliente_da_sessao.dart';
 import '../sessao/sessao.dart';
@@ -65,8 +66,12 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   Caminhada.semRede(this.sessao, this.cliente, BancoDaFila banco)
     : _bancoFila = banco,
       _conta = sessao.credenciais?.contaId;
+  PosicaoDaCaminhada? _posicao;
+  PosicaoDaCaminhada get posicao =>
+      _posicao ??= PosicaoDaCaminhada(sessao, cliente, () => pacote);
   AlertaSos? _sos;
-  AlertaSos get sos => _sos ??= AlertaSos(sessao, cliente);
+  AlertaSos get sos =>
+      _sos ??= AlertaSos(sessao, cliente, idDaCaminhada: posicao.idParaSos);
   final Sessao sessao;
   final ClienteDaSessao cliente;
   final _http = http.Client();
@@ -145,10 +150,14 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> iniciar() async {
     WidgetsBinding.instance.addObserver(this);
     sessao.addListener(_mudouConta);
+    posicao.foco(
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+    );
     unawaited(sos.restaurar());
     _rede ??= Connectivity().onConnectivityChanged.listen((tipos) {
       if (!_fechado && !tipos.contains(ConnectivityResult.none)) {
         unawaited(sos.tentar());
+        posicao.reconectar();
         _sincronizar();
         unawaited(avisos?.atualizar());
       }
@@ -226,6 +235,8 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
         _avisar();
       }, aoVerificarMapa: _avisar);
       if (!identical(novo, pacote)) {
+        if (_fechado) return;
+        posicao.encerrar();
         progresso = Progresso(novo);
         _iniciarAvisos(fonte);
         unawaited(localizar());
@@ -268,6 +279,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    posicao.foco(state == AppLifecycleState.resumed);
     if (state == AppLifecycleState.inactive) return;
     _ativo = state == AppLifecycleState.resumed;
     avisos?.primeiroPlano(_ativo);
@@ -312,6 +324,11 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
             .then((_) => _avisar()),
       );
       ajustes = permissao == LocationPermission.deniedForever;
+      posicao.gps(
+        ligado &&
+            (permissao == LocationPermission.always ||
+                permissao == LocationPermission.whileInUse),
+      );
       if ((servicoDesligado ||
               permissao == LocationPermission.denied ||
               ajustes) &&
@@ -341,6 +358,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
                 if (atual == null) return;
                 sos.receber(p);
                 verificarPontos(p);
+                posicao.receber(p);
                 atual.atualizar(PontoGeo(p.latitude, p.longitude), p.accuracy);
                 situacao = p.accuracy > atual.pacote.limite / 2
                     ? 'GPS impreciso'
@@ -349,6 +367,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
               },
               onError: (Object _) {
                 if (_fechado || geracao != _geracao) return;
+                posicao.gps(false);
                 situacao = 'GPS indisponível. Tente novamente.';
                 _avisar();
               },
@@ -358,6 +377,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
       }
     } on Exception {
       if (_fechado || geracao != _geracao) return;
+      posicao.gps(false);
       situacao = 'Localização indisponível.';
     }
     _avisar();
@@ -381,6 +401,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _fechado = true;
     _geracao++;
+    _posicao?.dispose();
     _sos?.dispose();
     avisos?.dispose();
     sessao.removeListener(_mudouConta);

@@ -24,9 +24,9 @@ func (p Incidents) Open(ctx context.Context, account, id uuid.UUID, at time.Time
 		if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT emergency_phone FROM profiles WHERE account_id=$1),'')`, account).Scan(&phone); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `INSERT INTO incidents(id,account_id,recorded_at,battery_pct,position,accuracy_m,position_at,contact_status)
+		tag, err := tx.Exec(ctx, `INSERT INTO incidents(id,account_id,recorded_at,battery_pct,position,accuracy_m,position_at,contact_status,walk_id)
  VALUES($1,$2,$3,$4,ST_SetSRID(ST_MakePoint($5::float8,$6::float8),4326)::geography,$7,$8,
- CASE WHEN $9 THEN 'pending' ELSE 'no_contact' END) ON CONFLICT(id) DO NOTHING`, id, account, at, r.Battery, r.Lon, r.Lat, r.Accuracy, r.At, phone != "")
+ CASE WHEN $9 THEN 'pending' ELSE 'no_contact' END,$10) ON CONFLICT(id) DO NOTHING`, id, account, at, r.Battery, r.Lon, r.Lat, r.Accuracy, r.At, phone != "", r.WalkID)
 		if err != nil {
 			return err
 		}

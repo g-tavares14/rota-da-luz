@@ -15,6 +15,12 @@ typedef Selo = ({String metodo, String estado, String? motivo});
 class BancoDaFila {
   BancoDaFila._(this._db) {
     _db.execute(_criar);
+    // Não há consentimento restaurável. Nenhuma posição legada (mesmo
+    // recusada ou de outra conta) pode voltar a sair pela fila de carimbos.
+    const antigas = "FROM outbox WHERE type = 'position'";
+    if (_db.select('SELECT 1 $antigas LIMIT 1').isNotEmpty) {
+      _db.execute('DELETE $antigas');
+    }
   }
 
   /// Abre (ou cria) o banco no arquivo [caminho].
@@ -112,8 +118,9 @@ class BancoDaFila {
       ),
   };
 
-  /// Grava [item] como `pending`. Um id que já está na fila é ignorado.
+  /// Apenas carimbos persistem. A fila de posições existe só em memória.
   void guardar(ItemDaFila item) {
+    if (item.tipo != TipoDeItem.carimbo) return;
     _db.execute(
       'INSERT OR IGNORE INTO outbox '
       '(id, account_id, type, priority, data, recorded_at, attempts) '
@@ -130,18 +137,15 @@ class BancoDaFila {
     );
   }
 
-  /// Até [limite] itens de [contaId] prontos em [agora]: carimbos antes de
-  /// posições e, dentro de cada tipo, os mais novos primeiro. Com
-  /// [semPosicoes], só carimbos (disjuntor, seção 5).
+  /// Até [limite] carimbos prontos de [contaId], os mais novos primeiro.
   List<ItemDaFila> prontos({
     required String contaId,
     required DateTime agora,
     required int limite,
-    bool semPosicoes = false,
   }) {
     final linhas = _db.select(
       "SELECT * FROM outbox WHERE state = 'pending' AND account_id = ? "
-      '${semPosicoes ? 'AND priority = ${TipoDeItem.carimbo.prioridade} ' : ''}'
+      "AND type = 'stamp' "
       'AND next_try_at <= ? '
       'ORDER BY priority, recorded_at DESC LIMIT ?',
       [contaId, agora.millisecondsSinceEpoch, limite],

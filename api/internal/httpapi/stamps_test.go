@@ -12,6 +12,8 @@ import (
 
 type stampFake struct{}
 
+func (stampFake) EndWalk(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+
 func (stampFake) Save(_ context.Context, _ uuid.UUID, items []stamp.Item) ([]stamp.Result, error) {
 	return []stamp.Result{{ID: items[0].ID, Status: "accepted"}}, nil
 }

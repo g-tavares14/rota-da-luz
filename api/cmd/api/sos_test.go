@@ -58,7 +58,7 @@ func TestSOSLocal(t *testing.T) {
 	sms := new(panelSMS)
 	notice := new(testNotice)
 	codes := verification.NewService(postgres.NewVerifications(db), sms, nil, verification.NewHasher([]byte("teste local de SOS")), log)
-	router := httpapi.NewRouter(db, codes, session.NewService(postgres.NewSessions(db), log), profile.NewService(postgres.NewProfiles(db), cipher, log), nil, log, httpapi.WithSOS(postgres.Incidents{Pool: db}, notice, log))
+	router := httpapi.NewRouter(db, codes, session.NewService(postgres.NewSessions(db), log), profile.NewService(postgres.NewProfiles(db), cipher, log), nil, log, httpapi.WithSOS(postgres.Incidents{Pool: db}, notice, log), httpapi.WithStamps(postgres.Stamps{Pool: db}, nil))
 	server := httptest.NewServer(router)
 	defer server.Close()
 	client := server.Client()
@@ -98,6 +98,10 @@ func TestSOSLocal(t *testing.T) {
 		return result["access_token"].(string)
 	}
 	call("POST", "sos", "{}", 401)
+	walk := uuid.NewV7().String()
+	end := "walks/" + walk + "/end"
+	call("POST", end, "{}", 401)
+	call("POST", "outbox", "{}", 401)
 	token = login("+5511999990001")
 	call("POST", "sos", "{}", 400)
 	now := time.Now().UTC().Truncate(time.Second)
@@ -113,13 +117,31 @@ func TestSOSLocal(t *testing.T) {
 	position := func(at time.Time) string {
 		return fmt.Sprintf(`{"lat":-23.3861,"lon":-45.6625,"accuracy_m":8,"recorded_at":"%s"}`, at.Format(time.RFC3339))
 	}
-	body := open(id, position(now.Add(-time.Minute)))
+	if _, err = db.Exec(ctx, `INSERT INTO routes(slug,name,geog,length_m,off_route_m,provisional,source_file,source_sha256)
+ VALUES ('rota-da-luz','Teste',ST_GeogFromText('LINESTRING Z(0 0 1,0 0.01 2)'),1100,80,false,'teste.gpx',repeat('a',64))`); err != nil {
+		t.Fatal(err)
+	}
+	item := func() string {
+		return fmt.Sprintf(`{"items":[{"id":"%s","type":"position","recorded_at":"%s","data":{"walk_id":"%s","lat":0.005,"lon":0.015,"accuracy_m":8}},{}]}`, uuid.NewV7(), now.Format(time.RFC3339), walk)
+	}
+	batch := item()
+	submit := func(route, input, want string) {
+		t.Helper()
+		results := call("POST", route, input, 200)["results"].([]any)
+		if len(results) != 2 || results[0].(map[string]any)["status"] != want || results[1].(map[string]any)["status"] != "rejected" {
+			t.Fatal("resultado da fila", results)
+		}
+	}
+	submit("stamps", batch, "rejected")
+	submit("outbox", batch, "accepted")
+	submit("outbox", batch, "duplicate")
+	body := strings.Replace(open(id, position(now.Add(-time.Minute))), "{", `{"walk_id":"`+walk+`",`, 1)
 	created := call("POST", "sos", body, 201)
 	if created["id"] != id || created["status"] != "open" || created["contact_status"] != "simulated" || created["received_at"] == nil {
 		t.Fatal(created)
 	}
 	call("POST", "sos", body, 200)
-	if notice.calls != 1 || notice.phone != "+5512998765432" || !strings.Contains(notice.text, "maps.google.com/?q=-23.386100,-45.662500") {
+	if strings.Contains(notice.text, walk) || strings.Contains(notice.text, "0.015") || notice.calls != 1 || notice.phone != "+5512998765432" || !strings.Contains(notice.text, "maps.google.com/?q=-23.386100,-45.662500") {
 		t.Fatal("destino, texto ou contagem incorretos")
 	}
 	if s := call("GET", path, "", 200); s["received_at"] != created["received_at"] {
@@ -133,7 +155,15 @@ func TestSOSLocal(t *testing.T) {
 	if err = db.QueryRow(ctx, "SELECT battery_pct FROM incidents WHERE id=$1", id).Scan(&battery); err != nil || battery != 24 {
 		t.Fatal(battery, err)
 	}
-	failed := open(uuid.NewV7().String(), `{"lat":200}`)
+	var link string
+	if err = db.QueryRow(ctx, "SELECT walk_id::text FROM incidents WHERE id=$1", id).Scan(&link); err != nil || link != walk {
+		t.Fatal("vínculo da caminhada", err)
+	}
+	call("POST", "walks/invalido/end", "{}", 400)
+	call("POST", end, "{}", 204)
+	call("POST", end, "{}", 204)
+	submit("outbox", item(), "rejected")
+	failed := strings.Replace(open(uuid.NewV7().String(), `{"lat":200}`), "{", `{"walk_id":123,`, 1)
 	if s := call("POST", "sos", failed, 201); s["contact_status"] != "failed" {
 		t.Fatal(s)
 	}
@@ -153,7 +183,7 @@ func TestSOSLocal(t *testing.T) {
 	call("PUT", path+"/position", update, 404)
 	call("POST", "sos", body, 404)
 	server.Close()
-	for _, private := range []string{"-23.3861", "-45.6625", "5512998765432", "Ana Paula", "maps.google.com", token} {
+	for _, private := range []string{"-23.3861", "-45.6625", "5512998765432", "Ana Paula", "maps.google.com", token, walk, "accuracy_m"} {
 		if strings.Contains(logs.String(), private) {
 			t.Fatal("dado pessoal no log")
 		}

@@ -3,6 +3,10 @@
 Diagramas da [especificação](README.md), em Mermaid (o GitHub desenha na
 própria página). Rotas, campos e tabelas em inglês, como na `api/`.
 
+Os fluxos abaixo descrevem os itens persistentes (carimbos).
+Para a pendência única em memória da caminhada, veja os
+[diagramas de posição](../posicao/diagramas.md).
+
 1. [Sequência: a volta do sinal](#1-sequência-a-volta-do-sinal)
 2. [Estados de um item](#2-estados-de-um-item)
 3. [Tabela no SQLite do app](#3-tabela-no-sqlite-do-app)

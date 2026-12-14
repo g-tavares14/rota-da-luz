@@ -128,6 +128,11 @@ em UTC, a bateria em porcentagem e, se disponível, a posição.
 }
 ```
 
+- `walk_id` é um UUID v7 opcional enviado somente no pedido inicial e
+  nas suas repetições, se a pessoa já compartilha a [posição da caminhada](../posicao/README.md).
+  A API não exige vínculo para o SOS e não permite acrescentá-lo depois.
+  Só quem assumiu o atendimento ativo pode ver a última leitura vigente
+  da mesma conta e adesão, separada do GPS do SOS. Não enviar a chave no SMS.
 - `position` aceita também um objeto com `lat` de −90 a 90, `lon` de −180 a
   180, `accuracy_m` positiva e `recorded_at` em UTC. Bateria desconhecida
   é nula. Fora de 0 a 100, omitir a medida. Uma medida inválida não deve

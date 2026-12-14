@@ -146,6 +146,7 @@ func run(log *slog.Logger) error {
 	routerOpts = append(routerOpts, httpapi.WithSOS(incidents, simulator, log))
 	sessions := postgres.NewSessions(db)
 	go cleanupLoop(ctx, log, db, cleanupInterval, map[string]cleaner{
+		"posições":     postgres.Walks{Pool: db},
 		"verificações": repo,
 		"acessos":      panel,
 		"ocorrências":  incidents,

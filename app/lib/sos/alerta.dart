@@ -16,6 +16,7 @@ class AlertaSos extends ChangeNotifier {
     this.sessao,
     this.cliente, {
     Cofre? cofre,
+    this.idDaCaminhada,
     DateTime Function()? agora,
     String telefone = const String.fromEnvironment('SOS_ASSOCIACAO'),
   }) : _cofre = cofre ?? CofreSeguro(),
@@ -28,12 +29,16 @@ class AlertaSos extends ChangeNotifier {
   final Sessao sessao;
   final ClienteDaSessao cliente;
   final String? associacao;
+  final String? Function(String conta)? idDaCaminhada;
   final Cofre _cofre;
   final DateTime Function() _agora;
   static const _chave = 'sos_pendente';
   static const _limite = Duration(seconds: 5);
   String? _conta;
   PedidoSos? _pedido;
+  // O vínculo é tão efêmero quanto a adesão. Nunca vai para o cofre,
+  // para o SMS ou para um pedido criado antes da autorização.
+  String? _adesaoOriginal;
   PedidoSos? get pedido => _pedido;
   Position? _gps;
   int? bateria;
@@ -143,9 +148,20 @@ class AlertaSos extends ChangeNotifier {
     });
   }
 
+  String? _adesaoAtiva() {
+    final conta = _conta;
+    try {
+      return conta == null ? null : idDaCaminhada?.call(conta);
+    } catch (_) {
+      // O vínculo é opcional: nunca pode impedir o socorro.
+      return null;
+    }
+  }
+
   Future<void> pedir() async {
     if (_fechado || _pedido != null) return;
     final novo = PedidoSos.criar(_conta, _agora(), _gps, bateria);
+    _adesaoOriginal = _adesaoAtiva();
     _pedido = novo;
     _agendar(novo);
     if (_conta == null) {
@@ -168,8 +184,13 @@ class AlertaSos extends ChangeNotifier {
     enviando = true;
     notifyListeners();
     try {
+      final corpo = atual.corpo;
+      final adesao = _adesaoOriginal;
+      if (adesao != null && adesao == _adesaoAtiva()) {
+        corpo['walk_id'] = adesao;
+      }
       final resposta = await cliente
-          .sos(atual.conta!, corpo: atual.corpo)
+          .sos(atual.conta!, corpo: corpo)
           .timeout(_limite);
       if (_fechado || _pedido != atual) return;
       if (_confirmar(atual, resposta)) {
@@ -243,6 +264,7 @@ class AlertaSos extends ChangeNotifier {
   void limpar() {
     _prazo?.cancel();
     _pedido = null;
+    _adesaoOriginal = null;
     estado = null;
     avisoContato = null;
     enviando = false;

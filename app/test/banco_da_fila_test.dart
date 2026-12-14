@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rota_da_luz/fila/banco_da_fila.dart';
 import 'package:rota_da_luz/fila/item_da_fila.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 final inicio = DateTime.utc(2027, 3, 10, 9);
 
@@ -28,7 +29,7 @@ void main() {
       registradoEm: inicio.add(depois),
     );
 
-    test('carimbos antes de posições, os mais novos primeiro', () {
+    test('não persiste posições; carimbos mais novos primeiro', () {
       banco
         ..guardar(item('p1', TipoDeItem.posicao))
         ..guardar(
@@ -45,16 +46,17 @@ void main() {
         limite: 10,
       );
 
-      expect(prontos.map((i) => i.id), ['c2', 'c1', 'p2', 'p1']);
+      expect(prontos.map((i) => i.id), ['c2', 'c1']);
+      expect(banco.contar(), 2);
       expect(prontos.first.dados, {'n': 'c2'});
       expect(prontos.first.registradoEm, inicio.add(const Duration(hours: 1)));
     });
 
-    test('só os da conta, até o limite, sem posições se pedir', () {
+    test('só os carimbos da conta, até o limite', () {
       banco
         ..guardar(item('a1', TipoDeItem.carimbo))
-        ..guardar(item('a2', TipoDeItem.posicao))
-        ..guardar(item('a3', TipoDeItem.posicao))
+        ..guardar(item('a2', TipoDeItem.carimbo))
+        ..guardar(item('a3', TipoDeItem.carimbo))
         ..guardar(item('b1', TipoDeItem.carimbo, conta: 'conta-b'));
 
       expect(
@@ -65,12 +67,7 @@ void main() {
       );
       expect(
         banco
-            .prontos(
-              contaId: 'conta-a',
-              agora: inicio,
-              limite: 10,
-              semPosicoes: true,
-            )
+            .prontos(contaId: 'conta-a', agora: inicio, limite: 1)
             .map((i) => i.id),
         ['a1'],
       );
@@ -118,10 +115,10 @@ void main() {
       banco
         ..guardar(item('a1', TipoDeItem.carimbo))
         ..guardar(
-          item('a2', TipoDeItem.posicao, depois: const Duration(days: 31)),
+          item('a2', TipoDeItem.carimbo, depois: const Duration(days: 31)),
         )
         ..guardar(
-          item('a3', TipoDeItem.posicao, depois: const Duration(days: 31)),
+          item('a3', TipoDeItem.carimbo, depois: const Duration(days: 31)),
         )
         ..apagar(['a3']);
 
@@ -137,6 +134,47 @@ void main() {
         ['a2'],
       );
     });
+
+    test(
+      'ao reabrir elimina só posições antigas e preserva passaporte e fila',
+      () {
+        final pasta = Directory.systemTemp.createTempSync('fila-antiga');
+        addTearDown(() => pasta.deleteSync(recursive: true));
+        final caminho = '${pasta.path}/fila.db';
+        BancoDaFila.abrir(caminho)
+          ..carimbar('conta-a', {'point': 'a', 'method': 'gps'}, inicio)
+          ..guardar(item('c2', TipoDeItem.carimbo, conta: 'conta-b'))
+          ..recusar('c2', 'invalid_item')
+          ..fechar();
+        void inserirLegado() {
+          final antigo = sqlite3.open(caminho);
+          antigo.execute('''
+          INSERT INTO outbox(id,account_id,type,priority,data,recorded_at,state) VALUES
+          ('p1','conta-a','position',1,'{}',0,'pending'),
+          ('p2','conta-b','position',2,'{}',0,'rejected')
+        ''');
+          antigo.close();
+        }
+
+        inserirLegado();
+        final reaberto = BancoDaFila.abrir(caminho);
+        addTearDown(reaberto.fechar);
+        expect(reaberto.contar(), 1);
+        expect(reaberto.contar(estado: 'rejected'), 1);
+        expect(reaberto.erroDe('c2'), 'invalid_item');
+        expect(reaberto.passaporte('conta-a').values.single.estado, 'pending');
+        // Mesmo uma gravação de outra conexão após a abertura não pode
+        // transformar uma posição em carimbo usando a prioridade 1.
+        inserirLegado();
+        final lote = reaberto.prontos(
+          contaId: 'conta-a',
+          agora: inicio,
+          limite: 10,
+        );
+        expect(lote.single.tipo, TipoDeItem.carimbo);
+        expect(lote.single.dados['point'], 'a');
+      },
+    );
 
     test('guarda num arquivo e lê de novo ao abrir', () {
       final pasta = Directory.systemTemp.createTempSync('fila');
