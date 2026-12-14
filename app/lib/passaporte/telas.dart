@@ -54,6 +54,14 @@ class Passaporte extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
             children: [
+              if (app.ensaio && slug == null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.workspace_premium_outlined),
+                  title: const Text('Certificado de teste'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push<void>(Rotas.certificado),
+                ),
               if (slug != null) ...[
                 Icon(
                   _ganhou(atual) ? Icons.verified_rounded : Icons.info_outline,
@@ -82,6 +90,11 @@ class Passaporte extends StatelessWidget {
                   onPressed: () => context.go(Rotas.carimbos),
                   child: const Text('Ver passaporte'),
                 ),
+                if (app.ensaio && ponto?.slug == 'aparecida')
+                  OutlinedButton(
+                    onPressed: () => context.push<void>(Rotas.chegada),
+                    child: const Text('Ver chegada'),
+                  ),
               ] else if (pontos.isEmpty) ...[
                 const Text(
                   'Baixe o pacote da rota para ver os pontos de carimbo.',

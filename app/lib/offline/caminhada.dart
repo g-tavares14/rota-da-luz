@@ -11,6 +11,7 @@ import '../api/cliente_api.dart';
 import '../api/endereco_da_api.dart';
 import '../avisos/avisos_da_rota.dart';
 import '../avisos/banco_de_avisos.dart';
+import '../certificado/certificado.dart';
 import '../fila/banco_da_fila.dart';
 import '../fila/fila_de_saida.dart';
 import '../inatividade/verificacao.dart';
@@ -61,12 +62,42 @@ class Progresso {
 }
 
 class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
-  Caminhada(this.sessao, this.cliente);
+  Caminhada(this.sessao, this.cliente) : ensaio = ensaioDeCertificados;
 
   @visibleForTesting
-  Caminhada.semRede(this.sessao, this.cliente, BancoDaFila banco)
-    : _bancoFila = banco,
-      _conta = sessao.credenciais?.contaId;
+  Caminhada.semRede(
+    this.sessao,
+    this.cliente,
+    BancoDaFila banco, {
+    this.ensaio = false,
+  }) : _bancoFila = banco,
+       _conta = sessao.credenciais?.contaId {
+    if (ensaio) _iniciarFila();
+  }
+
+  final bool ensaio;
+  CertificadoDaConta? certificado;
+
+  void _iniciarFila() {
+    _fila ??= FilaDeSaida(
+      banco: _bancoFila!,
+      cliente: cliente,
+      sessao: sessao,
+      certificados: ensaio,
+    );
+    if (ensaio) {
+      certificado ??= CertificadoDaConta(
+        _bancoFila!,
+        _fila!,
+        cliente,
+        sessao,
+        () => pacote,
+      );
+    } else {
+      _bancoFila!.limparPdfs();
+    }
+  }
+
   PosicaoDaCaminhada? _posicao;
   PosicaoDaCaminhada get posicao =>
       _posicao ??= PosicaoDaCaminhada(sessao, cliente, () => pacote);
@@ -203,11 +234,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
         _iniciarAvisos(download!);
       }
       _bancoFila ??= BancoDaFila.abrir('${pasta.path}/fila.sqlite');
-      _fila ??= FilaDeSaida(
-        banco: _bancoFila!,
-        cliente: cliente,
-        sessao: sessao,
-      );
+      _iniciarFila();
       _mudouConta();
     } on Exception {
       erro =
@@ -414,6 +441,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _fechado = true;
     _geracao++;
+    certificado?.dispose();
     _verificacao?.dispose();
     _posicao?.dispose();
     _sos?.dispose();
@@ -425,7 +453,9 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
     _http.close();
     unawaited(download?.banco.close());
     unawaited(
-      (_envio ?? Future<void>.value()).whenComplete(() => _bancoFila?.fechar()),
+      Future.wait<void>([?_envio, ?_fila?.emCurso])
+          .whenComplete(() => _bancoFila?.fechar())
+          .then<void>((_) {}, onError: (Object _) {}),
     );
     super.dispose();
   }

@@ -22,6 +22,7 @@ class FilaDeSaida {
     required this._banco,
     required this._cliente,
     required this._sessao,
+    this.certificados = false,
     PoliticaDeRepeticao? politica,
     DateTime Function()? agora,
     Future<void> Function(Duration espera)? esperar,
@@ -29,6 +30,7 @@ class FilaDeSaida {
        _agora = agora ?? DateTime.now,
        _esperar = esperar ?? Future<void>.delayed;
 
+  final bool certificados;
   final BancoDaFila _banco;
   final ClienteDaSessao _cliente;
   final Sessao _sessao;
@@ -43,6 +45,7 @@ class FilaDeSaida {
   static const validade = Duration(days: 30);
 
   Future<void>? _envio;
+  Future<void>? get emCurso => _envio;
 
   /// Guarda um carimbo e tenta mandar na hora. Devolve o id do item, ou
   /// `null` sem sessão ou para dados que não podem persistir (posição).
@@ -89,6 +92,7 @@ class FilaDeSaida {
         contaId: contaId,
         agora: agora,
         limite: limite,
+        certificados: certificados && _sessao.cadastroCompleto,
       );
       if (lote.isEmpty) return;
 

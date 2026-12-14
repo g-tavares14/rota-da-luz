@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import '../api/cliente_api.dart';
 import '../api/falha_da_api.dart';
@@ -52,8 +53,12 @@ class ClienteDaSessao {
     return _api.put('/v1/sos/$id/position', corpo: corpo, token: token);
   }
 
-  Future<Json> get(String caminho) =>
-      _comToken((token) => _api.get(caminho, token: token));
+  Future<Json> get(String caminho, {int? statusEsperado}) => _comToken(
+    (token) => _api.get(caminho, token: token, statusEsperado: statusEsperado),
+  );
+
+  Future<Uint8List> pdf(String caminho) =>
+      _comToken((token) => _api.pdf(caminho, token: token));
 
   Future<Json> post(
     String caminho, {
@@ -96,8 +101,8 @@ class ClienteDaSessao {
     if (_sessao.geracao == geracao) await _sessao.sair();
   }
 
-  Future<Json> _comToken(
-    Future<Json> Function(String token) pedido, {
+  Future<T> _comToken<T>(
+    Future<T> Function(String token) pedido, {
     bool Function()? autorizado,
     Future<bool> Function()? revalidar,
   }) async {
@@ -134,7 +139,7 @@ class ClienteDaSessao {
 
     if (revalidar != null) await conferirPermissao();
     conferir();
-    Json resposta;
+    T resposta;
     try {
       resposta = await pedido(credenciais.tokenDeAcesso);
     } on ErroDaApi catch (erro) {

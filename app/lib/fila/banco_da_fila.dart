@@ -1,10 +1,13 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
 
 import '../api/cliente_api.dart';
 import 'item_da_fila.dart';
 import 'uuid_v7.dart';
+
+typedef PedidoLocal = ({String id, String estado, bool baixado});
 
 typedef Selo = ({String metodo, String estado, String? motivo});
 
@@ -34,6 +37,14 @@ class BancoDaFila {
 
   static const _criar = '''
     PRAGMA busy_timeout = 3000;
+    PRAGMA secure_delete = ON;
+    CREATE TABLE IF NOT EXISTS certificate_requests (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL UNIQUE,
+      state TEXT NOT NULL DEFAULT 'pending',
+      recorded_at INTEGER NOT NULL,
+      pdf BLOB
+    );
     CREATE TABLE IF NOT EXISTS passport (
       id TEXT PRIMARY KEY,
       account_id TEXT NOT NULL,
@@ -59,6 +70,15 @@ class BancoDaFila {
     );
     CREATE INDEX IF NOT EXISTS outbox_ready
       ON outbox (state, account_id, priority, next_try_at);
+    CREATE TRIGGER IF NOT EXISTS certificate_sent AFTER DELETE ON outbox
+    WHEN OLD.type='certificate_request' AND OLD.state='pending' BEGIN
+      UPDATE certificate_requests SET state='received'
+        WHERE id=OLD.id AND state='pending';
+    END;
+    CREATE TRIGGER IF NOT EXISTS certificate_failed AFTER UPDATE OF state ON outbox
+    WHEN NEW.type='certificate_request' AND NEW.state='rejected' BEGIN
+      UPDATE certificate_requests SET state='failed' WHERE id=NEW.id;
+    END;
     CREATE TRIGGER IF NOT EXISTS passport_sent AFTER DELETE ON outbox
     WHEN OLD.type='stamp' AND OLD.state='pending' BEGIN
       UPDATE passport SET state='sent' WHERE id=OLD.id AND state='pending';
@@ -118,9 +138,78 @@ class BancoDaFila {
       ),
   };
 
-  /// Apenas carimbos persistem. A fila de posições existe só em memória.
+  PedidoLocal? pedido(String conta) {
+    final linha = _db.select(
+      'SELECT id,state,pdf IS NOT NULL AS baixado FROM certificate_requests WHERE account_id=?',
+      [conta],
+    ).firstOrNull;
+    return linha == null
+        ? null
+        : (
+            id: linha['id'] as String,
+            estado: linha['state'] as String,
+            baixado: linha['baixado'] == 1,
+          );
+  }
+
+  /// O pedido e o evento entram juntos. Nunca reaproveita uma recusa humana
+  /// como falha de envio, nem duplica um pedido por toque repetido.
+  void pedirCertificado(String conta, int versao, DateTime agora) {
+    final item = ItemDaFila(
+      id: uuidV7(agora: agora),
+      contaId: conta,
+      tipo: TipoDeItem.certificado,
+      dados: {'route': 'rota-da-luz', 'version': versao},
+      registradoEm: agora,
+    );
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      _db.execute(
+        "INSERT INTO certificate_requests(id,account_id,recorded_at) VALUES(?,?,?) "
+        "ON CONFLICT(account_id) DO UPDATE SET id=excluded.id,recorded_at=excluded.recorded_at,state='pending',pdf=NULL "
+        "WHERE state='failed'",
+        [item.id, conta, agora.millisecondsSinceEpoch],
+      );
+      if (_db.updatedRows == 1) {
+        _guardar(item);
+        if (_db.updatedRows != 1) throw Exception('Falha ao guardar pedido.');
+      }
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  void atualizarPedido(String conta, String id, String estado) => _db.execute(
+    "UPDATE certificate_requests SET state=? WHERE account_id=? AND id=? AND state IN ('received','in_review','approved')",
+    [estado, conta, id],
+  );
+
+  /// A cópia validada substitui a anterior numa única escrita atômica.
+  void guardarPdf(String conta, String id, Uint8List bytes) => _db.execute(
+    "UPDATE certificate_requests SET pdf=? WHERE account_id=? AND id=? AND state='issued'",
+    [bytes, conta, id],
+  );
+
+  Uint8List? pdf(String conta, String id) =>
+      _db.select(
+            "SELECT pdf FROM certificate_requests WHERE account_id=? AND id=? AND state='issued'",
+            [conta, id],
+          ).firstOrNull?['pdf']
+          as Uint8List?;
+
+  void limparPdfs({String? manter}) => _db.execute(
+    'UPDATE certificate_requests SET pdf=NULL WHERE pdf IS NOT NULL AND account_id IS NOT ?',
+    [manter],
+  );
+
+  /// A fila de posições existe só em memória. O certificado tem transação própria.
   void guardar(ItemDaFila item) {
-    if (item.tipo != TipoDeItem.carimbo) return;
+    if (item.tipo == TipoDeItem.carimbo) _guardar(item);
+  }
+
+  void _guardar(ItemDaFila item) {
     _db.execute(
       'INSERT OR IGNORE INTO outbox '
       '(id, account_id, type, priority, data, recorded_at, attempts) '
@@ -137,18 +226,19 @@ class BancoDaFila {
     );
   }
 
-  /// Até [limite] carimbos prontos de [contaId], os mais novos primeiro.
+  /// Até [limite] itens prontos de [contaId], os mais novos primeiro.
   List<ItemDaFila> prontos({
     required String contaId,
     required DateTime agora,
     required int limite,
+    bool certificados = false,
   }) {
     final linhas = _db.select(
       "SELECT * FROM outbox WHERE state = 'pending' AND account_id = ? "
-      "AND type = 'stamp' "
+      "AND (type = 'stamp' OR (type = 'certificate_request' AND ? = 1)) "
       'AND next_try_at <= ? '
       'ORDER BY priority, recorded_at DESC LIMIT ?',
-      [contaId, agora.millisecondsSinceEpoch, limite],
+      [contaId, certificados ? 1 : 0, agora.millisecondsSinceEpoch, limite],
     );
     return [for (final linha in linhas) ?_ler(linha)];
   }
@@ -183,6 +273,11 @@ class BancoDaFila {
     try {
       _db.execute(
         "UPDATE passport SET state='expired' WHERE state='pending' AND recorded_at < ?",
+        args,
+      );
+      // Remover antes da fila: expiração não é recibo de entrega.
+      _db.execute(
+        'DELETE FROM certificate_requests WHERE recorded_at < ?',
         args,
       );
       _db.execute('DELETE FROM outbox WHERE recorded_at < ?', args);

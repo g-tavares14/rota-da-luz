@@ -54,6 +54,7 @@ dependencies:
   mobile_scanner: ^7.5.1
   cryptography: ^2.9.0
   battery_plus: ^7.1.2
+  printing: ^5.14.3
 dev_dependencies:
   flutter_test:
     sdk: flutter

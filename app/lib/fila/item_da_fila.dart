@@ -4,7 +4,8 @@ import '../api/cliente_api.dart';
 /// e o cadastro não vão por ela.
 enum TipoDeItem {
   carimbo('stamp', 1),
-  posicao('position', 2);
+  posicao('position', 2),
+  certificado('certificate_request', 3);
 
   const TipoDeItem(this.valorNaApi, this.prioridade);
 
@@ -17,6 +18,7 @@ enum TipoDeItem {
   static TipoDeItem? ler(Object? valor) => switch (valor) {
     'stamp' => carimbo,
     'position' => posicao,
+    'certificate_request' => certificado,
     _ => null,
   };
 }

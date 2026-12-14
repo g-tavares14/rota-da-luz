@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -13,7 +14,7 @@ typedef Json = Map<String, Object?>;
 /// Faz os pedidos à API. Tudo o que dá errado na rede ou na resposta vira
 /// uma [FalhaDaApi].
 ///
-/// Só cuida de HTTP e JSON: não guarda tokens, não repete pedidos e não
+/// Só cuida de HTTP, JSON e conteúdo binário: não guarda tokens, não repete pedidos e não
 /// escreve no log.
 class ClienteApi {
   ClienteApi({
@@ -58,6 +59,43 @@ class ClienteApi {
     String? token,
     int? statusEsperado,
   }) async {
+    final resposta = await _resposta(
+      metodo,
+      caminho,
+      corpo: corpo,
+      token: token,
+    );
+    final dados = _ler(resposta);
+    if (statusEsperado != null && resposta.statusCode != statusEsperado) {
+      throw const SemResposta(MotivoSemResposta.respostaEstranha);
+    }
+    return dados;
+  }
+
+  static const limitePdf = 4 * 1024 * 1024;
+
+  /// Nunca segue redirecionamento e limita também respostas sem Content-Length.
+  Future<Uint8List> pdf(String caminho, {required String token}) async {
+    final resposta = await _resposta('GET', caminho, token: token, pdf: true);
+    if (resposta.statusCode >= 400) _ler(resposta);
+    final tipo = resposta.headers[HttpHeaders.contentTypeHeader]
+        ?.split(';')
+        .first
+        .trim()
+        .toLowerCase();
+    if (resposta.statusCode != 200 || tipo != 'application/pdf') {
+      throw const SemResposta(MotivoSemResposta.respostaEstranha);
+    }
+    return resposta.bodyBytes;
+  }
+
+  Future<http.Response> _resposta(
+    String metodo,
+    String caminho, {
+    Json? corpo,
+    String? token,
+    bool pdf = false,
+  }) async {
     final desistir = Completer<void>();
     // A API nunca redireciona. Quem faz isso é a página de login de um
     // Wi-Fi, e o token e os dados não podem ir para lá.
@@ -68,7 +106,9 @@ class ClienteApi {
             abortTrigger: desistir.future,
           )
           ..followRedirects = false
-          ..headers[HttpHeaders.acceptHeader] = 'application/json';
+          ..headers[HttpHeaders.acceptHeader] = pdf
+              ? 'application/pdf'
+              : 'application/json';
     if (token != null) {
       pedido.headers[HttpHeaders.authorizationHeader] = 'Bearer $token';
     }
@@ -79,7 +119,7 @@ class ClienteApi {
 
     final http.Response resposta;
     try {
-      resposta = await _enviar(pedido).timeout(
+      resposta = await _enviar(pedido, pdf: pdf).timeout(
         tempoLimite,
         onTimeout: () {
           // Fecha a conexão em vez de só parar de esperar por ela.
@@ -93,15 +133,31 @@ class ClienteApi {
       // O certificado recusado (TlsException) chega aqui.
       throw const SemResposta(MotivoSemResposta.semConexao);
     }
-    final dados = _ler(resposta);
-    if (statusEsperado != null && resposta.statusCode != statusEsperado) {
-      throw const SemResposta(MotivoSemResposta.respostaEstranha);
-    }
-    return dados;
+    return resposta;
   }
 
-  Future<http.Response> _enviar(http.BaseRequest pedido) async =>
-      http.Response.fromStream(await _http.send(pedido));
+  Future<http.Response> _enviar(
+    http.BaseRequest pedido, {
+    required bool pdf,
+  }) async {
+    final resposta = await _http.send(pedido);
+    if (!pdf) return http.Response.fromStream(resposta);
+    final temporario = BytesBuilder(copy: false);
+    const invalido = SemResposta(MotivoSemResposta.respostaEstranha);
+    await for (final bloco in resposta.stream) {
+      if (temporario.length + bloco.length > limitePdf) throw invalido;
+      temporario.add(bloco);
+    }
+    if (resposta.contentLength != null &&
+        resposta.contentLength != temporario.length) {
+      throw invalido;
+    }
+    return http.Response.bytes(
+      temporario.takeBytes(),
+      resposta.statusCode,
+      headers: resposta.headers,
+    );
+  }
 
   /// Junta o endereço e o caminho. O servidor é sempre o do endereço, para o
   /// token não ir para outro lugar.
