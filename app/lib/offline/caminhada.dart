@@ -13,6 +13,7 @@ import '../avisos/avisos_da_rota.dart';
 import '../avisos/banco_de_avisos.dart';
 import '../fila/banco_da_fila.dart';
 import '../fila/fila_de_saida.dart';
+import '../inatividade/verificacao.dart';
 import '../passaporte/ponto.dart';
 import '../passaporte/regioes.dart';
 import '../posicao/posicao_da_caminhada.dart';
@@ -69,6 +70,9 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   PosicaoDaCaminhada? _posicao;
   PosicaoDaCaminhada get posicao =>
       _posicao ??= PosicaoDaCaminhada(sessao, cliente, () => pacote);
+  VerificacaoLocal? _verificacao;
+  VerificacaoLocal get verificacao =>
+      _verificacao ??= VerificacaoLocal(posicao, () => pacote);
   AlertaSos? _sos;
   AlertaSos get sos =>
       _sos ??= AlertaSos(sessao, cliente, idDaCaminhada: posicao.idParaSos);
@@ -77,7 +81,16 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   final _http = http.Client();
   DownloadDoPacote? download;
   AvisosDaRota? avisos;
-  Progresso? progresso;
+  Progresso? _progresso;
+  Progresso? get progresso => _progresso;
+  set progresso(Progresso? novo) {
+    // Até uma segunda rota oficial precisa de novas adesões à caminhada.
+    if (pacote != null && !identical(novo?.pacote, pacote)) {
+      _posicao?.encerrar();
+    }
+    _progresso = novo;
+  }
+
   Pacote? get pacote => progresso?.pacote;
   String? erro;
   bool ocupado = false;
@@ -236,7 +249,6 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
       }, aoVerificarMapa: _avisar);
       if (!identical(novo, pacote)) {
         if (_fechado) return;
-        posicao.encerrar();
         progresso = Progresso(novo);
         _iniciarAvisos(fonte);
         unawaited(localizar());
@@ -359,6 +371,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
                 sos.receber(p);
                 verificarPontos(p);
                 posicao.receber(p);
+                verificacao.receber(p);
                 atual.atualizar(PontoGeo(p.latitude, p.longitude), p.accuracy);
                 situacao = p.accuracy > atual.pacote.limite / 2
                     ? 'GPS impreciso'
@@ -401,6 +414,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _fechado = true;
     _geracao++;
+    _verificacao?.dispose();
     _posicao?.dispose();
     _sos?.dispose();
     avisos?.dispose();

@@ -245,27 +245,18 @@ void main() {
   });
 
   group('Tudo bem?', () {
-    testWidgets('mostra a pergunta e a contagem correndo', (tester) async {
+    testWidgets('o link direto mostra só a prévia sem ativar a contagem', (
+      tester,
+    ) async {
       await abrir(tester, Rotas.tudoBem);
-
-      expect(find.text('Tudo bem,\nAna?'), findsOneWidget);
-      expect(find.textContaining('há 2 horas'), findsOneWidget);
+      expect(find.text('Tudo bem?'), findsOneWidget);
+      expect(find.textContaining('Prévia'), findsOneWidget);
       expect(find.text('15:00'), findsOneWidget);
-
-      await tester.pump(const Duration(seconds: 28));
-      expect(find.text('14:32'), findsOneWidget);
-      expect(find.textContaining('avisamos o Marcos'), findsOneWidget);
-    });
-
-    testWidgets('a contagem para em zero', (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        const MaterialApp(home: TelaTudoBem(prazo: Duration(seconds: 2))),
-      );
-      await tester.pump(const Duration(seconds: 5));
-      expect(find.text('00:00'), findsOneWidget);
+      await tester.pump(const Duration(minutes: 16));
+      expect(find.text('15:00'), findsOneWidget);
+      expect(find.textContaining('só no celular'), findsOneWidget);
+      expect(find.textContaining('SMS'), findsNothing);
+      expect(find.textContaining('Marcos'), findsNothing);
     });
 
     testWidgets('Estou bem fecha e confirma', (tester) async {

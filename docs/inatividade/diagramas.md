@@ -1,6 +1,6 @@
-# “Tudo bem?”: fluxos propostos
+# “Tudo bem?”: fluxos aprovados
 
-Os [critérios de parada e de resposta](README.md) ainda aguardam revisão.
+Os [critérios de parada e de resposta](README.md) valem para a opção A, sem comunicação externa.
 
 ## Verificação no aparelho
 
@@ -36,7 +36,6 @@ sequenceDiagram
     actor P as Peregrino
     participant A as App
     participant G as GPS do mapa
-    participant S as API (somente na opção B)
     A->>P: Tudo bem? Prazo de 15 min
     alt Resposta ou interrupção
         A->>A: Cancelar alerta
@@ -45,12 +44,8 @@ sequenceDiagram
         G-->>A: Nova leitura após o prazo
         alt Sequência inválida ou movimento
             A->>A: Cancelar alerta
-        else Parada confirmada e opção A ou sem condições para B
+        else Parada confirmada
             A->>P: Alerta só no aparelho e acesso ao SOS
-        else Parada confirmada e B autorizada com plantão disponível
-            A->>S: Pedido de verificação distinto do SOS
-            S-->>A: Recibo ou falta de confirmação
-            A->>P: Informar apenas o resultado conhecido
         end
     end
 ```
