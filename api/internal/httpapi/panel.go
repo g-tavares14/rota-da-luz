@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"mime"
@@ -44,6 +45,7 @@ func WithPanel(store postgres.Panel, codes Codes, hasher verification.Hasher, or
 
 func (p *panelAPI) register(m *http.ServeMux, fast *concurrencyLimiter) {
 	p.dataRoutes(m, fast)
+	p.incidentRoutes(m, fast)
 	// Limita a memória usada em paralelo pelo Argon2id.
 	login := newLimiter(4, p.log)
 	m.HandleFunc("POST /v1/panel/login", p.originCheck(login.wrap(p.login)))
@@ -72,13 +74,17 @@ func (p *panelAPI) originCheck(next http.HandlerFunc) http.HandlerFunc {
 type protectedPanel func(http.ResponseWriter, *http.Request, postgres.PanelUser)
 
 func (p *panelAPI) protect(next protectedPanel) http.HandlerFunc {
+	return p.authorize(next, p.store.Current)
+}
+
+func (p *panelAPI) authorize(next protectedPanel, current func(context.Context, string) (postgres.PanelUser, error)) http.HandlerFunc {
 	return p.originCheck(func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(p.cookieName())
 		if err != nil || !session.ValidPanelToken(cookie.Value) {
 			writeUnauthorized(w, p.log)
 			return
 		}
-		user, err := p.store.Current(r.Context(), cookie.Value)
+		user, err := current(r.Context(), cookie.Value)
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeUnauthorized(w, p.log)
 			return

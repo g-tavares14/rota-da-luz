@@ -107,13 +107,22 @@ func (p Panel) Confirm(ctx context.Context, req verification.ConfirmRequest, has
 
 // Current controla o prazo absoluto e o tempo de inatividade no relógio do banco.
 func (p Panel) Current(ctx context.Context, token string) (PanelUser, error) {
+	return p.current(ctx, token, true)
+}
+
+// Observe verifica a sessão sem renovar a inatividade por consultas automáticas.
+func (p Panel) Observe(ctx context.Context, token string) (PanelUser, error) {
+	return p.current(ctx, token, false)
+}
+
+func (p Panel) current(ctx context.Context, token string, touch bool) (PanelUser, error) {
 	var user PanelUser
 	err := p.Pool.QueryRow(ctx, `WITH active AS (
  SELECT u.id,u.name,s.id sid,s.last_used_at FROM sessions s JOIN panel_users u ON u.id=s.panel_user_id
  WHERE s.audience='panel' AND s.token_hash=$1 AND s.revoked_at IS NULL AND u.disabled_at IS NULL
  AND s.expires_at>now() AND s.last_used_at>now()-interval '8 hours'
- ), touched AS (UPDATE sessions SET last_used_at=now() FROM active WHERE sessions.id=active.sid AND active.last_used_at<now()-interval '1 minute')
- SELECT id,name FROM active`, session.Hash(token)).Scan(&user.ID, &user.Name)
+ ), touched AS (UPDATE sessions SET last_used_at=now() FROM active WHERE $2 AND sessions.id=active.sid AND active.last_used_at<now()-interval '1 minute')
+ SELECT id,name FROM active`, session.Hash(token), touch).Scan(&user.ID, &user.Name)
 	return user, err
 }
 

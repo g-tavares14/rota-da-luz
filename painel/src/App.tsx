@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from "react-router";
 import { expirou, mensagem, pedir, type Usuario } from "./api";
 import { CascaDoPainel } from "./componentes/CascaDoPainel";
 import { CabecalhoDaPagina } from "./componentes/CabecalhoDaPagina";
+import { Plantao, AlertaDePlantao } from "./telas/ocorrencia/Plantao";
+import { Ocorrencias } from "./telas/ocorrencia/Ocorrencias";
 import { Rotas } from "./navegacao";
 import { rotasDoPainel } from "./rotasDoPainel";
 import { TelaEntrar } from "./telas/entrar/TelaEntrar";
@@ -19,12 +21,7 @@ const paginas = rotasDoPainel({
       resumo="Publicação de avisos ainda indisponível."
     />
   ),
-  [Rotas.ocorrencia]: (
-    <CabecalhoDaPagina
-      titulo="Ocorrências"
-      resumo="Monitoramento de SOS ainda indisponível."
-    />
-  ),
+  [Rotas.ocorrencia]: <Ocorrencias />,
 });
 
 export function App() {
@@ -99,7 +96,15 @@ export function App() {
       {erro && <p role="alert">{erro}</p>}
       <Routes>
         <Route
-          element={<CascaDoPainel plantonista={plantonista} sair={sair} />}
+          element={
+            <Plantao key={usuario.id}>
+              <CascaDoPainel
+                plantonista={plantonista}
+                sair={sair}
+                alerta={<AlertaDePlantao />}
+              />
+            </Plantao>
+          }
         >
           {paginas}
           <Route
