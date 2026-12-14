@@ -21,15 +21,18 @@ import 'app_de_teste.dart';
 /// Relógio fixo dos testes.
 final agora = DateTime.utc(2027, 3, 10, 9);
 
-Credenciais par(int n, {Duration acessoVale = const Duration(hours: 1)}) =>
-    Credenciais(
-      tokenDeAcesso: 'rdl_at_$n',
-      acessoVenceEm: agora.add(acessoVale),
-      tokenDeRenovacao: 'rdl_rt_$n',
-      renovacaoVenceEm: agora.add(const Duration(days: 90)),
-      contaId: '5f1c',
-      cadastroCompleto: true,
-    );
+Credenciais par(
+  int n, {
+  String conta = '5f1c',
+  Duration acessoVale = const Duration(hours: 1),
+}) => Credenciais(
+  tokenDeAcesso: 'rdl_at_$n',
+  acessoVenceEm: agora.add(acessoVale),
+  tokenDeRenovacao: 'rdl_rt_$n',
+  renovacaoVenceEm: agora.add(const Duration(days: 90)),
+  contaId: conta,
+  cadastroCompleto: true,
+);
 
 http.Response json(int status, Map<String, Object?> corpo) => http.Response(
   jsonEncode(corpo),
@@ -261,6 +264,104 @@ void main() {
       await pedido;
 
       expect(api.pedidos, ['GET /v1/me rdl_at_1', 'GET /v1/me rdl_at_2']);
+    });
+
+    for (final resultado in [
+      naoAutorizado(),
+      json(200, {'ok': true}),
+    ]) {
+      test(
+        'ignora resposta ${resultado.statusCode} de outra entrada',
+        () async {
+          await abrirSessao(par(1));
+          final resposta = Completer<http.Response>();
+          final api = ApiFalsa((_, _) => resposta.future);
+          final pedido = clienteCom(api).get('/v1/me');
+          await pumpEventQueue();
+          await sessao.abrir(par(2, conta: 'b'));
+          resposta.complete(resultado);
+          await expectLater(pedido, throwsA(ClienteDaSessao.semSessao));
+          expect(api.pedidos, hasLength(1));
+          expect(guardadas()?.contaId, 'b');
+        },
+      );
+    }
+
+    for (final resultado in [renovou(2), sessaoTerminou('session_revoked')]) {
+      test('isola renovação ${resultado.statusCode} após reentrada', () async {
+        const vencido = Duration.zero;
+        await abrirSessao(par(1, acessoVale: vencido));
+        final resposta = Completer<http.Response>();
+        final api = ApiFalsa((pedido, token) {
+          if (pedido.url.path != '/v1/sessions/refresh') {
+            return Future.value(json(200, {}));
+          }
+          return pedido.body.contains('rdl_rt_1')
+              ? resposta.future
+              : Future.value(renovou(4));
+        });
+        final cliente = clienteCom(api);
+        final anterior = cliente.get('/v1/me');
+        await pumpEventQueue();
+        await sessao.sair();
+        await sessao.abrir(par(3, acessoVale: vencido));
+        await cliente.get('/v1/me');
+        resposta.complete(resultado);
+        await expectLater(anterior, throwsA(isA<ErroDaApi>()));
+        expect(guardadas()?.tokenDeAcesso, 'rdl_at_4');
+        expect(sessao.credenciais?.tokenDeAcesso, 'rdl_at_4');
+        expect(api.pedidos, [
+          'POST /v1/sessions/refresh rdl_rt_1',
+          'POST /v1/sessions/refresh rdl_rt_3',
+          'GET /v1/me rdl_at_4',
+        ]);
+      });
+    }
+
+    test('renovação tardia não reabre a sessão', () async {
+      await abrirSessao(par(1, acessoVale: Duration.zero));
+      final resposta = Completer<http.Response>();
+      final api = ApiFalsa((_, _) => resposta.future);
+      final pedido = clienteCom(api).get('/v1/me');
+      await pumpEventQueue();
+      await sessao.sair();
+      resposta.complete(renovou(2));
+      await expectLater(pedido, throwsA(ClienteDaSessao.semSessao));
+      expect(cofre.valores, isEmpty);
+      expect(sessao.aberta, isFalse);
+    });
+
+    test('recusa renovação de conta divergente', () async {
+      await abrirSessao(par(1, conta: 'outra', acessoVale: Duration.zero));
+      final api = ApiFalsa((_, _) async => renovou(2));
+      await expectLater(
+        clienteCom(api).get('/v1/me'),
+        throwsA(isA<SemResposta>()),
+      );
+      expect(api.pedidos, hasLength(1));
+      expect(guardadas()?.contaId, 'outra');
+    });
+
+    test('revalida autorização de envio depois de renovar', () async {
+      await abrirSessao(par(1));
+      var autorizado = true;
+      final api = ApiFalsa((pedido, token) async {
+        if (pedido.url.path == '/v1/sessions/refresh') {
+          autorizado = false;
+          return renovou(2);
+        }
+        return naoAutorizado();
+      });
+      await expectLater(
+        clienteCom(api)
+            .post('/v1/outbox', corpo: {}, autorizado: () => autorizado),
+        throwsA(ClienteDaSessao.semSessao),
+      );
+      expect(api.pedidos, [
+        'POST /v1/outbox rdl_at_1',
+        'POST /v1/sessions/refresh rdl_rt_1',
+      ]);
+      expect(sessao.aberta, isTrue);
     });
 
     for (final (nome, falha) in [
