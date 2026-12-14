@@ -587,7 +587,7 @@ func saveStages(ctx context.Context, tx pgx.Tx, routeID int16, stages []route.St
 			return false, fmt.Errorf("gravar a etapa %d: %w", s.Number, err)
 		}
 	}
-	return true, nil
+	return true, closeChangedNotices(ctx, tx, routeID)
 }
 
 // loadStages lê as etapas da rota em ordem.

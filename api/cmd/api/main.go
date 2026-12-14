@@ -149,6 +149,7 @@ func run(log *slog.Logger) error {
 		"verificações": repo,
 		"acessos":      panel,
 		"ocorrências":  incidents,
+		"avisos":       postgres.Notices{Pool: db},
 		"sessões":      sessions,
 		"contas":       postgres.NewAccounts(db),
 	})
