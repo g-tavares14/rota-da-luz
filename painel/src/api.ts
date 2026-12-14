@@ -61,6 +61,7 @@ export function useDados<T>(rota: string) {
     chave: string;
     dados?: T;
     erro?: string;
+    status?: number;
   }>();
   const [versao, atualizar] = useState(0);
   const chave = rota + "#" + versao;
@@ -71,7 +72,8 @@ export function useDados<T>(rota: string) {
         if (!controle.signal.aborted) salvar({ chave, dados });
       })
       .catch((erro) => {
-        if (!controle.signal.aborted) salvar({ chave, erro: mensagem(erro) });
+        if (!controle.signal.aborted)
+          salvar({ chave, erro: mensagem(erro), status: erro?.status });
       });
     return () => controle.abort();
   }, [rota, chave]);

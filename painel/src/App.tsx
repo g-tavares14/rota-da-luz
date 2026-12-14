@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { expirou, mensagem, pedir, type Usuario } from "./api";
 import { CascaDoPainel } from "./componentes/CascaDoPainel";
+import { FilasDeRevisao } from "./telas/certificados/FilasDeRevisao";
 import { Avisos } from "./telas/avisos/Avisos";
 import { Plantao, AlertaDePlantao } from "./telas/ocorrencia/Plantao";
 import { Ocorrencias } from "./telas/ocorrencia/Ocorrencias";
@@ -10,11 +11,19 @@ import { rotasDoPainel } from "./rotasDoPainel";
 import { TelaEntrar } from "./telas/entrar/TelaEntrar";
 import { Resumo, Pontos, Peregrinos, Revisoes } from "./telas/Equipe";
 
+// A opção de ensaio não concede acesso: a API autoriza cada consulta e decisão.
+function Certificados() {
+  if (import.meta.env.DEV && import.meta.env.VITE_CERTIFICATES === "true") {
+    return <FilasDeRevisao />;
+  }
+  return <Revisoes />;
+}
+
 const paginas = rotasDoPainel({
   [Rotas.visaoGeral]: <Resumo />,
   [Rotas.pontos]: <Pontos />,
   [Rotas.peregrinos]: <Peregrinos />,
-  [Rotas.certificados]: <Revisoes />,
+  [Rotas.certificados]: <Certificados />,
   [Rotas.avisos]: <Avisos />,
   [Rotas.ocorrencia]: <Ocorrencias />,
 });
