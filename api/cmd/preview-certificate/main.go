@@ -40,7 +40,7 @@ func run(args []string, out io.Writer) error {
 		if len(args) != 1 {
 			return errors.New("use -pdf sozinho; a amostra é fixa e não avalia os carimbos")
 		}
-		return samplePDF(out)
+		return certificate.SamplePDF(out)
 	}
 	account := uuid.NewV7()
 	var passages []certificate.Passage

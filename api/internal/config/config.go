@@ -74,6 +74,8 @@ type Config struct {
 	// ROUTE_TILES_FILE. Vazia: a API sobe sem mapa
 	// (docs/mapa-offline/README.md, seção 4.1).
 	RouteTilesFile string
+	// Certificates só é definido no laboratório local de desenvolvimento.
+	Certificates *CertificateLab
 }
 
 // cpfKeyBytes é o tamanho da chave dos CPFs (AES-256).
@@ -118,6 +120,9 @@ func LoadFrom(lookup func(string) string) (Config, error) {
 	}
 	if cfg.Env != EnvDevelopment && cfg.Env != EnvProduction {
 		return Config{}, fmt.Errorf("config: APP_ENV=%q, use %q ou %q", cfg.Env, EnvDevelopment, EnvProduction)
+	}
+	if err := cfg.readCertificates(lookup); err != nil {
+		return Config{}, err
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("config: DATABASE_URL não definida")

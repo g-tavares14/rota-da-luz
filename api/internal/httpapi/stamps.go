@@ -30,7 +30,7 @@ type stampEndpoint struct {
 	key   ed25519.PublicKey
 }
 
-func (e *stampEndpoint) handler(log *slog.Logger, positions bool) http.HandlerFunc {
+func (e *stampEndpoint) handler(log *slog.Logger, positions, certificates bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); media != "application/json" {
@@ -50,7 +50,7 @@ func (e *stampEndpoint) handler(log *slog.Logger, positions bool) http.HandlerFu
 			writeError(w, log, 400, "invalid_batch", msgInvalidRequest)
 			return
 		}
-		results, items, indices := validItems(batch.Items, e.key, positions)
+		results, items, indices := validItems(batch.Items, e.key, positions, certificates)
 		if len(items) > 0 {
 			account := appSessionFrom(r.Context()).Account
 			saved, err := e.store.Save(r.Context(), account.ID, items)
@@ -67,13 +67,13 @@ func (e *stampEndpoint) handler(log *slog.Logger, positions bool) http.HandlerFu
 	}
 }
 
-func validItems(rawItems []json.RawMessage, key ed25519.PublicKey, positions bool) ([]stamp.Result, []stamp.Item, []int) {
+func validItems(rawItems []json.RawMessage, key ed25519.PublicKey, positions, certificates bool) ([]stamp.Result, []stamp.Item, []int) {
 	results := make([]stamp.Result, len(rawItems))
 	var items []stamp.Item
 	var indices []int
 	for n, raw := range rawItems {
 		item, result := stamp.Decode(raw, key)
-		if item.Position != nil && !positions {
+		if item.Position != nil && !positions || item.Type == stamp.CertificateRequest && !certificates {
 			result = stamp.Result{ID: item.ID, Status: "rejected", Error: "invalid_item"}
 		}
 		results[n] = result
