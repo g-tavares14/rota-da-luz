@@ -16,6 +16,9 @@ automaticamente em cada cidade para o certificado no fim.
 | `docs/`          | Especificações e diagramas antes de implementar |
 | `docs/decisoes/` | Histórico das principais decisões (ADR)         |
 
+Para preparar o [piloto](docs/piloto.md), veja as pendências de campo e como
+ensaiar a restauração do banco sem usar dados de peregrinos.
+
 ## Rodar o app
 
 Precisa do Flutter 3.50 ou mais novo.
