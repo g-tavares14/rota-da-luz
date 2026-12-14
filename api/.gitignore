@@ -10,3 +10,6 @@ cobertura.txt
 
 # Mapa offline gerado por data/mapa/gerar_tiles.py (~10 MB; fica fora do git)
 *.pmtiles
+
+# Ensaio local sem validade de cmd/preview-certificate
+/amostra.pdf

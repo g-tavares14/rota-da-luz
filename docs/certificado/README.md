@@ -119,6 +119,21 @@ a página pública, não carregar recursos de terceiros e não expor listagem.
 Remover cópias privadas do aparelho ao sair da conta; não confundir logout
 com perda de conexão. A fila pendente continua isolada por conta.
 
+### Ensaio local do PDF, sem emissão
+
+Na pasta `api/` do repositório, rode:
+
+```sh
+go run ./cmd/preview-certificate -pdf > amostra.pdf
+```
+
+Abra o arquivo e confira a folha A4 em paisagem, os acentos e os dois avisos
+**AMOSTRA SEM VALIDADE** (marca d’água e faixa amarela). O comando incorpora
+as [fontes do app](../../app/assets/fontes/) e só usa dados fictícios fixos.
+Não aceita nomes nem cenários de carimbo junto com `-pdf`. Não consulta a
+API ou o banco, não emite nem registra certificados e não gera código,
+QR ou endereço público. A amostra não define o emissor nem o domínio.
+
 ## 5. Pontos a confirmar antes da implementação
 
 - A associação precisa confirmar o emissor, o domínio da verificação e os
