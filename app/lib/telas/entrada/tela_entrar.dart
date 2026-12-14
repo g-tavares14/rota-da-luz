@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -292,7 +291,12 @@ class _TelaEntrarState extends State<TelaEntrar> {
           ),
         ),
         const SizedBox(height: MedidasRota.espacoP),
-        const _AvisoDeTermos(),
+        // Só vincular os textos oficiais após aprovação da associação (#81).
+        Text(
+          'Os Termos de uso e a Política de privacidade estão em preparação.',
+          style: Theme.of(context).textTheme.bodyMedium,
+          textAlign: TextAlign.center,
+        ),
       ],
     );
   }
@@ -320,67 +324,6 @@ class _PrefixoDoPais extends StatelessWidget {
         ),
         child: Text('+55', style: Theme.of(context).textTheme.titleLarge),
       ),
-    );
-  }
-}
-
-/// "Ao continuar, você aceita os Termos de uso e a Política de privacidade."
-class _AvisoDeTermos extends StatefulWidget {
-  const _AvisoDeTermos();
-
-  @override
-  State<_AvisoDeTermos> createState() => _AvisoDeTermosState();
-}
-
-class _AvisoDeTermosState extends State<_AvisoDeTermos> {
-  late final _termos = TapGestureRecognizer()..onTap = _avisarQueFalta;
-  late final _privacidade = TapGestureRecognizer()..onTap = _avisarQueFalta;
-
-  // Os textos oficiais ainda vão ser escritos com a associação.
-  void _avisarQueFalta() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Este documento ainda está sendo escrito.'),
-        ),
-      );
-  }
-
-  @override
-  void dispose() {
-    _termos.dispose();
-    _privacidade.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = PaletaRota.of(context);
-    final estilo = Theme.of(context).textTheme.bodyMedium;
-    final link = estilo?.copyWith(
-      color: p.link,
-      fontWeight: TipografiaRota.extraNegrito,
-      decoration: TextDecoration.underline,
-      decorationColor: p.link,
-    );
-
-    return Text.rich(
-      TextSpan(
-        style: estilo,
-        children: [
-          const TextSpan(text: 'Ao continuar, você aceita os '),
-          TextSpan(text: 'Termos de uso', style: link, recognizer: _termos),
-          const TextSpan(text: ' e a '),
-          TextSpan(
-            text: 'Política de privacidade (LGPD)',
-            style: link,
-            recognizer: _privacidade,
-          ),
-          const TextSpan(text: '.'),
-        ],
-      ),
-      textAlign: TextAlign.center,
     );
   }
 }

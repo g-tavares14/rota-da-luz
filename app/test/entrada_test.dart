@@ -68,20 +68,27 @@ void main() {
   }
 
   group('Entrar', () {
-    testWidgets('mostra o celular, o aviso de internet e os termos', (
-      tester,
-    ) async {
-      await abrir(tester, Rotas.entrar);
+    testWidgets(
+      'mostra o celular, o aviso de internet e os documentos em preparação',
+      (tester) async {
+        await abrir(tester, Rotas.entrar);
 
-      expect(find.text('Entre com seu celular'), findsOneWidget);
-      expect(find.text('+55'), findsOneWidget);
-      expect(find.text('Receber código por SMS'), findsOneWidget);
-      expect(
-        find.textContaining('Só este passo precisa de internet'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Termos de uso'), findsOneWidget);
-    });
+        expect(find.text('Entre com seu celular'), findsOneWidget);
+        expect(find.text('+55'), findsOneWidget);
+        expect(find.text('Receber código por SMS'), findsOneWidget);
+        expect(
+          find.textContaining('Só este passo precisa de internet'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Os Termos de uso e a Política de privacidade estão em preparação.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('você aceita'), findsNothing);
+      },
+    );
 
     testWidgets('valida número e DDD antes de chamar a API', (tester) async {
       var chamouApi = false;
@@ -160,6 +167,8 @@ void main() {
 
       await tocar(tester, find.text('Prefiro usar e-mail'));
       expect(find.text('Entre com seu e-mail'), findsOneWidget);
+      expect(find.textContaining('estão em preparação'), findsOneWidget);
+      expect(find.textContaining('você aceita'), findsNothing);
       expect(find.text('Receber código por e-mail'), findsOneWidget);
       expect(find.byKey(const ValueKey('campo-celular')), findsNothing);
 
