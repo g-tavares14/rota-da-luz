@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { semOcorrencias } from "./testes/semOcorrencias";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -12,7 +13,7 @@ it("não troca áreas indisponíveis do painel autenticado pelas prévias", asyn
     .mockResolvedValueOnce(
       Response.json({ user: { id: "teste", name: "Equipe atual" } }),
     );
-  vi.stubGlobal("fetch", api);
+  vi.stubGlobal("fetch", semOcorrencias(api));
   const usuario = userEvent.setup();
   render(
     <MemoryRouter initialEntries={["/ocorrencias"]}>
@@ -26,9 +27,7 @@ it("não troca áreas indisponíveis do painel autenticado pelas prévias", asyn
     "aria-current",
     "page",
   );
-  expect(
-    screen.getByText("Monitoramento de SOS ainda indisponível."),
-  ).toBeVisible();
+  expect(await screen.findByText("Nenhuma ocorrência ativa.")).toBeVisible();
   expect(screen.queryByRole("link", { name: /Ligar/ })).not.toBeInTheDocument();
 
   await usuario.click(menu.getByRole("link", { name: "Avisos" }));
@@ -59,7 +58,7 @@ it("uma rota desconhecida leva ao resumo real e uma sessão vencida volta ao log
       }),
     )
     .mockResolvedValueOnce(Response.json({}, { status: 401 }));
-  vi.stubGlobal("fetch", api);
+  vi.stubGlobal("fetch", semOcorrencias(api));
   const usuario = userEvent.setup();
   render(
     <MemoryRouter initialEntries={["/nao-existe"]}>

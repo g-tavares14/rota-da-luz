@@ -1,3 +1,11 @@
+.plantao {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+}
+
 .faixa {
   border: var(--borda);
   border-radius: 14px;

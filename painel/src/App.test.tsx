@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { semOcorrencias } from "./testes/semOcorrencias";
 import * as csv from "./telas/peregrinos/exportar";
 
 const equipe = { user: { id: "equipe", name: "Luiza Silva" } };
@@ -22,7 +23,7 @@ function resposta(dados: unknown, status = 200) {
 function abrir(rota: string, ...respostas: Response[]) {
   const api = vi.fn<typeof fetch>();
   for (const r of respostas) api.mockResolvedValueOnce(r);
-  vi.stubGlobal("fetch", api);
+  vi.stubGlobal("fetch", semOcorrencias(api));
   const usuario = userEvent.setup();
   render(
     <MemoryRouter initialEntries={[rota]}>

@@ -10,8 +10,11 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
+	"uuid"
 
 	"github.com/g-tavares14/rota-da-luz/api/internal/httpapi"
+	"github.com/g-tavares14/rota-da-luz/api/internal/incident"
 	"github.com/g-tavares14/rota-da-luz/api/internal/postgres"
 	"github.com/g-tavares14/rota-da-luz/api/internal/verification"
 	"github.com/g-tavares14/rota-da-luz/api/migrations"
@@ -77,6 +80,7 @@ func TestPanelSignIn(t *testing.T) {
 	}
 	const login = `{"email":"Equipe@example.org","password":"uma frase de teste"}`
 	call("panel/me", "", origin, 401)
+	call("panel/incidents?active=true", "", origin, 401)
 	call("panel/login", login, "", 403)
 	call("panel/login", login, "https://outro.example.org", 403)
 	challenge := call("panel/login", login, origin, 200)
@@ -104,6 +108,35 @@ func TestPanelSignIn(t *testing.T) {
 	for _, path := range []string{"overview", "points", "reviews", "pilgrims?q=ana"} {
 		call("panel/"+path, "", origin, 200)
 	}
+	var account uuid.UUID
+	if err = db.QueryRow(ctx, "INSERT INTO accounts(id,email) VALUES(gen_random_uuid(),'sos@example.org') RETURNING id").Scan(&account); err != nil {
+		t.Fatal(err)
+	}
+	alertID := uuid.NewV7()
+	if _, _, _, err = (postgres.Incidents{Pool: db}).Open(ctx, account, alertID, time.Now(), incident.Reading{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(ctx, "UPDATE sessions SET last_used_at=now()-interval '7 hours' WHERE audience='panel'"); err != nil {
+		t.Fatal(err)
+	}
+	detail := "panel/incidents/" + alertID.String()
+	alerts := call("panel/incidents?active=true", "", origin, 200)
+	if alerts.Header().Get("Cache-Control") != "no-store" || !strings.Contains(alerts.Body.String(), alertID.String()) {
+		t.Fatal("lista de ocorrências incorreta")
+	}
+	call("panel/incidents/invalido", "", origin, 400)
+	call(detail, "", origin, 200)
+	var idle bool
+	if err = db.QueryRow(ctx, "SELECT last_used_at<now()-interval '6 hours' FROM sessions WHERE audience='panel'").Scan(&idle); err != nil || !idle {
+		t.Fatal("consulta automática renovou a sessão", err)
+	}
+	call(detail+"/acknowledge", "{}", "", 403)
+	call(detail+"/close", `{"reason":"Antes do aceite"}`, origin, 409)
+	call(detail+"/acknowledge", "{}", origin, 204)
+	call(detail+"/acknowledge", "{}", origin, 409)
+	call(detail+"/close", `{"reason":"   "}`, origin, 422)
+	call(detail+"/close", `{"reason":"Atendimento concluído"}`, origin, 204)
+	call(detail, "", origin, 404)
 	call("panel/logout", "{}", "", 403)
 	call("panel/logout", "{}", origin, 204)
 	call("panel/me", "", origin, 401)

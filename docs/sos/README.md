@@ -2,8 +2,8 @@
 
 Proposta para revisão da associação · F6.2 · [#65](https://github.com/g-tavares14/rota-da-luz/issues/65)
 
-A API (#66) e o app (#67) implementam o pedido de ajuda. O atendimento no
-painel (#68) ainda está em planejamento. A associação é um
+A API (#66) e o app (#67) implementam o pedido de ajuda. O painel (#68)
+mostra alertas e permite assumir e encerrar ocorrências. A associação é um
 canal de apoio. Em risco imediato, orientar a ligar para o serviço público
 adequado. Nunca prometer resgate ou atendimento em determinado prazo.
 
@@ -161,7 +161,7 @@ uma ocorrência já recebida pela associação.
 
 ## 4. Plantão e painel
 
-Consultar `GET /v1/panel/incidents?active=true` ao entrar, ao voltar à
+O painel consulta `GET /v1/panel/incidents?active=true` ao entrar, ao voltar à
 aba e a cada 10 s enquanto o painel estiver aberto. Meta de #68: menos
 de 15 s entre o registro na API e a faixa visível no painel conectado.
 Mostrar em todas as páginas autenticadas o total de ocorrências abertas,
@@ -176,10 +176,15 @@ Não indicar ausência de incidentes se a consulta falhar.
 | `acknowledged` | Encerrar com motivo | `closed`, com autor e horário do servidor |
 | `closed` | Receber repetição ou posição atrasada | Manter encerrado |
 
-Propor `GET /v1/panel/incidents/{id}` para detalhes e `POST` nos sufixos
-`/acknowledge` e `/close` para as ações. Atualização atômica por estado.
-Se outro plantonista assumiu antes, responder `409` e recarregar. Não
-encerrar automaticamente por perda de rede, bateria ou silêncio.
+Ao abrir o detalhe, o painel consulta `GET /v1/panel/incidents/{id}` enquanto
+ele estiver visível. A API retorna `404` se a ocorrência não estiver mais
+ativa. Consultas automáticas não renovam o prazo de inatividade da sessão.
+As ações exigem a mesma origem e corpo JSON: `POST` no sufixo
+`/acknowledge` com `{}` ou em `/close` com `{"reason":"Atendimento concluído"}`
+(motivo obrigatório de até 500 caracteres, sem incluir dados pessoais).
+Ambas retornam `204` em caso de sucesso. A mudança é atômica: se outro
+plantonista assumiu antes, o servidor retorna `409` e o painel recarrega.
+Não há encerramento automático por perda de rede, bateria ou silêncio.
 
 Na lista, mostrar referência, hora, estado e responsável. Somente no detalhe
 ativo, mostrar nome e telefone se disponíveis, modalidade, última posição

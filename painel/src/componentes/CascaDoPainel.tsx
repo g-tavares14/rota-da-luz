@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { NavLink, Outlet, Link } from "react-router";
 import { Icone, type NomeDoIcone } from "./Icone";
 import { Marca } from "./Marca";
@@ -16,6 +17,7 @@ export function CascaDoPainel({
   plantonista,
   contagensDoMenu,
   sair,
+  alerta,
 }: {
   plantonista: { nome: string; iniciais: string; papel: string };
   contagensDoMenu?: {
@@ -23,6 +25,7 @@ export function CascaDoPainel({
     certificadosParaRevisar: number;
   };
   sair?: () => void;
+  alerta?: ReactNode;
 }) {
   const itens: ItemDoMenu[] = [
     { para: Rotas.visaoGeral, rotulo: "Visão geral", icone: "visaoGeral" },
@@ -122,6 +125,7 @@ export function CascaDoPainel({
         </div>
       </nav>
       <main className={estilos.pagina}>
+        {alerta}
         <Outlet />
       </main>
     </div>
