@@ -30,6 +30,30 @@
   distribuição e configurar a equipe iOS. Confirmar a instalação nos aparelhos
   do grupo pelo TestFlight e pelo teste interno do Google Play.
 
+## Ensaiar a distribuição sem assinar (#84)
+
+No Linux ou macOS com Python 3.10+ e o Flutter do CI, rode na pasta `app/`:
+
+```sh
+flutter pub get --enforce-lockfile
+python3 -B -m unittest discover -s tool -p test_conferir_distribuicao.py
+python3 tool/conferir_distribuicao.py
+```
+
+O último comando verifica as declarações Android e iOS na origem (permissões,
+rede e exclusões de backup do Android). Em uma pasta temporária e com as
+dependências em cache, compila o Dart de `lib/main.dart` em modo release para
+Android ARM64 e confere o formato e o endereço reservado `https://api.invalid`
+no resultado. Não usa o servidor real. Para conferir só os manifestos, sem o
+Flutter, passe `--so-manifestos`.
+
+Isso **não gera um instalador** e não cobre a integração dos plugins nativos,
+o manifesto final, a aceitação das permissões ou a assinatura. Ainda se deve
+configurar a chave de distribuição no lugar da chave de depuração Android e
+a equipe iOS no Xcode, compilar com a URL HTTPS do piloto, conferir os artefatos
+assinados e repetir a ficha de aceite nos aparelhos do grupo. Não distribua a
+compilação de ensaio nem use credenciais no endereço da API.
+
 ## Conferir o pacote antes de sair (#40, #44 e #82)
 
 No computador, use o mesmo endereço da API de teste que vai no app. A
