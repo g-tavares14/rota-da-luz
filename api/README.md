@@ -116,6 +116,7 @@ e ponha o caminho em `ROUTE_TILES_FILE=data/mapa/rota-da-luz.pmtiles` no
 | `EMAIL_FROM`       | `Rota da Luz <nao-responda@rotadaluz.local>` | remetente dos e-mails                                      |
 | `CODE_SECRET`      | sorteada ao subir                            | chave do HMAC dos códigos (segredo)                        |
 | `CPF_KEY`          | fixa, só para desenvolvimento                | chave dos CPFs: 32 bytes em base64 (segredo)               |
+| `PANEL_ORIGIN`     | `http://localhost:5173` só em desenvolvimento | origem HTTPS do painel em produção, sem caminho nem barra final |
 | `TRUSTED_PROXIES`  | vazio                                        | IPs e redes dos proxies da frente, separados por vírgula   |
 | `ROUTE_TILES_FILE` | vazio                                        | caminho do mapa offline (PMTiles); vazio: sem mapa         |
 
@@ -143,6 +144,9 @@ teste com PostGIS e rode `go test ./cmd/api -run '^TestZenviaLocal$' -count=1`.
 Apenas o transporte da Zenvia é simulado no fluxo de verificação.
 
 ## Testes e checagens
+
+Para conferir a subida da API, as migrações e a recuperação do banco com TLS
+sem usar um ambiente de produção, veja o [ensaio local de hospedagem](../docs/piloto.md#conferir-a-recuperação-da-api-80).
 
 ```sh
 go test ./...                        # testes (não precisam do banco)

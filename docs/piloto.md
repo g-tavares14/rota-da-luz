@@ -55,6 +55,32 @@ Anote a versão e o identificador do mapa exibidos; a pasta de teste é apagada.
 A amostra não garante a cobertura de toda a rota nem substitui a
 [ficha de GPS e bateria em Android e iOS](app-offline/README.md#ensaio-de-campo).
 
+## Conferir a recuperação da API (#80)
+
+Antes de contratar a hospedagem, rode o ensaio como usuário comum no Linux
+ou macOS, com Python 3.10+, Go na versão do projeto, OpenSSL com `-addext` e
+binários do PostgreSQL 17 com PostGIS no `PATH`:
+
+```sh
+cd api
+python3 scripts/rehearse_health.py
+```
+
+O comando usa um diretório temporário e portas livres em `127.0.0.1`. Compila
+`cmd/api` com uma única troca via `go build -overlay`: limitar o endereço
+HTTP ao computador local. Não altera o código do projeto. Roda em
+`APP_ENV=production` com segredos descartáveis, sem ler o `.env`, e chama só
+`GET /health`. Não envia SMS ou e-mail. O banco é novo, sem dados reais.
+O administrador do ensaio instala o PostGIS; a API aplica as migrações com
+uma conta sem privilégios de superusuário.
+
+Espere **200 → 503 → 200** ao parar e reativar o banco, depois **200** ao
+reiniciar a API com `SIGTERM`. O ensaio confere também o JSON das respostas,
+a conexão da API ao PostgreSQL com TLS (`verify-full`) e todas as versões
+das migrações no banco. Uma falha encerra o comando com erro. Isto não
+valida DNS, HTTPS público, proxy, segredos ou backup do provedor. Ainda é
+preciso conferir a hospedagem de fora da rede.
+
 ## Ensaio local de restauração
 
 Em `api/`, com Bash, Go, OpenSSL e binários do PostgreSQL 17 com PostGIS
