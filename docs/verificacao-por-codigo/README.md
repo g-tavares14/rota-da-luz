@@ -324,7 +324,7 @@ pumping). Por isso o SMS tem um orçamento para a API inteira
   entre 70 e 10 minutos atrás e quantos deles confirmaram um código. Com 20
   ou mais e menos de 30% confirmados, escreve um aviso no log.
 
-## 4. Envio no MVP local
+## 4. Envio dos códigos
 
 O MVP roda na máquina de quem desenvolve, sem gastar com SMS nem depender de
 conta em provedor. Os dois enviadores ficam atrás de interfaces na Go, e a
@@ -356,7 +356,7 @@ E-mail:
 - **Corpo:** "Seu código para entrar no app Rota da Luz é **123456**. Ele vale
   por 10 minutos. Se você não pediu, pode ignorar este e-mail."
 
-### 4.2 SMS: enviador falso no log
+### 4.2 SMS: simulação local e Zenvia em produção
 
 - Interface `EnviadorDeSMS` com um método: `Enviar(ctx, para, texto) error`.
 - No MVP, `sms.Console` escreve no log da API (`log/slog`) uma linha como
@@ -384,11 +384,28 @@ E-mail:
   O Android e o iPhone reconhecem o código e oferecem para preencher sozinho
   (a tela já usa `AutofillHints.oneTimeCode`).
 
+**Códigos em produção (#79).** A API usa o canal de
+[SMS da Zenvia v2](https://zenvia.github.io/zenvia-openapi-spec/v2/#tag/SMS/paths/~1channels~1sms~1messages/post)
+só para o login do app e do painel, após conferir os
+[limites e o orçamento](../decisoes/0022-orcamento-de-sms.md). Não envia
+avisos de SOS nem posições. Um pedido faz um único POST HTTPS para
+`api.zenvia.com/v2/channels/sms/messages`, sem seguir redirecionamentos
+nem repetir o envio se o resultado for incerto. O cabeçalho `X-API-TOKEN`
+autentica a API. O JSON contém o identificador do remetente (`from`), o
+celular com DDI e DDD, só números (`to`), e um texto em `contents`.
+
+O HTTP 200 com a mensagem criada confirma **aceite**, não entrega no
+aparelho. Resposta inválida, outro status ou falha de rede seguem a seção
+4.4. Não registrar a credencial, o número, o código nem a resposta do
+provedor, que pode repetir esses dados.
+
 ### 4.3 Configuração
 
 | Variável          | MVP local                      | Produção                      |
 | ----------------- | ------------------------------ | ----------------------------- |
-| `SMS_PROVEDOR`    | `console`                      | `zenvia`                      |
+| `SMS_PROVEDOR`    | `mailpit` ou `console`          | `zenvia`                      |
+| `ZENVIA_API_TOKEN`| não usado                      | token da API (segredo)        |
+| `ZENVIA_FROM`     | não usado                      | identificador da conta de SMS |
 | `SMTP_HOST`       | `localhost`                    | do provedor                   |
 | `SMTP_PORTA`      | `1025`                         | `587`                         |
 | `SMTP_USUARIO`    | vazio                          | do provedor                   |
@@ -396,8 +413,9 @@ E-mail:
 | `EMAIL_REMETENTE` | `nao-responda@rotadaluz.local` | do domínio da associação      |
 | `CODIGO_CHAVE`    | qualquer texto                 | 32 bytes aleatórios (segredo) |
 
-A API **não sobe** com `SMS_PROVEDOR=console` se `AMBIENTE=producao`, para o
-código nunca ir parar no log de produção por engano.
+Em `APP_ENV=production`, a API **não sobe** sem `SMS_PROVIDER=zenvia`
+e as duas variáveis da Zenvia. Em desenvolvimento, o provedor real é
+recusado. Não há troca automática de provedor em caso de falha.
 
 ### 4.4 Falha no envio
 

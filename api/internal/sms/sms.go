@@ -1,8 +1,7 @@
 // Package sms tem os enviadores de SMS.
 //
-// Por enquanto só existem os falsos, para desenvolvimento: Console escreve o
-// SMS no log e Mailpit também manda uma cópia para a caixa do Mailpit. Um
-// provedor de verdade (Zenvia ou Twilio) entra aqui com o mesmo método Send.
+// Console e Mailpit simulam o envio em desenvolvimento. Em produção, a
+// Zenvia recebe apenas os códigos de entrada do app e do painel.
 package sms
 
 import (

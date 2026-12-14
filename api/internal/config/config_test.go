@@ -286,3 +286,36 @@ func TestParseTrustedProxies(t *testing.T) {
 		}
 	}
 }
+
+func TestZenviaProductionOnly(t *testing.T) {
+	env := devEnv()
+	env["CODE_SECRET"] = strings.Repeat("x", minProdSecretBytes)
+	env["CPF_KEY"] = testCPFKey
+	env["ZENVIA_API_TOKEN"] = "exemplo"
+	env["ZENVIA_FROM"] = "conta"
+	cfg, err := LoadFrom(lookupFrom(env))
+	if err != nil || cfg.SMSProvider != SMSMailpit || cfg.ZenviaToken != "" {
+		t.Fatal("a presença de credenciais não deve ativar o provedor")
+	}
+	env["SMS_PROVIDER"] = "zenvia"
+	if _, err := LoadFrom(lookupFrom(env)); err == nil {
+		t.Fatal("aceitou o provedor real em desenvolvimento")
+	}
+	env["APP_ENV"] = EnvProduction
+	cfg, err = LoadFrom(lookupFrom(env))
+	if err != nil || cfg.SMSProvider != SMSZenvia || cfg.ZenviaToken != "exemplo" || cfg.ZenviaFrom != "conta" {
+		t.Fatalf("configuração de produção recusada: %v", err)
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"ZENVIA_API_TOKEN", ""}, {"ZENVIA_API_TOKEN", " "}, {"ZENVIA_API_TOKEN", "exemplo\r\nX: teste"},
+		{"ZENVIA_FROM", ""}, {"ZENVIA_FROM", " "}, {"ZENVIA_FROM", "conta\n"}, {"ZENVIA_FROM", strings.Repeat("x", 65)},
+	} {
+		old := env[tc.key]
+		env[tc.key] = tc.value
+		_, err := LoadFrom(lookupFrom(env))
+		if err == nil || !strings.Contains(err.Error(), tc.key) || strings.Contains(err.Error(), "exemplo") {
+			t.Errorf("erro inválido ao conferir %s", tc.key)
+		}
+		env[tc.key] = old
+	}
+}

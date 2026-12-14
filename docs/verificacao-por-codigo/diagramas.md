@@ -38,8 +38,30 @@ flowchart LR
   dev -. "lê o SMS" .-> log
 ```
 
-Em produção, `Mailpit` vira o SMTP de um provedor de e-mail e o log vira a
-Zenvia (ou a Twilio). A API não muda, só as variáveis de ambiente.
+Em produção, os e-mails usam SMTP com TLS. Os códigos por SMS do app e
+do painel seguem este caminho, sem passar pelo console nem pelo Mailpit:
+
+```mermaid
+sequenceDiagram
+  participant S as Serviço de verificação
+  participant B as PostgreSQL
+  participant E as SMSZenvia
+  participant Z as Zenvia
+  S->>B: Conferir limites e orçamento e criar verificação
+  alt pedido permitido
+    S->>E: Enviar código (até 10 s)
+    E->>Z: POST /v2/channels/sms/messages
+    alt 200 com a mensagem criada
+      E-->>S: Aceite, sem comprovação de entrega
+      S->>B: Marcar enviada
+    else Recusa, falha ou resposta incerta
+      E-->>S: Erro sem repetir o envio
+      S->>B: Marcar falhou
+    end
+  else Limite ou orçamento esgotado
+    B-->>S: Recusar sem enviar SMS
+  end
+```
 
 ## 2. Sequência: pedir o código
 
@@ -309,6 +331,7 @@ classDiagram
   }
   class SMSZenvia {
     -token string
+    -remetente string
   }
   class SMSTwilio {
     -conta string
@@ -347,7 +370,7 @@ classDiagram
   HasherHMAC ..|> HasherDeCodigo
 ```
 
-`SMSZenvia` e `SMSTwilio` entram só depois do MVP. Nos testes, o
+`SMSTwilio` é só uma alternativa, não há troca automática. Nos testes, o
 `GeradorDeCodigo` devolve um código fixo e os enviadores guardam as mensagens
 na memória, assim dá para testar o serviço inteiro sem rede nem relógio real.
 
