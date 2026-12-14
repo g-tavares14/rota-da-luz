@@ -1,4 +1,4 @@
-// O comando preview-certificate ensaia a triagem sem conta, banco ou rede.
+// O comando preview-certificate ensaia a triagem ou o PDF sem conta, banco ou rede.
 // Só aceita cenários fictícios: nenhum dado de uma pessoa é necessário.
 package main
 
@@ -24,6 +24,7 @@ func main() {
 func run(args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("preview-certificate", flag.ContinueOnError)
 	flags.SetOutput(out)
+	pdf := flags.Bool("pdf", false, "escrever somente o PDF de amostra na saída padrão")
 	points := certificate.Points()
 	scenarios := make(map[string]*string, len(points))
 	for _, point := range points {
@@ -34,6 +35,12 @@ func run(args []string, out io.Writer) error {
 	}
 	if flags.NArg() != 0 {
 		return errors.New("informe somente cenários por cidade, como -roseira=manual")
+	}
+	if *pdf {
+		if len(args) != 1 {
+			return errors.New("use -pdf sozinho; a amostra é fixa e não avalia os carimbos")
+		}
+		return samplePDF(out)
 	}
 	account := uuid.NewV7()
 	var passages []certificate.Passage
