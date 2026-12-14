@@ -73,6 +73,7 @@ class MapaOffline extends StatefulWidget {
 class _MapaOfflineState extends State<MapaOffline> {
   final _controle = MapController();
   late final _pacote = widget.app.pacote!;
+  late final _mapa = widget.app.download?.mapaDisponivel;
   late final _linha = _pacote.linha.map(_coordenada).toList();
   PmTilesVectorTileProvider? _tiles;
   bool _falha = false;
@@ -87,7 +88,7 @@ class _MapaOfflineState extends State<MapaOffline> {
   }
 
   Future<void> _abrir() async {
-    final mapa = _pacote.mapa;
+    final mapa = _mapa;
     if (mapa == null) return;
     try {
       final provedor = await PmTilesVectorTileProvider.fromSource(
@@ -154,7 +155,7 @@ class _MapaOfflineState extends State<MapaOffline> {
   Widget build(BuildContext context) {
     final cores = PaletaRota.of(context);
     final noite = Theme.of(context).brightness == Brightness.dark;
-    final mapa = _pacote.mapa;
+    final mapa = _mapa;
     final gps = widget.app.progresso?.gps;
     final centro = gps == null ? _linha.first : _coordenada(gps);
     if (!_centralizou && gps != null) {

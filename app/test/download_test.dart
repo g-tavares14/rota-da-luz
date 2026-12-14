@@ -102,6 +102,66 @@ void main() {
         expect((await banco.ler())!.etag, 'outra');
       },
     );
+    test(
+      'reabre sem rede e só anuncia o PMTiles depois de verificar o arquivo',
+      () async {
+        final versao = Pacote.ler(pacote(mapa: true), 'v1');
+        await banco.salvar(versao);
+        await banco.close();
+        banco = BancoDoPacote(File('${pasta.path}/rota.sqlite'));
+        final salvo = (await banco.ler())!;
+        var comRede = false;
+        var integros = 0;
+        final origem = fonte((req) async {
+          if (!comRede) {
+            if (req.headers['if-none-match'] == 'v1') integros++;
+            throw const SocketException('sem sinal');
+          }
+          if (req.url.path.endsWith('package')) {
+            expect(req.headers.containsKey('if-none-match'), isFalse);
+            return http.Response(
+              pacote(mapa: true),
+              200,
+              headers: {
+                'etag': 'v1',
+                'content-type': 'application/json; charset=utf-8',
+              },
+            );
+          }
+          return http.Response.bytes(bytes, 200);
+        });
+        final arquivo = origem.arquivo(salvo.mapa!);
+        final estados = <String?>[];
+        Future<void> semRede() async {
+          await expectLater(
+            origem.atualizar(
+              salvo,
+              (_, _) {},
+              aoVerificarMapa: () {
+                estados.add(origem.mapaDisponivel?.hash);
+              },
+            ),
+            throwsA(isA<SocketException>()),
+          );
+          expect((await banco.ler())!.etapas.single.destino, 'Destino');
+        }
+
+        await arquivo.writeAsBytes(bytes);
+        await semRede();
+        await arquivo.delete();
+        await semRede();
+        await arquivo.writeAsBytes(List.filled(bytes.length, 9));
+        await semRede();
+        expect(estados, [hash, null, null]);
+        expect(integros, 1);
+        comRede = true;
+        final recuperado = await origem.atualizar(salvo, (_, _) {});
+        expect(recuperado.etag, salvo.etag);
+        expect(origem.mapaDisponivel!.hash, hash);
+        expect(await arquivo.readAsBytes(), bytes);
+      },
+    );
+
     test('arquivo corrompido preserva versão anterior', () async {
       final anterior = Pacote.ler(pacote(), 'antes');
       await banco.salvar(anterior);

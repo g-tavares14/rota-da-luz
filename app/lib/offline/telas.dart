@@ -28,6 +28,7 @@ class TelaOffline extends StatelessWidget {
 
   Widget _pagina(BuildContext context) {
     final p = app.pacote;
+    final mapa = app.download?.mapaDisponivel;
     final progresso = app.progresso;
     final metros = progresso?.metros;
     final tema = Theme.of(context).textTheme;
@@ -115,11 +116,10 @@ class TelaOffline extends StatelessWidget {
             'Versão ${p.versao} · ${p.etapas.length} etapas salvas',
             style: tema.titleLarge,
           ),
-          Text(
-            p.mapa == null
-                ? 'Mapa de fundo indisponível. O traçado está salvo.'
-                : 'Mapa salvo · ${(p.mapa!.tamanho / 1e6).toStringAsFixed(1)} MB',
-          ),
+          if (mapa != null)
+            Text('Mapa salvo · ${(mapa.tamanho / 1e6).toStringAsFixed(1)} MB')
+          else if (!app.ocupado || p.mapa == null)
+            const Text('Mapa de fundo indisponível. O traçado está salvo.'),
           ...avisos,
         ],
         if (app.ocupado) ...[
@@ -159,7 +159,7 @@ class TelaOffline extends StatelessWidget {
             children: [
               ...avisos,
               Expanded(
-                child: MapaOffline(key: ValueKey(p.etag), app: app),
+                child: MapaOffline(key: ValueKey((p, mapa?.hash)), app: app),
               ),
             ],
           ),
