@@ -69,10 +69,13 @@ class ItemComEstado extends StatelessWidget {
 }
 
 class CirculoDeEstado extends StatelessWidget {
-  const CirculoDeEstado(this.estado, {super.key, this.envio = false});
+  const CirculoDeEstado(
+    this.estado, {
+    super.key,
+    this.iconeEmAndamento = Icons.arrow_downward,
+  });
 
-  /// O envio do passaporte usa seta para cima; o download, para baixo.
-  final bool envio;
+  final IconData iconeEmAndamento;
 
   final EstadoDoItem estado;
 
@@ -80,11 +83,11 @@ class CirculoDeEstado extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = PaletaRota.of(context);
     return SizedBox.square(
-      dimension: envio ? 40 : 34,
+      dimension: 34,
       child: switch (estado) {
         EstadoDoItem.pronto => DecoratedBox(
           decoration: BoxDecoration(color: p.texto, shape: BoxShape.circle),
-          child: Icon(Icons.check, color: p.fundo, size: envio ? 24 : 22),
+          child: Icon(Icons.check, color: p.fundo, size: 22),
         ),
         EstadoDoItem.emAndamento => DecoratedBox(
           decoration: BoxDecoration(
@@ -92,11 +95,7 @@ class CirculoDeEstado extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: p.texto, width: MedidasRota.borda),
           ),
-          child: Icon(
-            envio ? Icons.arrow_upward : Icons.arrow_downward,
-            color: p.textoSobreDestaque,
-            size: envio ? 20 : 18,
-          ),
+          child: Icon(iconeEmAndamento, color: p.textoSobreDestaque, size: 18),
         ),
         EstadoDoItem.pendente => CirculoTracejado(
           cor: p.texto,
