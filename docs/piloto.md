@@ -1,0 +1,85 @@
+# Antes de levar a Rota da Luz a campo
+
+## O que falta comprovar
+
+- **SMS (#79).** Confirmar o custo com a faculdade e o
+  [orçamento](decisoes/0022-orcamento-de-sms.md) com a associação. Integrar
+  [Zenvia](decisoes/0011-envio-de-codigos.md) e confirmar que um telefone de
+  teste autorizado recebe o código e consegue entrar. Console e Mailpit não
+  servem: sem provedor real a [API](../api/README.md) recusa
+  `APP_ENV=production`. Não expor o ambiente de desenvolvimento.
+- **Hospedagem (#80).** Definir com a faculdade onde rodar a API e o
+  PostgreSQL/PostGIS. Em produção, conferir TLS, segredos, origem do painel e
+  proxies conforme o [guia da API](../api/README.md). Testar de fora da rede
+  com certificado válido: `GET /health` precisa devolver 200 com `status` e
+  `database` iguais a `ok`. Isso não testa o SMS, o mapa nem o backup.
+  Restaurar um backup automático em instância isolada e registrar data da
+  cópia, tempo de recuperação e resultado. Guardar a `CPF_KEY` separadamente
+  e confirmar que é recuperável, sem anexá-la ao relato.
+- **Campo (#82).** Depois de #79 e #80, baixar o pacote com o mapa e seguir o
+  [ensaio de campo](app-offline/README.md#ensaio-de-campo) numa etapa curta.
+  Distinguir os [dados provisórios](decisoes/0027-rota-provisoria.md) dos
+  oficiais. Registrar versão, aparelho, passos, resultado esperado e observado
+  sem dados pessoais. Conferir as [pendências de SOS](sos/README.md) sem
+  acionar serviços de emergência.
+- **Distribuição (#84).** Resolver os problemas críticos de campo (#83).
+  Conferir [privacidade e termos](decisoes/0016-dados-pessoais-lgpd.md) com
+  a associação (#81). Usar `API_URL` HTTPS, trocar a
+  [assinatura de depuração](../app/android/app/build.gradle.kts) pela de
+  distribuição e configurar a equipe iOS. Confirmar a instalação nos aparelhos
+  do grupo pelo TestFlight e pelo teste interno do Google Play.
+
+## Ensaio local de restauração
+
+Em `api/`, com Bash, Go, OpenSSL e binários do PostgreSQL 17 com PostGIS
+no `PATH`, rode como usuário comum. O ensaio cria um servidor temporário em
+`127.0.0.1:55577` com senha aleatória, aplica as migrações com a rota provisória
+e restaura o backup em outro banco vazio. Não usa o Compose nem a
+`DATABASE_URL` do projeto.
+
+```bash
+(
+  set -eu
+  umask 077
+  unset PGHOSTADDR PGSERVICE PGOPTIONS PGDATABASE
+  lab=$(mktemp -d /tmp/rota.XXXXXXXX)
+  export PGHOST=127.0.0.1 PGPORT=55577 PGUSER="$(id -un)" PGSSLMODE=disable
+  limpar() {
+    if [ -f "$lab/db/postmaster.pid" ]; then
+      pg_ctl -D "$lab/db" -m fast -w stop || exit 1
+    fi
+    rm -rf -- "$lab"
+  }
+  trap limpar EXIT
+  PGPASSWORD=$(openssl rand -hex 24)
+  export PGPASSWORD
+  printf '%s\n' "$PGPASSWORD" > "$lab/senha"
+  initdb -D "$lab/db" --locale=C --encoding=UTF8 --pwfile="$lab/senha" \
+    --auth-local=peer --auth-host=scram-sha-256
+  pg_ctl -D "$lab/db" -l "$lab/log" -o "-k '' -h $PGHOST -p $PGPORT" -w start || {
+    cat "$lab/log" >&2
+    exit 1
+  }
+  createdb origem
+  createdb destino
+  DATABASE_URL="host=$PGHOST port=$PGPORT dbname=origem sslmode=disable" \
+    go run ./cmd/import-route -manifest data/rota-provisoria/rota.json
+  pg_dump -Fc -f "$lab/rota.dump" origem
+  pg_restore --single-transaction -d destino "$lab/rota.dump"
+  for banco in origem destino; do
+    for tabela in routes stages stamp_points pois; do
+      psql -XqAt -v ON_ERROR_STOP=1 -d "$banco" \
+        -c "SELECT row_to_json(t)::text FROM $tabela t ORDER BY 1" > "$lab/$banco.$tabela"
+      test -s "$lab/$banco.$tabela"
+    done
+  done
+  for tabela in routes stages stamp_points pois; do
+    cmp "$lab/origem.$tabela" "$lab/destino.$tabela"
+    echo "$tabela: conteúdo idêntico"
+  done
+)
+```
+
+O resultado esperado são quatro tabelas com conteúdo idêntico, inclusive as
+geometrias. O ensaio não valida o agendamento do provedor, as permissões de
+produção nem a recuperação dos segredos.
