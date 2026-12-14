@@ -25,6 +25,7 @@ type Request struct {
 	RecordedAt time.Time       `json:"recorded_at"`
 	Battery    json.RawMessage `json:"battery_pct"`
 	Position   json.RawMessage `json:"position"`
+	WalkID     json.RawMessage `json:"walk_id"`
 }
 
 // Reading usa ponteiros para distinguir uma coordenada zero de um campo ausente.
@@ -34,6 +35,7 @@ type Reading struct {
 	Accuracy *float64   `json:"accuracy_m"`
 	At       *time.Time `json:"recorded_at"`
 	Battery  *int       `json:"-"`
+	WalkID   *uuid.UUID `json:"-"`
 }
 
 // ParseID aceita somente UUID v7 canônico, como os identificadores da fila.
@@ -57,6 +59,13 @@ func (r Request) Reading(now time.Time) Reading {
 	var battery *int
 	if json.Unmarshal(r.Battery, &battery) == nil && battery != nil && *battery >= 0 && *battery <= 100 {
 		pos.Battery = battery
+	}
+	// Vínculo opcional: campo inválido não impede socorro nem autoriza acesso.
+	var walk string
+	if json.Unmarshal(r.WalkID, &walk) == nil {
+		if id, ok := ParseID(walk); ok {
+			pos.WalkID = &id
+		}
 	}
 	return pos
 }

@@ -88,6 +88,7 @@ class _TelaPerfilState extends State<TelaPerfil> {
     );
     if (confirmou != true || !mounted) return;
     setState(() => _saindo = true);
+    widget.caminhada?.posicao.encerrar();
     await sair();
     if (mounted) context.go(Rotas.boasVindas);
   }

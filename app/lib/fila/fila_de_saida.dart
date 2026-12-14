@@ -11,7 +11,7 @@ import 'item_da_fila.dart';
 import 'politica_de_repeticao.dart';
 import 'uuid_v7.dart';
 
-/// A fila de saída do app: guarda carimbos e posições e manda para a API em
+/// A fila persistente do app: guarda carimbos e manda para a API em
 /// lotes quando há sinal (especificação em `docs/fila-de-saida/`).
 ///
 /// Nunca apaga um item por falta de sinal nem por falha da API (decisões
@@ -42,24 +42,16 @@ class FilaDeSaida {
   /// Itens mais velhos que isto saem da fila (seção 6).
   static const validade = Duration(days: 30);
 
-  /// Falhas passageiras seguidas que ligam o disjuntor.
-  static const falhasParaODisjuntor = 3;
-
-  /// Quanto tempo as posições ficam fora dos lotes com o disjuntor ligado.
-  static const pausaDasPosicoes = Duration(minutes: 5);
-
   Future<void>? _envio;
-  int _falhasSeguidas = 0;
-  DateTime? _posicoesPausadasAte;
 
-  /// Guarda um item novo da conta que está dentro e tenta mandar na hora.
-  /// Devolve o id do item, ou `null` se não há ninguém dentro.
+  /// Guarda um carimbo e tenta mandar na hora. Devolve o id do item, ou
+  /// `null` sem sessão ou para dados que não podem persistir (posição).
   ///
   /// O item é gravado antes do envio; o envio não espera a resposta da API
   /// para devolver.
   String? adicionar(TipoDeItem tipo, Json dados, {DateTime? registradoEm}) {
     final contaId = _sessao.credenciais?.contaId;
-    if (contaId == null) return null;
+    if (contaId == null || tipo != TipoDeItem.carimbo) return null;
     final agora = _agora();
     final item = ItemDaFila(
       id: uuidV7(agora: agora),
@@ -93,12 +85,10 @@ class FilaDeSaida {
       final contaId = _sessao.credenciais?.contaId;
       if (contaId == null) return;
       final agora = _agora();
-      final pausadas = _posicoesPausadasAte;
       final lote = _banco.prontos(
         contaId: contaId,
         agora: agora,
         limite: limite,
-        semPosicoes: pausadas != null && agora.isBefore(pausadas),
       );
       if (lote.isEmpty) return;
 
@@ -132,8 +122,6 @@ class FilaDeSaida {
         return;
       }
 
-      _falhasSeguidas = 0;
-      _posicoesPausadasAte = null;
       if (!_tratarResultados(lote, resposta)) return;
     }
   }
@@ -185,13 +173,8 @@ class FilaDeSaida {
 
     if (falha is ErroDaApi && !falha.passageira && falha.status != 429) {
       // Erro do app, não do sinal (ex.: invalid_batch): fica no log para
-      // corrigir, e não conta para o disjuntor.
+      // corrigir.
       debugPrint('Fila de saída: lote recusado (${falha.codigo}).');
-      return;
-    }
-    _falhasSeguidas++;
-    if (_falhasSeguidas >= falhasParaODisjuntor) {
-      _posicoesPausadasAte = agora.add(pausaDasPosicoes);
     }
   }
 }

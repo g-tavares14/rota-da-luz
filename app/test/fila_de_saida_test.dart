@@ -169,18 +169,17 @@ void main() {
       }
     }
 
-    test(
-      'reconexão envia os três registros na ordem definida pela fila',
-      () async {
-        guardarSemSinal(2, TipoDeItem.posicao);
-        guardarSemSinal(1, TipoDeItem.carimbo);
-        await criarFila().aoVoltarOSinal();
-        final itens = itensDo(pedidos.single);
-        expect(itens.map((i) => i['type']), ['stamp', 'position', 'position']);
-        expect(itens.map((i) => (i['data']! as Json)['i']), [0, 1, 0]);
-        expect(banco.contar(), 0);
-      },
-    );
+    test('sem consentimento persistente, a reconexão envia só carimbos, novos primeiro', () async {
+      final fila = criarFila();
+      expect(fila.adicionar(TipoDeItem.posicao, {'lat': 0}), isNull);
+      guardarSemSinal(2, TipoDeItem.posicao);
+      guardarSemSinal(3, TipoDeItem.carimbo);
+      await fila.aoVoltarOSinal();
+      final itens = itensDo(pedidos.single);
+      expect(itens.map((i) => i['type']), everyElement('stamp'));
+      expect(itens.map((i) => (i['data']! as Json)['i']), [2, 1, 0]);
+      expect(banco.contar(), 0);
+    });
 
     test('item novo sai na hora e some da fila quando chega', () async {
       final fila = criarFila();
@@ -211,7 +210,7 @@ void main() {
     });
 
     test('duplicate sai da fila e rejected fica guardado', () async {
-      guardarSemSinal(3, TipoDeItem.posicao);
+      guardarSemSinal(3, TipoDeItem.carimbo);
       final ids = [
         for (final i in banco.prontos(
           contaId: 'conta-a',
@@ -235,15 +234,14 @@ void main() {
       expect(banco.erroDe(ids[2]), 'invalid_recorded_at');
     });
 
-    test('250 itens saem em dois lotes, carimbos primeiro', () async {
-      guardarSemSinal(240, TipoDeItem.posicao);
-      guardarSemSinal(10, TipoDeItem.carimbo);
+    test('250 carimbos saem em dois lotes', () async {
+      guardarSemSinal(250, TipoDeItem.carimbo);
 
       await criarFila().enviar();
 
       expect(pedidos.map((p) => itensDo(p).length), [200, 50]);
       expect(
-        itensDo(pedidos.first).take(10).map((i) => i['type']),
+        pedidos.expand(itensDo).map((i) => i['type']),
         everyElement('stamp'),
       );
       expect(banco.contar(), 0);
@@ -295,7 +293,7 @@ void main() {
       );
     });
 
-    test('três falhas seguidas tiram as posições por 5 min', () async {
+    test('três falhas seguidas não bloqueiam o carimbo', () async {
       guardarSemSinal(1, TipoDeItem.posicao);
       guardarSemSinal(1, TipoDeItem.carimbo);
       responder = (_) => throw http.ClientException('sem rede');
@@ -310,14 +308,12 @@ void main() {
       pedidos.clear();
       await fila.enviar();
 
-      // Só o carimbo foi; a posição volta depois do primeiro lote que chega.
-      expect(itensDo(pedidos.first).map((i) => i['type']), ['stamp']);
-      expect(itensDo(pedidos.last).map((i) => i['type']), ['position']);
+      expect(itensDo(pedidos.single).map((i) => i['type']), ['stamp']);
       expect(banco.contar(), 0);
     });
 
     test('413 manda de novo com a metade', () async {
-      guardarSemSinal(8, TipoDeItem.posicao);
+      guardarSemSinal(8, TipoDeItem.carimbo);
       responder = (pedido) => itensDo(pedido).length > 2
           ? json(413, {
               'error': 'payload_too_large',
@@ -388,7 +384,7 @@ void main() {
     );
 
     test('itens com mais de 30 dias saem antes do envio', () async {
-      guardarSemSinal(1, TipoDeItem.posicao);
+      guardarSemSinal(1, TipoDeItem.carimbo);
       agora = agora.add(const Duration(days: 31));
 
       await criarFila().enviar();

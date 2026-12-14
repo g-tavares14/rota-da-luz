@@ -59,9 +59,11 @@ class ClienteDaSessao {
     String caminho, {
     required Json corpo,
     bool Function()? autorizado,
+    Future<bool> Function()? revalidar,
   }) => _comToken(
     (token) => _api.post(caminho, corpo: corpo, token: token),
     autorizado: autorizado,
+    revalidar: revalidar,
   );
 
   Future<Json> put(String caminho, {required Json corpo}) =>
@@ -97,12 +99,20 @@ class ClienteDaSessao {
   Future<Json> _comToken(
     Future<Json> Function(String token) pedido, {
     bool Function()? autorizado,
+    Future<bool> Function()? revalidar,
   }) async {
     final geracao = _sessao.geracao;
     void conferir() {
       if (_sessao.geracao != geracao || autorizado?.call() == false) {
         throw semSessao;
       }
+    }
+
+    // Permissões do sistema podem mudar durante o refresh, sem evento de
+    // ciclo de vida. A guarda síncrona precisa vir após o último await.
+    Future<void> conferirPermissao() async {
+      conferir();
+      if (!await revalidar!()) throw semSessao;
     }
 
     conferir();
@@ -122,6 +132,7 @@ class ClienteDaSessao {
       }
     }
 
+    if (revalidar != null) await conferirPermissao();
     conferir();
     Json resposta;
     try {
@@ -132,6 +143,7 @@ class ClienteDaSessao {
       // renova uma vez e repete. Outro 401 volta para quem pediu.
       conferir();
       final novas = await _renovar(credenciais, geracao);
+      if (revalidar != null) await conferirPermissao();
       conferir();
       resposta = await pedido(novas.tokenDeAcesso);
     }

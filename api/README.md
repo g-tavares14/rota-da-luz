@@ -507,7 +507,8 @@ Uma tarefa dentro da API apaga a cada hora (LGPD):
 ### Carimbos
 
 `POST /v1/stamps` e `POST /v1/outbox` usam a sessão do app e recebem até 200
-itens de carimbo por pedido (256 KiB). Ver [contrato e assinatura do QR](../docs/carimbos/README.md).
+itens por pedido (256 KiB). Ambos aceitam carimbos; apenas a fila aceita
+lotes mistos. Ver [contrato e assinatura do QR](../docs/carimbos/README.md).
 Defina `STAMP_PUBLIC_KEY` com a chave pública Ed25519 da associação em base64.
 Sem chave, os carimbos GPS e a digitação continuam disponíveis. Os pedidos
 manuais aguardam revisão mesmo depois de aceitos pela fila.
@@ -527,6 +528,16 @@ go run ./cmd/preview-certificate -guararema=test -taubate=flagged -paraibuna=rej
 Só o primeiro exemplo fica apto para liberação automática. Em `approved` e
 `rejected`, a decisão é sobre um carimbo, não sobre o certificado. O simulador
 não se conecta ao banco nem à API, não cria pedidos e não emite documentos.
+
+### Posição compartilhada na caminhada
+
+Somente `POST /v1/outbox` aceita o item `position` da [caminhada](../docs/posicao/README.md),
+inclusive em lote misto. Exige conta com cadastro completo, rota oficial,
+UUID v7 da adesão e leitura recente. Só a última leitura da conta pode
+aparecer no detalhe da ocorrência ativa vinculada, para quem a assumiu.
+`POST /v1/walks/{id}/end` com JSON `{}` e token do app confirma com 204
+o fim do compartilhamento. Sem encerramento, a leitura deixa de ser
+consultável em 10 minutos. A rotina horária remove os dados vencidos.
 
 ## Equipe da associação
 

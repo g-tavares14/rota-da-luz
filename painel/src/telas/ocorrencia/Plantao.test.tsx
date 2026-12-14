@@ -232,3 +232,41 @@ it("oculta dados do detalhe quando a API deixa de confirmar a ocorrência ativa"
   await clicar("Atualizar");
   expect(screen.queryByText(dados.name)).not.toBeInTheDocument();
 });
+
+it("distingue a caminhada do SOS e oculta a leitura entre consultas ao vencer", async () => {
+  let idade = 598;
+  await entrar(async (url) => {
+    if (url === lista) return Response.json([assumida]);
+    return Response.json({
+      ...assumida,
+      ...dados,
+      provisional: false,
+      acknowledged_at: hora,
+      walk_position: idade
+        ? {
+            lat: 0.005,
+            lon: 0.015,
+            accuracy_m: 8,
+            recorded_at: hora,
+            age_s: idade,
+          }
+        : null,
+    });
+  });
+  await clicar("Ver detalhes");
+  expect(screen.getByText("Última posição enviada pelo SOS")).toBeVisible();
+  expect(
+    screen.getByText("Última posição compartilhada na caminhada"),
+  ).toBeVisible();
+  expect(screen.getByText(/0.005, 0.015 · Precisão de 8 m/)).toBeVisible();
+  expect(screen.getByText(/Idade na consulta: 9 min/)).toBeVisible();
+  await passar(2000);
+  expect(screen.queryByText(/0.005, 0.015/)).not.toBeInTheDocument();
+  expect(screen.getByText(/-22.9, -45.9/)).toBeVisible();
+  idade = 12;
+  await passar(8000);
+  expect(screen.getByText(/Idade na consulta: menos de 1 min/)).toBeVisible();
+  idade = 0;
+  await passar(10000);
+  expect(screen.queryByText(/0.005, 0.015/)).not.toBeInTheDocument();
+});

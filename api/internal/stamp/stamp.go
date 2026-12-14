@@ -2,6 +2,7 @@
 package stamp
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
@@ -9,7 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"uuid"
+
+	"github.com/g-tavares14/rota-da-luz/api/internal/incident"
 )
 
 // Item é o envelope da fila. Um campo inválido não deve perder o restante do lote.
@@ -18,6 +20,7 @@ type Item struct {
 	Type       string    `json:"type"`
 	RecordedAt time.Time `json:"recorded_at"`
 	Data       Evidence  `json:"data"`
+	Position   *Position `json:"position,omitempty"`
 }
 
 // Evidence não contém a posição do peregrino.
@@ -89,12 +92,18 @@ func (e Evidence) valid(key ed25519.PublicKey) bool {
 func Decode(raw json.RawMessage, key ed25519.PublicKey) (Item, Result) {
 	var i Item
 	var header struct {
-		ID string `json:"id"`
+		ID   string `json:"id"`
+		Type string `json:"type"`
 	}
 	_ = json.Unmarshal(raw, &header)
 	r := Result{ID: header.ID, Status: "rejected", Error: "invalid_item"}
-	id, err := uuid.Parse(header.ID)
-	if err != nil || id.String() != header.ID || id[6]>>4 != 7 || id[8]>>6 != 2 || json.Unmarshal(raw, &i) != nil || i.Type != "stamp" {
+	if _, ok := incident.ParseID(header.ID); !ok {
+		return Item{}, r
+	}
+	if header.Type == "position" {
+		return decodePosition(raw, r)
+	}
+	if json.Unmarshal(raw, &i) != nil || i.Type != "stamp" || i.Position != nil {
 		return Item{}, r
 	}
 	if i.RecordedAt.IsZero() {
@@ -115,4 +124,36 @@ func Decode(raw json.RawMessage, key ed25519.PublicKey) (Item, Result) {
 		i.Data.Accuracy = nil
 	}
 	return i, Result{ID: i.ID}
+}
+
+// Position é o único conteúdo aceito no data de um item position.
+type Position struct {
+	WalkID   string   `json:"walk_id"`
+	Lat      *float64 `json:"lat"`
+	Lon      *float64 `json:"lon"`
+	Accuracy float64  `json:"accuracy_m"`
+}
+
+func decodePosition(raw json.RawMessage, rejected Result) (Item, Result) {
+	var body struct {
+		ID         string    `json:"id"`
+		Type       string    `json:"type"`
+		RecordedAt time.Time `json:"recorded_at"`
+		Data       Position  `json:"data"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&body) != nil {
+		return Item{}, rejected
+	}
+	if !incident.ValidTime(body.RecordedAt) {
+		rejected.Error = "invalid_recorded_at"
+		return Item{}, rejected
+	}
+	p := body.Data
+	if _, ok := incident.ParseID(p.WalkID); !ok || p.Lat == nil || *p.Lat < -90 || *p.Lat > 90 ||
+		p.Lon == nil || *p.Lon < -180 || *p.Lon > 180 || p.Accuracy <= 0 {
+		return Item{}, rejected
+	}
+	return Item{ID: body.ID, Type: body.Type, RecordedAt: body.RecordedAt, Position: &p}, Result{ID: body.ID}
 }

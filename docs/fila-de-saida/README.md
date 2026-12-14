@@ -10,19 +10,25 @@ internet nunca tira o peregrino da conta) e
 simultâneos e contrato da fila). Os diagramas estão em
 [diagramas.md](diagramas.md).
 
+A [posição periódica](../posicao/README.md) é a exceção de privacidade:
+uma única pendência **em memória**, somente em rota oficial, com autorização
+por caminhada e em primeiro plano. Usa o mesmo envelope e as políticas de
+repetição e reconexão, mas não entra na tabela persistente dos carimbos.
+Os prazos de 30 dias e o reenvio após novo login não se aplicam a posições.
+
 ## Resumo das decisões
 
 | Assunto           | Decisão                                                                                      |
 | ----------------- | -------------------------------------------------------------------------------------------- |
 | O que vai na fila | Carimbos e posições. SOS e cadastro não.                                                     |
-| Onde fica         | Tabela `outbox` no SQLite do app, uma linha por item.                                        |
+| Onde fica         | Carimbos no SQLite do app. Posição em memória, sem histórico.                                |
 | Chave             | UUID v7 gerado no celular quando o item entra; é também a chave de idempotência na API.      |
 | Como sai          | Em lotes de até 200 itens por pedido, carimbos antes de posições, os mais novos primeiro.    |
 | Quando sai        | Na hora, se há sinal; na volta do sinal, depois de uma espera aleatória de 0 a 120 s.        |
 | Repetição         | Exponencial com jitter total, até 15 min; com `Retry-After`, a espera da API + até 10%.      |
 | Disjuntor         | 3 falhas passageiras seguidas: posições param 5 min; carimbos continuam.                     |
-| Conta             | Cada item é da conta que o criou e só sai com ela dentro. Sair ou perder a sessão não apaga. |
-| Limpeza           | Itens com mais de 30 dias saem da fila (decisão 0016).                                       |
+| Conta             | Cada item é da conta que o criou e só sai com ela dentro. Ao sair, preservar só carimbos.    |
+| Limpeza           | Carimbos: 30 dias. Posição: 10 min ou ao parar, o que vier antes.                            |
 | API               | `POST /v1/outbox`, resultado item a item: `accepted`, `duplicate` ou `rejected`.             |
 
 ## 1. O que vai pela fila
@@ -42,7 +48,9 @@ simultâneos e contrato da fila). Os diagramas estão em
 
 ## 2. No celular
 
-Tabela `outbox` no SQLite do app. Nomes em inglês, como na `api/`.
+Tabela `outbox` no SQLite do app para carimbos. O tipo `position` existe no
+formato da fila, mas a caminhada não o grava nesta tabela. Nomes em inglês,
+como na `api/`.
 
 | Coluna        | Tipo    | O que é                                                             |
 | ------------- | ------- | ------------------------------------------------------------------- |
@@ -77,12 +85,11 @@ lote lê só os itens prontos, sem varrer a tabela.
    no mesmo segundo.
 3. **App aberto ou trazido para a frente:** igual à volta do sinal.
 
-Só um envio roda por vez no aparelho. Um pedido de envio enquanto outro
-está rodando espera o que está em andamento.
+Só um envio da fila persistente roda por vez no aparelho. Um pedido de
+envio enquanto outro está rodando espera o que está em andamento.
 
-O envio em segundo plano (WorkManager no Android, BGTaskScheduler no iOS,
-com restrição de rede) entra junto com o registro da posição, fora desta
-entrega.
+A fila da caminhada não envia em segundo plano. A API aceita lotes
+mistos, mas o app envia a posição separadamente para não bloquear carimbos.
 
 ## 4. Como enviar
 
@@ -124,7 +131,7 @@ chega zera a contagem.
 
 ## 6. Sessão, conta e limpeza
 
-- A fila nunca apaga um item por falta de sinal nem por falha da API
+- A fila nunca apaga um carimbo por falta de sinal nem por falha da API
   (decisão 0013).
 - **A API terminou a sessão** (`401` na renovação): o envio para. Os itens
   esperam a pessoa entrar de novo e só saem se for a mesma conta
@@ -132,8 +139,8 @@ chega zera a contagem.
 - **"Sair deste celular"** apaga tokens e perfil, mas não a fila: um carimbo
   ganho continua valendo quando a pessoa entrar de novo.
 - **Limpeza:** itens com `recorded_at` de mais de 30 dias saem da fila,
-  enviados ou não, inclusive os `rejected`. Posição antiga não ajuda a
-  segurança e é dado pessoal (decisão 0016).
+  enviados ou não, inclusive os `rejected`. Uma posição recusada
+  é descartada, assim como a pendência ao parar ou expirar.
 
 ## 7. API
 
@@ -148,7 +155,12 @@ Rota protegida do app (`Authorization: Bearer rdl_at_...`).
       "id": "019372a4-1f0e-7c3a-9b1d-2f6e8a4c5d10",
       "type": "position",
       "recorded_at": "2026-12-01T13:05:00Z",
-      "data": {}
+      "data": {
+        "walk_id": "019372a4-1f0e-7c3a-9b1d-2f6e8a4c5d11",
+        "lat": 0.005,
+        "lon": 0.015,
+        "accuracy_m": 8
+      }
     }
   ]
 }
@@ -162,16 +174,17 @@ Rota protegida do app (`Authorization: Bearer rdl_at_...`).
   com um `INSERT` de várias linhas e `ON CONFLICT DO NOTHING`. Falha do
   banco responde `5xx` para o lote inteiro e o app repete tudo; a chave de
   idempotência deixa isso seguro.
-- **A chave vale por conta:** chave primária `(account_id, id)`. Um id que
-  já existe em outra conta volta `rejected`, nunca `duplicate`, para não
-  revelar que o item existe.
+- **A chave vale por conta:** um id que já existe em outra conta volta
+  `rejected`, nunca `duplicate`, para não revelar que o item existe.
 - **O primeiro envio vale.** Um `duplicate` com dados diferentes continua
   `duplicate`. Um carimbo repetido pela chave natural (conta + cidade), com
   id novo, também volta `duplicate`, e o app tira o item da fila.
 - A API grava o `recorded_at` do celular e o `received_at` pelo relógio do
   banco ([decisão 0015](../decisoes/0015-banco-como-fonte-da-verdade.md)).
   Um `recorded_at` mais de 10 min no futuro ou com mais de 30 dias volta
-  `rejected` com `invalid_recorded_at`.
+  `rejected` com `invalid_recorded_at`. Para posição, recusar também leitura
+  futura, com idade de 10 minutos ou mais ou fora do intervalo permitido.
+  Uma adesão encerrada recusa novas leituras com `walk_closed`.
 - Resposta `200`, um resultado por item, na ordem do pedido:
 
 ```json
@@ -200,7 +213,8 @@ Códigos de `error` de um item `rejected`:
 | `error`               | Quando                                                        |
 | --------------------- | ------------------------------------------------------------- |
 | `invalid_item`        | `type` desconhecido, `data` inválido ou id que não é UUID v7. |
-| `invalid_recorded_at` | Mais de 10 min no futuro ou mais de 30 dias atrás.            |
+| `invalid_recorded_at` | Fora da janela permitida para o tipo de item.                 |
+| `walk_closed`         | Compartilhamento encerrado antes da chegada da posição.        |
 | `id_conflict`         | O id já existe em outra conta.                                |
 
 Um item recusado não derruba o lote.

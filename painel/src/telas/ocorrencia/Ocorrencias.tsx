@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { mensagem, pedir } from "../../api";
 import { CabecalhoDaPagina } from "../../componentes/CabecalhoDaPagina";
 import {
@@ -18,7 +18,16 @@ const avisos = {
   delivered: "Entrega confirmada",
 };
 
+type Posicao = {
+  recorded_at: string;
+  lat: number;
+  lon: number;
+  accuracy_m: number;
+  age_s: number;
+};
+
 type Detalhe = Alerta & {
+  walk_position?: Posicao | null;
   recorded_at: string;
   acknowledged_at: string | null;
   name: string | null;
@@ -35,7 +44,42 @@ type Detalhe = Alerta & {
   provisional: boolean | null;
 };
 
-function Dados({ item }: { item: Detalhe }) {
+// Descontar também a espera pela API. Ocultar entre consultas se a leitura
+// expirar ou se a aba perder visibilidade; só uma resposta nova a reinstala.
+function Caminhada({ ponto, inicio }: { ponto: Posicao; inicio: number }) {
+  const [prazo] = useState(
+    () => (600 - ponto.age_s) * 1000 - Math.max(0, Date.now() - inicio),
+  );
+  const [oculta, ocultar] = useState(() => document.hidden || !(prazo > 0));
+  useEffect(() => {
+    const esconder = () => ocultar(true);
+    const limite = window.setTimeout(esconder, Math.min(10_000, prazo));
+    document.addEventListener("visibilitychange", esconder);
+    return () => {
+      window.clearTimeout(limite);
+      document.removeEventListener("visibilitychange", esconder);
+    };
+  }, [prazo]);
+  if (oculta) return null;
+  return (
+    <div>
+      <h2>Última posição compartilhada na caminhada</h2>
+      <p>
+        {ponto.lat}, {ponto.lon} · Precisão de {ponto.accuracy_m} m ·{" "}
+        {horario(ponto.recorded_at)}
+      </p>
+      <p>
+        Idade na consulta:{" "}
+        {ponto.age_s < 60
+          ? "menos de 1 min"
+          : Math.floor(ponto.age_s / 60) + " min"}
+        . Não é uma posição em tempo real.
+      </p>
+    </div>
+  );
+}
+
+function Dados({ item, inicio }: { item: Detalhe; inicio?: number }) {
   const modos = { bike: "Bicicleta", walk: "A pé" };
   return (
     <>
@@ -63,7 +107,7 @@ function Dados({ item }: { item: Detalhe }) {
         </div>
       </div>
       <div>
-        <h2>Última posição do aparelho</h2>
+        <h2>Última posição enviada pelo SOS</h2>
         {item.position_at ? (
           <p>
             {item.lat}, {item.lon} · Precisão de {item.accuracy_m} m ·{" "}
@@ -83,6 +127,11 @@ function Dados({ item }: { item: Detalhe }) {
           </p>
         )}
       </div>
+      {item.status === "acknowledged" &&
+        item.walk_position &&
+        inicio !== undefined && (
+          <Caminhada key={inicio} ponto={item.walk_position} inicio={inicio} />
+        )}
       {item.acknowledged_at && (
         <p>
           Assumida por {item.owner} em {horario(item.acknowledged_at)}.
@@ -95,7 +144,8 @@ function Dados({ item }: { item: Detalhe }) {
 function Atendimento({ id, voltar }: { id: string; voltar: () => void }) {
   const lista = usePlantao();
   const rota = "incidents/" + id;
-  const { dados, erro, atualizar } = useConsultaDePlantao<Detalhe>(rota);
+  const { dados, erro, atualizar, inicio } =
+    useConsultaDePlantao<Detalhe>(rota);
   const [motivo, escrever] = useState("");
   const [ocupado, aguardar] = useState(false);
   const [falha, avisar] = useState("");
@@ -128,7 +178,7 @@ function Atendimento({ id, voltar }: { id: string; voltar: () => void }) {
   if (!dados) return <p role="status">Consultando atendimento…</p>;
   return (
     <>
-      <Dados item={dados} />
+      <Dados item={dados} inicio={inicio} />
       {falha && <p role="alert">{falha}</p>}
       {!aberta && (
         <label>

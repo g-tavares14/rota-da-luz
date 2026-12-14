@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../avisos/secao_de_avisos.dart';
 import '../componentes/numeros_de_emergencia.dart';
 import '../navegacao/rotas.dart';
+import '../posicao/controle_da_posicao.dart';
 import '../sos/tela_pedir_ajuda.dart';
 import '../telas/sos/conteudo_primeiros_socorros.dart';
 import '../telas/sos/tela_primeiros_socorros.dart';
@@ -237,6 +238,8 @@ class TelaOffline extends StatelessWidget {
       if (publicacoes != null)
         SecaoDeAvisos(publicacoes, p, numero: atual?.numero),
       if (metros == null || app.situacao != 'GPS ativo') _gps(),
+      if (!p.provisoria && app.sessao.cadastroCompleto)
+        ControleDaPosicao(app.posicao),
       FilledButton(
         onPressed: () => context.go(Rotas.mapa),
         child: const Text('Ver mapa'),

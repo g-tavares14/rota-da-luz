@@ -20,7 +20,7 @@ export type Alerta = {
   owner: string | null;
 };
 
-type Leitura<T> = { dados?: T; hora?: Date; erro?: string };
+type Leitura<T> = { dados?: T; hora?: Date; inicio?: number; erro?: string };
 
 export function horario(valor: Date | string) {
   return new Date(valor).toLocaleString("pt-BR", {
@@ -56,8 +56,9 @@ export function useConsultaDePlantao<T>(rota: string, manterAlertas = false) {
         falhar("A consulta demorou demais.");
       }, 8000);
       try {
+        const inicio = Date.now();
         const dados = await pedir<T>(rota, undefined, "GET", pedido.signal);
-        if (!pedido.signal.aborted) salvar({ dados, hora: new Date() });
+        if (!pedido.signal.aborted) salvar({ dados, hora: new Date(), inicio });
       } catch (erro) {
         if (!pedido.signal.aborted) falhar(mensagem(erro));
       } finally {

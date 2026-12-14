@@ -33,17 +33,22 @@ func (p *panelAPI) incidentID(w http.ResponseWriter, r *http.Request) (uuid.UUID
 	return id, ok
 }
 
-func (p *panelAPI) incidentDetail(w http.ResponseWriter, r *http.Request, _ postgres.PanelUser) {
+func (p *panelAPI) incidentDetail(w http.ResponseWriter, r *http.Request, user postgres.PanelUser) {
 	id, ok := p.incidentID(w, r)
 	if !ok {
 		return
 	}
-	data, err := p.store.ActiveIncident(r.Context(), id)
+	data, err := p.store.ActiveIncident(r.Context(), id, user.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, p.log, 404, "incident_not_active", "Ocorrência não encontrada ou já encerrada.")
 		return
 	}
-	p.result(w, r, data, err)
+	if err != nil {
+		p.log.Error("falha ao consultar a ocorrência")
+		writeError(w, p.log, 500, "internal_error", msgInternal)
+		return
+	}
+	p.result(w, r, data, nil)
 }
 
 func (p *panelAPI) acknowledge(w http.ResponseWriter, r *http.Request, u postgres.PanelUser) {

@@ -67,9 +67,9 @@ func NewRouter(db DBChecker, codes Codes, sessions AppSessions, profiles Profile
 		o.panel.register(mux, fast)
 	}
 	if o.stamps != nil {
-		stamps := fast.wrap(requireApp(sessions, log, o.stamps.handler(log)))
-		mux.HandleFunc("POST /v1/stamps", stamps)
-		mux.HandleFunc("POST /v1/outbox", stamps)
+		mux.HandleFunc("POST /v1/stamps", fast.wrap(requireApp(sessions, log, o.stamps.handler(log, false))))
+		mux.HandleFunc("POST /v1/outbox", fast.wrap(requireApp(sessions, log, o.stamps.handler(log, true))))
+		mux.HandleFunc("POST /v1/walks/{id}/end", fast.wrap(requireApp(sessions, log, o.stamps.endWalk(log))))
 	}
 	mux.HandleFunc("GET /health", health(db, log))
 	mux.HandleFunc("POST /v1/verifications", send.wrap(requestCode(codes, log)))

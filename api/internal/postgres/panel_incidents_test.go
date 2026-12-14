@@ -23,7 +23,7 @@ func TestPanelIncidentPrivacy(t *testing.T) {
 	if _, _, _, err := store.Open(ctx, owner, first, now, incident.Reading{}); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := panel.ActiveIncident(ctx, first)
+	raw, err := panel.ActiveIncident(ctx, first, uuid.UUID{})
 	if err != nil || !strings.Contains(string(raw), `"name":null`) || !strings.Contains(string(raw), `"lat":null`) {
 		t.Fatal("SOS sem cadastro ou GPS", err)
 	}
@@ -47,7 +47,7 @@ func TestPanelIncidentPrivacy(t *testing.T) {
 			t.Fatalf("lista expôs %q", word)
 		}
 	}
-	detail, err := panel.ActiveIncident(ctx, second)
+	detail, err := panel.ActiveIncident(ctx, second, uuid.UUID{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestOnlyOneAttendantWins(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT acknowledged_by IS NOT NULL AND acknowledged_at<=closed_at AND closed_by=$2 AND close_reason='Resolvido' FROM incidents WHERE id=$1`, id, second).Scan(&ok); err != nil || !ok {
 		t.Fatal("auditoria incompleta", err)
 	}
-	if _, err := panel.ActiveIncident(ctx, id); !errors.Is(err, pgx.ErrNoRows) {
+	if _, err := panel.ActiveIncident(ctx, id, uuid.UUID{}); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatal("detalhe encerrado ainda visível", err)
 	}
 	if raw, err := panel.ActiveIncidents(ctx); err != nil || string(raw) != "[]" {
