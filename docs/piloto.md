@@ -29,6 +29,31 @@
   distribuição e configurar a equipe iOS. Confirmar a instalação nos aparelhos
   do grupo pelo TestFlight e pelo teste interno do Google Play.
 
+## Conferir o pacote antes de sair (#40, #44 e #82)
+
+No computador, use o mesmo endereço da API de teste que vai no app. A
+[API local](../api/README.md) precisa da rota importada e do
+[mapa](../api/data/mapa/README.md) em `ROUTE_TILES_FILE`. Fora de localhost,
+use HTTPS. Não passe credenciais.
+
+```sh
+cd app
+flutter pub get --enforce-lockfile
+flutter test test/conferir_campo.dart --dart-define=API_URL=http://127.0.0.1:8080
+```
+
+Por padrão, dados provisórios na rota, nos carimbos ou nos apoios reprovam
+a checagem. **Só para ensaio**, acrescente `--dart-define=ENSAIO_PROVISORIO=true`
+ao último comando. Isso não altera o app nem autoriza o uso em produção.
+
+O teste usa apenas os dois GET públicos do pacote e do mapa. Interrompe o
+download, exige retomada com `206` pelo servidor ou proxy e usa o próprio
+app para validar o tamanho e o SHA-256. Depois reabre o SQLite e decodifica
+tiles locais do início, meio e fim da lista de pontos no zoom inicial (14).
+Anote a versão e o identificador do mapa exibidos; a pasta de teste é apagada.
+A amostra não garante a cobertura de toda a rota nem substitui a
+[ficha de GPS e bateria em Android e iOS](app-offline/README.md#ensaio-de-campo).
+
 ## Ensaio local de restauração
 
 Em `api/`, com Bash, Go, OpenSSL e binários do PostgreSQL 17 com PostGIS
