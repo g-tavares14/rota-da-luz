@@ -31,8 +31,10 @@ class ClienteApi {
 
   /// Faz um GET em [caminho], que começa com "/", ex.: "/v1/me". Com
   /// [token], manda o token de acesso (rotas protegidas).
-  Future<Json> get(String caminho, {String? token}) =>
-      _pedir('GET', caminho, token: token);
+  /// Use [statusEsperado] para rejeitar sucessos parciais antes de substituir
+  /// uma cópia offline completa.
+  Future<Json> get(String caminho, {String? token, int? statusEsperado}) =>
+      _pedir('GET', caminho, token: token, statusEsperado: statusEsperado);
 
   /// Faz um POST com [corpo] em JSON. Veja [get].
   Future<Json> post(String caminho, {required Json corpo, String? token}) =>
@@ -54,6 +56,7 @@ class ClienteApi {
     String caminho, {
     Json? corpo,
     String? token,
+    int? statusEsperado,
   }) async {
     final desistir = Completer<void>();
     // A API nunca redireciona. Quem faz isso é a página de login de um
@@ -90,7 +93,11 @@ class ClienteApi {
       // O certificado recusado (TlsException) chega aqui.
       throw const SemResposta(MotivoSemResposta.semConexao);
     }
-    return _ler(resposta);
+    final dados = _ler(resposta);
+    if (statusEsperado != null && resposta.statusCode != statusEsperado) {
+      throw const SemResposta(MotivoSemResposta.respostaEstranha);
+    }
+    return dados;
   }
 
   Future<http.Response> _enviar(http.BaseRequest pedido) async =>

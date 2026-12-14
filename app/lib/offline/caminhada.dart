@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../api/cliente_api.dart';
 import '../api/endereco_da_api.dart';
+import '../avisos/avisos_da_rota.dart';
+import '../avisos/banco_de_avisos.dart';
 import '../fila/banco_da_fila.dart';
 import '../fila/fila_de_saida.dart';
 import '../passaporte/ponto.dart';
@@ -69,6 +71,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   final ClienteDaSessao cliente;
   final _http = http.Client();
   DownloadDoPacote? download;
+  AvisosDaRota? avisos;
   Progresso? progresso;
   Pacote? get pacote => progresso?.pacote;
   String? erro;
@@ -147,6 +150,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
       if (!_fechado && !tipos.contains(ConnectivityResult.none)) {
         unawaited(sos.tentar());
         _sincronizar();
+        unawaited(avisos?.atualizar());
       }
     }, onError: (Object _) {});
     await _abrir();
@@ -172,7 +176,10 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
         erro = 'Pacote local incompatível. Baixe uma nova versão.';
       }
       if (_fechado) return;
-      if (salvo != null) progresso = Progresso(salvo);
+      if (salvo != null) {
+        progresso = Progresso(salvo);
+        _iniciarAvisos(download!);
+      }
       _bancoFila ??= BancoDaFila.abrir('${pasta.path}/fila.sqlite');
       _fila ??= FilaDeSaida(
         banco: _bancoFila!,
@@ -188,6 +195,16 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
       _avisar();
     }
     if (pacote != null && !_fechado && erro == null) await atualizar();
+  }
+
+  void _iniciarAvisos(DownloadDoPacote fonte) {
+    if (avisos != null || _fechado) return;
+    avisos = AvisosDaRota(
+      BancoDeAvisos(File('${fonte.pasta.path}/avisos.sqlite')),
+      ClienteApi(endereco: fonte.base, clienteHttp: fonte.cliente),
+      ativo: _ativo,
+    );
+    unawaited(avisos!.atualizar());
   }
 
   Future<void> atualizar() async {
@@ -210,6 +227,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
       }, aoVerificarMapa: _avisar);
       if (!identical(novo, pacote)) {
         progresso = Progresso(novo);
+        _iniciarAvisos(fonte);
         unawaited(localizar());
       }
     } on FileSystemException {
@@ -252,6 +270,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) return;
     _ativo = state == AppLifecycleState.resumed;
+    avisos?.primeiroPlano(_ativo);
     if (_ativo) {
       unawaited(sos.tentar());
       _avisar();
@@ -363,6 +382,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
     _fechado = true;
     _geracao++;
     _sos?.dispose();
+    avisos?.dispose();
     sessao.removeListener(_mudouConta);
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_gps?.cancel());

@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../avisos/secao_de_avisos.dart';
 import '../componentes/numeros_de_emergencia.dart';
 import '../navegacao/rotas.dart';
 import '../sos/tela_pedir_ajuda.dart';
@@ -166,6 +167,16 @@ class TelaOffline extends StatelessWidget {
         ),
       );
     }
+    final publicacoes = app.avisos;
+    if (rota == Rotas.avisos) {
+      return _lista(context, 'Avisos', [
+        ...avisos,
+        if (publicacoes != null)
+          SecaoDeAvisos(publicacoes, p, todas: true)
+        else
+          const Text('Não foi possível consultar os avisos.'),
+      ]);
+    }
     final etapa = p.etapas.where((e) => e.numero == numero).firstOrNull;
     if (rota == Rotas.etapas && etapa == null) {
       return _lista(context, 'Etapas', [
@@ -192,6 +203,8 @@ class TelaOffline extends StatelessWidget {
           '${_km(etapa.fim - etapa.inicio)} · subida acumulada ${etapa.subida} m\nAltitude de ${etapa.minima} a ${etapa.maxima} m',
         ),
         if (etapa.nota != null) Text(etapa.nota!),
+        if (publicacoes != null)
+          SecaoDeAvisos(publicacoes, p, numero: etapa.numero),
         Text('Pontos e apoios', style: tema.titleLarge),
         for (final ponto in p.locais.where(
           (l) => l.metro >= etapa.inicio && l.metro <= etapa.fim,
@@ -199,18 +212,18 @@ class TelaOffline extends StatelessWidget {
           _local(ponto, etapa.inicio),
       ]);
     }
-    final atual =
-        p.etapas.where((e) => e.fim > (metros ?? 0)).firstOrNull ??
-        p.etapas.last;
+    final atual = metros == null
+        ? null
+        : p.etapas.where((e) => e.fim > metros).firstOrNull ?? p.etapas.last;
     final proximos = p.locais.where((l) => l.metro >= (metros ?? 0)).take(5);
     return _lista(context, 'Caminho', [
       ...avisos,
-      Text(
-        'Etapa ${atual.numero} de ${p.etapas.length}',
-        style: tema.titleMedium,
-      ),
-      Text('${atual.origem} → ${atual.destino}', style: tema.headlineSmall),
-      if (metros != null) ...[
+      if (atual != null && metros != null) ...[
+        Text(
+          'Etapa ${atual.numero} de ${p.etapas.length}',
+          style: tema.titleMedium,
+        ),
+        Text('${atual.origem} → ${atual.destino}', style: tema.headlineSmall),
         LinearProgressIndicator(
           value: (metros / p.comprimento).clamp(0, 1),
           minHeight: 12,
@@ -221,6 +234,8 @@ class TelaOffline extends StatelessWidget {
         ),
       ],
       Text(app.situacao),
+      if (publicacoes != null)
+        SecaoDeAvisos(publicacoes, p, numero: atual?.numero),
       if (metros == null || app.situacao != 'GPS ativo') _gps(),
       FilledButton(
         onPressed: () => context.go(Rotas.mapa),
@@ -269,29 +284,32 @@ class TelaOffline extends StatelessWidget {
         child: Text(texto),
       );
 
-  Widget _lista(
-    BuildContext context,
-    String titulo,
-    List<Widget> filhos,
-  ) => Scaffold(
-    appBar: AppBar(
-      title: Text(titulo),
-      actions: [
-        if (rota != Rotas.sos && rota != Rotas.caminho && rota != Rotas.etapas)
-          TextButton(
-            onPressed: () => context.push(Rotas.sos),
-            child: const Text('SOS'),
+  Widget _lista(BuildContext context, String titulo, List<Widget> filhos) =>
+      Scaffold(
+        appBar: AppBar(
+          title: Text(titulo),
+          actions: [
+            if (rota != Rotas.sos &&
+                rota != Rotas.caminho &&
+                rota != Rotas.etapas &&
+                rota != Rotas.avisos)
+              TextButton(
+                onPressed: () => context.push(Rotas.sos),
+                child: const Text('SOS'),
+              ),
+          ],
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              for (final filho in filhos)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: filho,
+                ),
+            ],
           ),
-      ],
-    ),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          for (final filho in filhos)
-            Padding(padding: const EdgeInsets.only(bottom: 16), child: filho),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 }
