@@ -2,10 +2,27 @@
 
 Proposta para revisão da associação · F6.2 · [#65](https://github.com/g-tavares14/rota-da-luz/issues/65)
 
-O app já oferece o discador e primeiros socorros. Este documento propõe o
-fluxo de alerta a implementar nas tarefas #66 a #68. A associação é um
+A API (#66) e o app (#67) implementam o pedido de ajuda. O atendimento no
+painel (#68) ainda está em planejamento. A associação é um
 canal de apoio. Em risco imediato, orientar a ligar para o serviço público
 adequado. Nunca prometer resgate ou atendimento em determinado prazo.
+
+### Configuração e teste do app
+
+No diretório `app/`, use `flutter run --dart-define=SOS_ASSOCIACAO="$NUMERO_CONFIRMADO"`
+com o celular oficial em formato internacional brasileiro (+55, DDD e nove
+dígitos começando com 9). O número fica no aplicativo compilado. Sem ele,
+o canal de SMS da associação fica indisponível. Ainda é possível copiar o texto
+ou abrir a mensagem para o contato cadastrado da conta atual.
+
+Para testar sem acionar o plantão, use apenas uma API de desenvolvimento
+e números de teste sob seu controle. Em Android e iOS, obtenha uma leitura
+de GPS, ative o modo avião, segure por 3 segundos e confira o destinatário,
+o horário, a precisão e o link. Cancele o envio e abra o segundo SMS pelo
+botão do contato. Confira que não há outro destinatário. Pare as tentativas
+antes de reconectar. Repita sem permissão de localização e confira o espaço
+para uma referência. Os testes automatizados em `test/alerta_sos_test.dart`
+simulam a rede e o editor. Eles não exercitam o aplicativo de SMS do aparelho.
 
 ## 1. Pedir ajuda
 

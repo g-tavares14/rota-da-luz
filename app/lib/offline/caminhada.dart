@@ -16,6 +16,7 @@ import '../passaporte/regioes.dart';
 import '../rota/geometria_da_rota.dart';
 import '../sessao/cliente_da_sessao.dart';
 import '../sessao/sessao.dart';
+import '../sos/alerta.dart';
 import 'banco.dart';
 import 'download.dart';
 import 'pacote.dart';
@@ -62,6 +63,8 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   Caminhada.semRede(this.sessao, this.cliente, BancoDaFila banco)
     : _bancoFila = banco,
       _conta = sessao.credenciais?.contaId;
+  AlertaSos? _sos;
+  AlertaSos get sos => _sos ??= AlertaSos(sessao, cliente);
   final Sessao sessao;
   final ClienteDaSessao cliente;
   final _http = http.Client();
@@ -139,6 +142,13 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> iniciar() async {
     WidgetsBinding.instance.addObserver(this);
     sessao.addListener(_mudouConta);
+    unawaited(sos.restaurar());
+    _rede ??= Connectivity().onConnectivityChanged.listen((tipos) {
+      if (!_fechado && !tipos.contains(ConnectivityResult.none)) {
+        unawaited(sos.tentar());
+        _sincronizar();
+      }
+    }, onError: (Object _) {});
     await _abrir();
   }
 
@@ -169,9 +179,6 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
         cliente: cliente,
         sessao: sessao,
       );
-      _rede ??= Connectivity().onConnectivityChanged.listen((tipos) {
-        if (!tipos.contains(ConnectivityResult.none)) _sincronizar();
-      }, onError: (Object _) {});
       _mudouConta();
     } on Exception {
       erro =
@@ -246,6 +253,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.inactive) return;
     _ativo = state == AppLifecycleState.resumed;
     if (_ativo) {
+      unawaited(sos.tentar());
       _avisar();
       _sincronizar();
     }
@@ -308,6 +316,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
                 if (geracao != _geracao) return;
                 final atual = progresso;
                 if (atual == null) return;
+                sos.receber(p);
                 verificarPontos(p);
                 atual.atualizar(PontoGeo(p.latitude, p.longitude), p.accuracy);
                 situacao = p.accuracy > atual.pacote.limite / 2
@@ -347,6 +356,7 @@ class Caminhada extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _fechado = true;
     _geracao++;
+    _sos?.dispose();
     sessao.removeListener(_mudouConta);
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_gps?.cancel());
