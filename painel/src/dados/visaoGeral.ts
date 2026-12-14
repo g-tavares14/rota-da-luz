@@ -1,5 +1,7 @@
 /** Dados de exemplo da visão geral (os mesmos do canvas de design). */
 
+import { rota, sosAtivo, type Cidade } from "./exemplo";
+
 export const resumoDoDia = {
   data: "Quinta, 19 de novembro",
   atualizadoAs: "14:40",
@@ -49,11 +51,11 @@ export type Evento = {
 
 export const ultimosEventos: Evento[] = [
   {
-    hora: "14:32",
+    hora: sosAtivo.hora,
     tipo: "sos",
     titulo: "SOS",
-    quem: "Ana Paula Ribeiro",
-    detalhe: "Etapa 4, km 14,6 · por SMS",
+    quem: sosAtivo.peregrina,
+    detalhe: `${sosAtivo.onde} · por SMS`,
   },
   {
     hora: "14:20",
@@ -95,122 +97,53 @@ export type Etapa = {
   sos?: number;
 };
 
-export const etapas: Etapa[] = [
-  {
-    numero: 1,
-    de: "Mogi das Cruzes",
-    ate: "Guararema",
-    rotulo: "Mogi das Cruzes → Guararema",
-    peregrinos: 22,
+// Em Roseira há carimbo, mas a última etapa vai de Pinda até Aparecida.
+const extremos = rota.cidades.filter((nome) => nome !== "Roseira");
+export const etapas: Etapa[] = [22, 18, 25, 21, 17, 14, 11].map(
+  (peregrinos, i) => {
+    const de = extremos[i];
+    const ate = extremos[i + 1];
+    return {
+      numero: i + 1,
+      de,
+      ate,
+      peregrinos,
+      rotulo: `${de} → ${ate === "Redenção da Serra" ? "Redenção" : ate}`,
+      ...(ate === "Redenção da Serra" ? { sos: 1 } : {}),
+    };
   },
-  {
-    numero: 2,
-    de: "Guararema",
-    ate: "Santa Branca",
-    rotulo: "Guararema → Santa Branca",
-    peregrinos: 18,
-  },
-  {
-    numero: 3,
-    de: "Santa Branca",
-    ate: "Paraibuna",
-    rotulo: "Santa Branca → Paraibuna",
-    peregrinos: 25,
-  },
-  {
-    numero: 4,
-    de: "Paraibuna",
-    ate: "Redenção da Serra",
-    rotulo: "Paraibuna → Redenção",
-    peregrinos: 21,
-    sos: 1,
-  },
-  {
-    numero: 5,
-    de: "Redenção da Serra",
-    ate: "Taubaté",
-    rotulo: "Redenção da Serra → Taubaté",
-    peregrinos: 17,
-  },
-  {
-    numero: 6,
-    de: "Taubaté",
-    ate: "Pindamonhangaba",
-    rotulo: "Taubaté → Pindamonhangaba",
-    peregrinos: 14,
-  },
-  {
-    numero: 7,
-    de: "Pindamonhangaba",
-    ate: "Aparecida",
-    rotulo: "Pindamonhangaba → Aparecida",
-    peregrinos: 11,
-  },
-];
+);
 
 /**
  * Mapa esquemático (600×400) da rota. Desenho de exemplo, não é o GPX:
  * a linha e os pontos vêm do canvas de design.
  */
+type Posicao = {
+  ponto: [x: number, y: number];
+  rotulo: [x: number, y: number, ancora: "start" | "middle" | "end"];
+};
+const posicoes: Record<Cidade, Posicao> = {
+  "Mogi das Cruzes": { ponto: [91, 359.9], rotulo: [60, 392, "start"] },
+  Guararema: { ponto: [157, 306.8], rotulo: [148, 290, "end"] },
+  "Santa Branca": { ponto: [223.8, 299.9], rotulo: [226, 338, "middle"] },
+  Paraibuna: { ponto: [319.8, 295.4], rotulo: [322, 328, "middle"] },
+  "Redenção da Serra": { ponto: [372.9, 236.7], rotulo: [392, 236, "start"] },
+  Taubaté: { ponto: [367.2, 124], rotulo: [350, 129, "end"] },
+  Pindamonhangaba: { ponto: [408.2, 75.7], rotulo: [393, 80, "end"] },
+  Roseira: { ponto: [476.3, 63], rotulo: [486, 94, "middle"] },
+  Aparecida: { ponto: [509, 40], rotulo: [509, 22, "middle"] },
+};
+
 export const mapa = {
   trilha:
     "M91 360 L118 347 L133 318 L157 307 L183 298 L208 307 L224 300 L253 305 L286 290 L320 295 L339 265 L373 237 L379 202 L363 158 L367 124 L383 96 L408 76 L440 75 L476 63 L490 48 L509 40",
-  cidades: [
-    {
-      nome: "Mogi das Cruzes",
-      x: 91,
-      y: 359.9,
-      rotulo: { x: 60, y: 392, ancora: "start" },
-    },
-    {
-      nome: "Guararema",
-      x: 157,
-      y: 306.8,
-      rotulo: { x: 148, y: 290, ancora: "end" },
-    },
-    {
-      nome: "Santa Branca",
-      x: 223.8,
-      y: 299.9,
-      rotulo: { x: 226, y: 338, ancora: "middle" },
-    },
-    {
-      nome: "Paraibuna",
-      x: 319.8,
-      y: 295.4,
-      rotulo: { x: 322, y: 328, ancora: "middle" },
-    },
-    {
-      nome: "Redenção da Serra",
-      x: 372.9,
-      y: 236.7,
-      rotulo: { x: 392, y: 236, ancora: "start" },
-    },
-    {
-      nome: "Taubaté",
-      x: 367.2,
-      y: 124,
-      rotulo: { x: 350, y: 129, ancora: "end" },
-    },
-    {
-      nome: "Pindamonhangaba",
-      x: 408.2,
-      y: 75.7,
-      rotulo: { x: 393, y: 80, ancora: "end" },
-    },
-    {
-      nome: "Roseira",
-      x: 476.3,
-      y: 63,
-      rotulo: { x: 486, y: 94, ancora: "middle" },
-    },
-    {
-      nome: "Aparecida",
-      x: 509,
-      y: 40,
-      rotulo: { x: 509, y: 22, ancora: "middle" },
-    },
-  ],
+  cidades: rota.cidades.map((nome) => {
+    const {
+      ponto: [x, y],
+      rotulo: [tx, ty, ancora],
+    } = posicoes[nome];
+    return { nome, x, y, rotulo: { x: tx, y: ty, ancora } };
+  }),
   semSinal: [
     [187.3, 310.1],
     [257.4, 313.5],

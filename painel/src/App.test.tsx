@@ -159,7 +159,7 @@ it.each([
   );
 });
 
-it("busca e exporta com proteção contra fórmulas", async () => {
+it("exporta em um único pedido com a busca e o CSV protegido da API", async () => {
   const registro = {
     id: "1",
     name: "=Ana",
@@ -169,23 +169,65 @@ it("busca e exporta com proteção contra fórmulas", async () => {
     official: 0,
   };
   const baixar = vi.spyOn(csv, "baixarCsv").mockImplementation(() => {});
+  const exportacao = new Response(
+    `\ufeffPeregrino;Modalidade\r\n"'=Ana";A pé`,
+    {
+      headers: { "Content-Type": "text/csv; charset=utf-8" },
+    },
+  );
+  const arquivo = await exportacao.clone().blob();
   const { usuario, api } = abrir(
     "/peregrinos",
     resposta(equipe),
     resposta([]),
     resposta([registro]),
-    resposta([registro]),
+    exportacao,
   );
   await usuario.type(await screen.findByLabelText("Nome do peregrino"), "Ana");
   await usuario.click(screen.getByText("Buscar"));
   expect(await screen.findByText("=Ana")).toBeVisible();
   await usuario.click(screen.getByText("Exportar CSV"));
+  await waitFor(() => expect(baixar).toHaveBeenCalledTimes(1));
   expect(baixar).toHaveBeenCalledWith(
     "peregrinos.csv",
-    expect.stringContaining("'=Ana"),
+    expect.objectContaining({ size: arquivo.size, type: arquivo.type }),
   );
+  const salvo = baixar.mock.calls[0]![1] as Blob;
+  expect(await salvo.arrayBuffer()).toEqual(await arquivo.arrayBuffer());
+  expect(api).toHaveBeenCalledTimes(4);
   expect(api).toHaveBeenLastCalledWith(
-    "/v1/panel/pilgrims?q=Ana&offset=0",
-    expect.anything(),
+    "/v1/panel/pilgrims.csv?q=Ana",
+    expect.objectContaining({
+      credentials: "same-origin",
+      cache: "no-store",
+      method: "GET",
+    }),
   );
+});
+
+it("não salva CSV incompleto e permite uma nova tentativa", async () => {
+  const baixar = vi.spyOn(csv, "baixarCsv").mockImplementation(() => {});
+  const parcial = new Response("Peregrino;", {
+    headers: { "Content-Type": "text/csv" },
+  });
+  vi.spyOn(parcial, "blob").mockRejectedValue(new TypeError("interrompida"));
+  const { usuario } = abrir(
+    "/peregrinos",
+    resposta(equipe),
+    resposta([{ id: "1", name: "Ana", created_at: dia }]),
+    parcial,
+    resposta({ message: "Ocupado" }, 503),
+    resposta({}, 401),
+  );
+  await screen.findByText("Ana");
+  const botao = screen.getByText("Exportar CSV");
+  await usuario.click(botao);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Verifique a conexão",
+  );
+  await usuario.click(botao);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Ocupado");
+  await usuario.click(botao);
+  expect(await screen.findByLabelText("E-mail")).toBeVisible();
+  expect(baixar).not.toHaveBeenCalled();
 });

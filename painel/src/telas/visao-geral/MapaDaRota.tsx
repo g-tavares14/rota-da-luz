@@ -1,3 +1,4 @@
+import comum from "../Previa.module.css";
 import { mapa } from "../../dados/visaoGeral";
 import estilos from "./TelaVisaoGeral.module.css";
 
@@ -18,7 +19,7 @@ export function MapaDaRota() {
         width="100%"
         role="img"
         aria-label={`Mapa da rota de Mogi das Cruzes a Aparecida com ${total} peregrinos: 1 SOS ativo na etapa 4 e ${mapa.semSinal.length} sem sinal há mais de 2 horas`}
-        className={estilos.mapa}
+        className={comum.mapa}
       >
         <rect width="600" height="400" rx="12" fill="#F4F2EC" />
         <path

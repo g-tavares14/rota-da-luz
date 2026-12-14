@@ -60,12 +60,6 @@
   font-weight: 800;
 }
 
-.ligacoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .ligarPeregrina,
 .ligarEmergencia {
   height: 52px;
@@ -103,38 +97,12 @@
 }
 
 /* Colunas */
-.colunas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: flex-start;
-}
 .principal {
   flex: 3 1 520px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-.lateral {
-  flex: 2 1 320px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.cartao {
-  composes: cartao from global;
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.cartao h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
 }
 
 .apoio {
@@ -143,12 +111,6 @@
   line-height: 1.35;
   font-weight: 700;
   color: var(--grafite);
-}
-
-.mapa {
-  display: block;
-  height: auto;
-  font-family: var(--fonte);
 }
 
 .coordenadas {
@@ -288,9 +250,6 @@
 }
 
 /* Peregrina */
-.lateral .cartao:first-child {
-  gap: 14px;
-}
 
 .quem {
   display: flex;
@@ -385,18 +344,6 @@
   font-weight: 800;
 }
 
-.anotacao {
-  width: 100%;
-  border: var(--borda);
-  border-radius: 12px;
-  padding: 10px 12px;
-  background: var(--branco);
-  font-size: 16px;
-  line-height: 1.4;
-  font-weight: 600;
-  resize: vertical;
-}
-
 .salvar {
   display: flex;
   flex-wrap: wrap;
@@ -406,4 +353,9 @@
 .salvar .botao {
   border-radius: 12px;
   padding: 0 18px;
+}
+
+.peregrina {
+  composes: cartao from "../Previa.module.css";
+  --espaco-cartao: 14px;
 }

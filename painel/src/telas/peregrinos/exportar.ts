@@ -38,11 +38,14 @@ export function listaEmCsv(lista: Peregrino[]): string {
   return [colunas.join(";"), ...linhas].join("\r\n");
 }
 
-export function baixarCsv(nomeDoArquivo: string, conteudo: string) {
-  // BOM para o Excel reconhecer os acentos.
-  const arquivo = new Blob(["﻿", conteudo], {
-    type: "text/csv;charset=utf-8",
-  });
+export function baixarCsv(nomeDoArquivo: string, conteudo: string | Blob) {
+  // O CSV da API já traz o BOM necessário para o Excel reconhecer os acentos.
+  const arquivo =
+    typeof conteudo === "string"
+      ? new Blob(["﻿", conteudo], {
+          type: "text/csv;charset=utf-8",
+        })
+      : conteudo;
   const endereco = URL.createObjectURL(arquivo);
   const link = document.createElement("a");
   link.href = endereco;

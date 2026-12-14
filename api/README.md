@@ -540,8 +540,12 @@ de SMS real.
 
 - `GET /overview` separa carimbos oficiais, testes e decisões de revisão.
 - `GET /pilgrims?q=Ana&offset=0` busca por nome. A página tem 100 linhas
-  e uma linha adicional indica que existe uma próxima página. A exportação
-  percorre as páginas do filtro e omite contatos e documentos.
+  e uma linha adicional indica que existe uma próxima página.
+- `GET /pilgrims.csv?q=Ana` exporta o mesmo filtro sem paginação, em uma
+  consulta consistente. CSV em UTF-8 com BOM e separador `;`, sem contatos,
+  documentos ou IDs. A data de cadastro segue o horário de Brasília.
+  São duas exportações simultâneas por instância e prazo de dois minutos.
+  O painel só oferece o arquivo depois de receber a resposta inteira.
 - `GET /points` lista os pontos. `PUT /points/{id}` recebe `lat`, `lon`,
   `radius` em metros e `version` da rota. A edição recalcula a posição no
   percurso e incrementa a versão do pacote na mesma transação. A distância

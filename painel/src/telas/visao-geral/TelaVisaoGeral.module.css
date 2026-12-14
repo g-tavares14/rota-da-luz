@@ -115,35 +115,21 @@
   align-items: stretch;
 }
 
-.cartaoMapa,
-.cartaoEventos,
-.cartaoEtapas {
-  min-width: 0;
-  border: var(--borda);
-  border-radius: var(--raio-cartao);
-  background: var(--branco);
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-}
 .cartaoMapa {
+  composes: cartao from "../Previa.module.css";
+  min-width: 0;
   flex: 2 1 520px;
-  gap: 12px;
 }
 .cartaoEventos {
+  composes: cartao from "../Previa.module.css";
+  min-width: 0;
   flex: 1 1 300px;
-  gap: 6px;
+  --espaco-cartao: 6px;
 }
 .cartaoEtapas {
-  gap: 14px;
-}
-
-.cartaoMapa h2,
-.cartaoEventos h2,
-.cartaoEtapas h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
+  composes: cartao from "../Previa.module.css";
+  min-width: 0;
+  --espaco-cartao: 14px;
 }
 .cartaoEventos h2 {
   margin-bottom: 6px;
@@ -160,12 +146,6 @@
   font-size: 15px;
   font-weight: 700;
   color: var(--grafite);
-}
-
-.mapa {
-  display: block;
-  height: auto;
-  font-family: var(--fonte);
 }
 
 .legenda {

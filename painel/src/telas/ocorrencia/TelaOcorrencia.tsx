@@ -4,6 +4,7 @@ import { Icone } from "../../componentes/Icone";
 import { emergencias, ocorrencia as oc } from "../../dados/ocorrencia";
 import { Rotas } from "../../navegacao";
 import { MapaLocal } from "./MapaLocal";
+import comum from "../Previa.module.css";
 import estilos from "./TelaOcorrencia.module.css";
 
 /**
@@ -46,7 +47,7 @@ export function TelaOcorrencia() {
             Com {oc.responsavel.nome} desde {oc.responsavel.desde}
           </span>
         </div>
-        <div className={estilos.ligacoes}>
+        <div className={comum.acoes}>
           <a href={`tel:${oc.celular.tel}`} className={estilos.ligarPeregrina}>
             <Icone nome="telefone" tamanho={22} />
             Ligar para {oc.primeiroNome}
@@ -63,9 +64,9 @@ export function TelaOcorrencia() {
         </div>
       </header>
 
-      <div className={estilos.colunas}>
+      <div className={comum.colunas}>
         <div className={estilos.principal}>
-          <section aria-labelledby="onde-titulo" className={estilos.cartao}>
+          <section aria-labelledby="onde-titulo" className={comum.cartao}>
             <div className={estilos.titulos}>
               <h2 id="onde-titulo">Onde ela está</h2>
               <span className={estilos.apoio}>
@@ -106,7 +107,7 @@ export function TelaOcorrencia() {
             </ul>
           </section>
 
-          <section aria-labelledby="tempo-titulo" className={estilos.cartao}>
+          <section aria-labelledby="tempo-titulo" className={comum.cartao}>
             <h2 id="tempo-titulo">Linha do tempo</h2>
             <ol className={estilos.tempo}>
               {oc.linhaDoTempo.map((p, i) => (
@@ -153,10 +154,10 @@ export function TelaOcorrencia() {
           </section>
         </div>
 
-        <div className={estilos.lateral}>
+        <div className={comum.lateral}>
           <section
             aria-labelledby="peregrina-titulo"
-            className={estilos.cartao}
+            className={estilos.peregrina}
           >
             <div className={estilos.quem}>
               <span aria-hidden="true" className={estilos.avatar}>
@@ -201,7 +202,7 @@ export function TelaOcorrencia() {
             </div>
           </section>
 
-          <section aria-labelledby="saude-titulo" className={estilos.cartao}>
+          <section aria-labelledby="saude-titulo" className={comum.cartao}>
             <div className={estilos.tituloComIcone}>
               <Icone nome="cadeado" tamanho={22} />
               <h2 id="saude-titulo">Saúde</h2>
@@ -219,14 +220,14 @@ export function TelaOcorrencia() {
             </p>
           </section>
 
-          <section className={estilos.cartao}>
+          <section className={comum.cartao}>
             <label htmlFor="anotacao" className={estilos.rotuloGrande}>
               Anotações do plantão
             </label>
             <textarea
               id="anotacao"
               rows={3}
-              className={estilos.anotacao}
+              className={comum.anotacao}
               value={anotacao}
               onChange={(e) => {
                 setAnotacao(e.target.value);

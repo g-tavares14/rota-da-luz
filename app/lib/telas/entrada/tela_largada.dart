@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../componentes/linha_com_icone.dart';
+import '../../componentes/passo_com_rodape.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
 
@@ -26,100 +27,63 @@ class TelaLargada extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
 
-    return Scaffold(
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _TopoTudoPronto(primeiroNome: primeiroNome),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                MedidasRota.margemTela,
-                MedidasRota.espacoG,
-                MedidasRota.margemTela,
-                MedidasRota.espacoG,
+    return PassoComRodape(
+      faixa: _TopoTudoPronto(primeiroNome: primeiroNome),
+      conteudo: [
+        _CartaoPontoDeLargada(
+          lugar: 'Estação Estudantes',
+          cidade: 'Mogi das Cruzes',
+          distancia: distancia,
+        ),
+        const SizedBox(height: MedidasRota.espacoG),
+        Semantics(
+          header: true,
+          child: Text('Ao tocar em Iniciar', style: tema.textTheme.titleLarge),
+        ),
+        const SizedBox(height: MedidasRota.espacoM - 4),
+        LinhaComIcone(
+          icone: Icons.approval,
+          cor: PaletaRota.of(context).link,
+          texto: const TextSpan(
+            children: [
+              TextSpan(text: 'Você ganha o '),
+              TextSpan(
+                text: '1º carimbo',
+                style: TextStyle(fontWeight: TipografiaRota.extraNegrito),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _CartaoPontoDeLargada(
-                    lugar: 'Estação Estudantes',
-                    cidade: 'Mogi das Cruzes',
-                    distancia: distancia,
-                  ),
-                  const SizedBox(height: MedidasRota.espacoG),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Ao tocar em Iniciar',
-                      style: tema.textTheme.titleLarge,
-                    ),
-                  ),
-                  const SizedBox(height: MedidasRota.espacoM - 4),
-                  LinhaComIcone(
-                    icone: Icons.approval,
-                    cor: PaletaRota.of(context).link,
-                    texto: const TextSpan(
-                      children: [
-                        TextSpan(text: 'Você ganha o '),
-                        TextSpan(
-                          text: '1º carimbo',
-                          style: TextStyle(
-                            fontWeight: TipografiaRota.extraNegrito,
-                          ),
-                        ),
-                        TextSpan(text: ': Mogi das Cruzes'),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: MedidasRota.espacoM - 4),
-                  const LinhaComIcone(
-                    icone: Icons.timeline,
-                    texto: TextSpan(text: 'A trilha GPS começa a ser gravada'),
-                  ),
-                  const SizedBox(height: MedidasRota.espacoM - 4),
-                  const LinhaComIcone(
-                    icone: Icons.battery_5_bar,
-                    quartosDeVolta: 1,
-                    texto: TextSpan(
-                      text: 'GPS a cada poucos minutos, para poupar bateria',
-                    ),
-                  ),
-                ],
-              ),
-            ),
+              TextSpan(text: ': Mogi das Cruzes'),
+            ],
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MedidasRota.margemTela,
-                MedidasRota.espacoP,
-                MedidasRota.margemTela,
-                MedidasRota.espacoM,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FilledButton.icon(
-                    // Provisório: o carimbo e a gravação da trilha vêm com
-                    // o backend. Por enquanto só abre o app.
-                    onPressed: () => context.go(Rotas.caminho),
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.arrow_forward, size: 28),
-                    label: const Text('Iniciar peregrinação'),
-                  ),
-                  const SizedBox(height: MedidasRota.espacoM - 4),
-                  OutlinedButton(
-                    onPressed: () => _avisarEtapasEmBreve(context),
-                    child: const Text('Ver as etapas antes'),
-                  ),
-                ],
-              ),
-            ),
+        ),
+        const SizedBox(height: MedidasRota.espacoM - 4),
+        const LinhaComIcone(
+          icone: Icons.timeline,
+          texto: TextSpan(text: 'A trilha GPS começa a ser gravada'),
+        ),
+        const SizedBox(height: MedidasRota.espacoM - 4),
+        const LinhaComIcone(
+          icone: Icons.battery_5_bar,
+          quartosDeVolta: 1,
+          texto: TextSpan(
+            text: 'GPS a cada poucos minutos, para poupar bateria',
           ),
-        ],
-      ),
+        ),
+      ],
+      rodape: [
+        FilledButton.icon(
+          // Provisório: o carimbo e a gravação da trilha vêm com
+          // o backend. Por enquanto só abre o app.
+          onPressed: () => context.go(Rotas.caminho),
+          iconAlignment: IconAlignment.end,
+          icon: const Icon(Icons.arrow_forward, size: 28),
+          label: const Text('Iniciar peregrinação'),
+        ),
+        const SizedBox(height: MedidasRota.espacoM - 4),
+        OutlinedButton(
+          onPressed: () => _avisarEtapasEmBreve(context),
+          child: const Text('Ver as etapas antes'),
+        ),
+      ],
     );
   }
 

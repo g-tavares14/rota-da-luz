@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../componentes/caixa_de_aviso.dart';
+import '../../componentes/passo_com_rodape.dart';
 import '../../componentes/selo_de_carimbo.dart';
 import '../../dados/passaporte_exemplo.dart';
 import '../../navegacao/rotas.dart';
@@ -47,89 +48,65 @@ class TelaCarimboRecebido extends StatelessWidget {
         ? 'confirmado pelo QR'
         : 'confirmado pelo GPS';
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return PassoComRodape(
+      margemSuperior: MedidasRota.espacoGG,
+      alinhamento: CrossAxisAlignment.start,
+      conteudo: [
+        Center(child: SeloGrande(carimbo: carimbo)),
+        const SizedBox(height: MedidasRota.espacoGG),
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Text(
+            'Você ganhou o carimbo de ${carimbo.cidade}',
+            style: tema.textTheme.headlineLarge,
+          ),
+        ),
+        const SizedBox(height: MedidasRota.espacoM),
+        Row(
           children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  MedidasRota.margemTela,
-                  MedidasRota.espacoGG,
-                  MedidasRota.margemTela,
-                  MedidasRota.espacoG,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(child: SeloGrande(carimbo: carimbo)),
-                    const SizedBox(height: MedidasRota.espacoGG),
-                    Semantics(
-                      header: true,
-                      liveRegion: true,
-                      child: Text(
-                        'Você ganhou o carimbo de ${carimbo.cidade}',
-                        style: tema.textTheme.headlineLarge,
-                      ),
-                    ),
-                    const SizedBox(height: MedidasRota.espacoM),
-                    Row(
-                      children: [
-                        Icon(
-                          carimbo.confirmacao == ConfirmacaoDoCarimbo.qr
-                              ? Icons.qr_code_2
-                              : Icons.location_on_outlined,
-                          size: 26,
-                        ),
-                        const SizedBox(width: MedidasRota.espacoP + 2),
-                        Expanded(
-                          child: Text(
-                            '${quandoFoi(carimbo.quando!, agora: agora)} · '
-                            '$confirmacao',
-                            style: tema.textTheme.titleMedium?.copyWith(
-                              fontWeight: TipografiaRota.negrito,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (carimbo.guardadoNoCelular) ...[
-                      const SizedBox(height: MedidasRota.espacoM),
-                      const CaixaDeAviso(
-                        icone: Icons.schedule,
-                        texto:
-                            'Salvo no celular. Vai para a associação quando '
-                            'houver sinal.',
-                        textoEmNegrito: true,
-                      ),
-                    ],
-                    const SizedBox(height: MedidasRota.espacoG),
-                    Text(
-                      '$recebidos de ${passaporte.length} cidades',
-                      style: tema.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: MedidasRota.espacoM - 4),
-                    PontosDoPassaporte(carimbos: passaporte),
-                  ],
-                ),
-              ),
+            Icon(
+              carimbo.confirmacao == ConfirmacaoDoCarimbo.qr
+                  ? Icons.qr_code_2
+                  : Icons.location_on_outlined,
+              size: 26,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MedidasRota.margemTela,
-                MedidasRota.espacoP,
-                MedidasRota.margemTela,
-                MedidasRota.espacoM,
-              ),
-              child: FilledButton(
-                onPressed: () => context.go(Rotas.caminho),
-                child: const Text('Continuar caminhada'),
+            const SizedBox(width: MedidasRota.espacoP + 2),
+            Expanded(
+              child: Text(
+                '${quandoFoi(carimbo.quando!, agora: agora)} · '
+                '$confirmacao',
+                style: tema.textTheme.titleMedium?.copyWith(
+                  fontWeight: TipografiaRota.negrito,
+                ),
               ),
             ),
           ],
         ),
-      ),
+        if (carimbo.guardadoNoCelular) ...[
+          const SizedBox(height: MedidasRota.espacoM),
+          const CaixaDeAviso(
+            icone: Icons.schedule,
+            texto:
+                'Salvo no celular. Vai para a associação quando '
+                'houver sinal.',
+            textoEmNegrito: true,
+          ),
+        ],
+        const SizedBox(height: MedidasRota.espacoG),
+        Text(
+          '$recebidos de ${passaporte.length} cidades',
+          style: tema.textTheme.titleMedium,
+        ),
+        const SizedBox(height: MedidasRota.espacoM - 4),
+        PontosDoPassaporte(carimbos: passaporte),
+      ],
+      rodape: [
+        FilledButton(
+          onPressed: () => context.go(Rotas.caminho),
+          child: const Text('Continuar caminhada'),
+        ),
+      ],
     );
   }
 }

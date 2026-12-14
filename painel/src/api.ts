@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 export type Usuario = { id: string; name: string };
 export const expirou = "painel:sessao-expirada";
 
-export async function pedir<T>(
+async function consultar(
   rota: string,
   dados?: unknown,
   metodo = dados === undefined ? "GET" : "POST",
   signal?: AbortSignal,
-): Promise<T> {
+): Promise<Response> {
   const resposta = await fetch("/v1/panel/" + rota, {
     method: metodo,
     credentials: "same-origin",
@@ -19,14 +19,35 @@ export async function pedir<T>(
   });
   if (resposta.status === 401 && rota !== "login")
     window.dispatchEvent(new Event(expirou));
-  if (resposta.status === 204) return undefined as T;
-  const corpo = await resposta.json();
-  if (!resposta.ok)
+  if (!resposta.ok) {
+    const corpo = await resposta.json();
     throw Object.assign(
       new Error(corpo.message ?? "Falha ao consultar o painel."),
       { status: resposta.status },
     );
-  return corpo as T;
+  }
+  return resposta;
+}
+
+export async function pedir<T>(
+  ...args: Parameters<typeof consultar>
+): Promise<T> {
+  const resposta = await consultar(...args);
+  return resposta.status === 204 ? (undefined as T) : resposta.json();
+}
+
+export async function csvPeregrinos(busca: string, signal: AbortSignal) {
+  const rota = "pilgrims.csv?" + new URLSearchParams({ q: busca });
+  const resposta = await consultar(rota, undefined, "GET", signal);
+  if (
+    resposta.status !== 200 ||
+    resposta.headers.get("content-type")?.split(";")[0] !== "text/csv"
+  ) {
+    throw new Error("Não foi possível gerar o CSV. Tente novamente.");
+  }
+  // Só oferecer o arquivo se todo o corpo chegar, inclusive em caso de
+  // desconexão durante uma exportação grande.
+  return resposta.blob();
 }
 
 export function mensagem(erro: unknown) {

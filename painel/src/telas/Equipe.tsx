@@ -1,6 +1,12 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router";
-import { mensagem, pedir, useDados } from "../api";
+import { csvPeregrinos, mensagem, pedir, useDados } from "../api";
 import { CabecalhoDaPagina } from "../componentes/CabecalhoDaPagina";
 import { Rotas } from "../navegacao";
 import { baixarCsv } from "./peregrinos/exportar";
@@ -238,17 +244,6 @@ function paginaDaLista(busca: string, inicio: number) {
   );
 }
 
-function linhaCsv(p: Registro) {
-  const nome = /^\s*[=+@-]/.test(p.name) ? "'" + p.name : p.name;
-  return [
-    '"' + nome.replaceAll('"', '""') + '"',
-    modalidade(p.mode),
-    data(p.created_at),
-    p.official,
-    p.tests,
-  ].join(";");
-}
-
 export function Peregrinos() {
   const [busca, buscar] = useState("");
   const [inicio, mudar] = useState(0);
@@ -256,22 +251,20 @@ export function Peregrinos() {
   const [ocupado, ocupar] = useState(false);
   const estado = useDados<Registro[]>(paginaDaLista(busca, inicio));
   const registros = estado.dados;
+  const download = useRef<AbortController | null>(null);
+  useEffect(() => () => download.current?.abort(), []);
   async function exportar() {
+    const controle = new AbortController();
+    download.current = controle;
     ocupar(true);
     avisar("");
     try {
-      const linhas = [
-        "Peregrino;Modalidade;Cadastro;Carimbos oficiais;Registros de teste",
-      ];
-      for (let i = 0; ; i += 100) {
-        const lote = await pedir<Registro[]>(paginaDaLista(busca, i));
-        linhas.push(...lote.slice(0, 100).map(linhaCsv));
-        if (lote.length <= 100) break;
-      }
-      baixarCsv("peregrinos.csv", linhas.join("\r\n"));
+      const arquivo = await csvPeregrinos(busca, controle.signal);
+      if (!controle.signal.aborted) baixarCsv("peregrinos.csv", arquivo);
     } catch (e) {
-      avisar(mensagem(e));
+      if (!controle.signal.aborted) avisar(mensagem(e));
     } finally {
+      download.current = null;
       ocupar(false);
     }
   }

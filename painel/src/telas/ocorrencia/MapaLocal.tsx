@@ -1,4 +1,4 @@
-import estilos from "./TelaOcorrencia.module.css";
+import comum from "../Previa.module.css";
 
 const contorno = {
   paintOrder: "stroke",
@@ -18,7 +18,7 @@ export function MapaLocal() {
       width="100%"
       role="img"
       aria-label="Mapa local: Ana está parada na rota da etapa 4, numa estrada de terra. Abrigo com água 0,6 km à frente. Acesso de carro 250 m atrás."
-      className={estilos.mapa}
+      className={comum.mapa}
     >
       <rect width="600" height="340" rx="12" fill="#F4F2EC" />
       <path

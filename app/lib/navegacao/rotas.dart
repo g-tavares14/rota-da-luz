@@ -123,6 +123,35 @@ GoRouter criarRoteador({
   assert((previa == null) != (caminhada == null));
   final perfilApi = PerfilApi(clienteDaSessao);
   final chaveRaiz = GlobalKey<NavigatorState>(debugLabel: 'raiz');
+
+  // A estrutura e o histórico são iguais para prévias e para o app.
+  // Só materialize a tela de exemplo quando não houver serviços reais.
+  Widget offline(String rota, Widget Function() exemplo) =>
+      caminhada == null ? exemplo() : TelaOffline(caminhada, rota);
+  Widget passaporte(Widget exemplo) =>
+      caminhada == null ? exemplo : Passaporte(caminhada);
+
+  GoRoute dialogo(String path, Widget Function() tela) => GoRoute(
+    path: path,
+    parentNavigatorKey: chaveRaiz,
+    pageBuilder: (_, _) => MaterialPage(fullscreenDialog: true, child: tela()),
+  );
+
+  StatefulShellBranch aba(
+    String path,
+    Widget Function() tela, {
+    List<RouteBase> filhas = const [],
+  }) => StatefulShellBranch(
+    routes: [GoRoute(path: path, builder: (_, _) => tela(), routes: filhas)],
+  );
+
+  int? numeroDaEtapa(GoRouterState state) =>
+      int.tryParse(state.pathParameters['numero'] ?? '');
+  Etapa? etapaDeExemplo(GoRouterState state) {
+    final numero = numeroDaEtapa(state);
+    return previa!.etapas.where((e) => e.numero == numero).firstOrNull;
+  }
+
   return GoRouter(
     navigatorKey: chaveRaiz,
     initialLocation: localInicial,
@@ -190,43 +219,21 @@ GoRouter criarRoteador({
       ),
       GoRoute(
         path: Rotas.permissoes,
-        builder: (context, state) => caminhada == null
-            ? const TelaPermissoes()
-            : TelaOffline(caminhada, Rotas.permissoes),
+        builder: (_, _) => offline(Rotas.permissoes, TelaPermissoes.new),
       ),
       GoRoute(
         path: Rotas.pacote,
-        builder: (context, state) => caminhada == null
-            ? const TelaPacote()
-            : TelaOffline(caminhada, Rotas.pacote),
+        builder: (_, _) => offline(Rotas.pacote, TelaPacote.new),
       ),
       GoRoute(
         path: Rotas.largada,
-        builder: (context, state) => caminhada == null
-            ? const TelaLargada()
-            : TelaOffline(caminhada, Rotas.pacote),
+        builder: (_, _) => offline(Rotas.pacote, TelaLargada.new),
       ),
-      // O SOS abre por cima das abas, em tela cheia.
-      GoRoute(
-        path: Rotas.sos,
-        parentNavigatorKey: chaveRaiz,
-        pageBuilder: (context, state) => MaterialPage(
-          fullscreenDialog: true,
-          child: caminhada == null
-              ? const TelaSos()
-              : TelaOffline(caminhada, Rotas.sos),
-        ),
-      ),
-      // A câmera do QR também abre em tela cheia, por cima das abas.
-      GoRoute(
-        path: Rotas.lerQr,
-        parentNavigatorKey: chaveRaiz,
-        pageBuilder: (context, state) => MaterialPage(
-          fullscreenDialog: true,
-          child: caminhada == null
-              ? const TelaLerQr()
-              : LeitorDeCarimbo(caminhada),
-        ),
+      dialogo(Rotas.sos, () => offline(Rotas.sos, TelaSos.new)),
+      dialogo(
+        Rotas.lerQr,
+        () =>
+            caminhada == null ? const TelaLerQr() : LeitorDeCarimbo(caminhada),
       ),
       GoRoute(
         path: Rotas.carimboRecebido,
@@ -241,141 +248,86 @@ GoRouter criarRoteador({
       GoRoute(
         path: Rotas.chegada,
         parentNavigatorKey: chaveRaiz,
-        builder: (context, state) =>
-            caminhada != null ? Passaporte(caminhada) : const TelaChegada(),
+        builder: (_, _) => passaporte(const TelaChegada()),
       ),
-      // Troca o SOS depois de segurar o botão. Só sai por "Cancelar alerta".
       GoRoute(
         path: Rotas.alertaEnviado,
         parentNavigatorKey: chaveRaiz,
-        builder: (context, state) => caminhada == null
-            ? const TelaAlertaEnviado()
-            : TelaOffline(caminhada, Rotas.sos),
+        builder: (_, _) => offline(Rotas.sos, TelaAlertaEnviado.new),
       ),
       GoRoute(
         path: Rotas.primeirosSocorros,
         parentNavigatorKey: chaveRaiz,
-        builder: (context, state) => caminhada == null
-            ? const TelaPrimeirosSocorros()
-            : TelaOffline(caminhada, Rotas.primeirosSocorros),
+        builder: (_, _) =>
+            offline(Rotas.primeirosSocorros, TelaPrimeirosSocorros.new),
       ),
-      // Pergunta de segurança quando o peregrino fica parado muito tempo.
-      GoRoute(
-        path: Rotas.tudoBem,
-        parentNavigatorKey: chaveRaiz,
-        pageBuilder: (context, state) =>
-            const MaterialPage(fullscreenDialog: true, child: TelaTudoBem()),
-      ),
-      // Cada aba guarda o próprio histórico (IndexedStack).
+      dialogo(Rotas.tudoBem, TelaTudoBem.new),
       StatefulShellRoute.indexedStack(
         builder: (context, state, casca) => CascaComAbas(casca: casca),
         branches: [
-          StatefulShellBranch(
-            routes: [
+          aba(
+            Rotas.caminho,
+            () => offline(Rotas.caminho, () => TelaCaminho(previa: previa!)),
+            filhas: [
+              GoRoute(path: 'avisos', builder: (_, _) => TelaAvisos()),
               GoRoute(
-                path: Rotas.caminho,
-                builder: (context, state) => caminhada == null
-                    ? TelaCaminho(previa: previa!)
-                    : TelaOffline(caminhada, Rotas.caminho),
-                routes: [
-                  GoRoute(
-                    path: 'avisos',
-                    builder: (context, state) => TelaAvisos(),
-                  ),
-                  GoRoute(
-                    path: 'etapas',
-                    builder: (context, state) => caminhada == null
-                        ? TelaEtapas(etapas: previa!.etapas)
-                        : TelaOffline(caminhada, Rotas.etapas),
-                    routes: [
-                      GoRoute(
-                        path: ':numero',
-                        redirect: (context, state) =>
-                            caminhada == null &&
-                                _etapaPeloNumero(state, previa!.etapas) == null
-                            ? Rotas.etapas
-                            : null,
-                        builder: (context, state) => caminhada != null
-                            ? TelaOffline(
-                                caminhada,
-                                Rotas.etapas,
-                                numero: int.tryParse(
-                                  state.pathParameters['numero'] ?? '',
-                                ),
-                              )
-                            : TelaEtapa(
-                                detalhe: previa!.detalhe(
-                                  _etapaPeloNumero(state, previa.etapas)!,
-                                ),
-                                totalDeEtapas: previa.etapas.length,
-                              ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Rotas.mapa,
-                builder: (context, state) => caminhada == null
-                    ? TelaMapa(momento: previa!.dia)
-                    : TelaOffline(caminhada, Rotas.mapa),
-                routes: [
-                  // Abre sozinho quando a geofence avisar que saiu da rota.
-                  GoRoute(
-                    path: 'fora-da-rota',
-                    builder: (context, state) => caminhada == null
-                        ? const TelaForaDaRota()
-                        : TelaOffline(caminhada, Rotas.mapa),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Rotas.carimbos,
-                builder: (context, state) => caminhada != null
-                    ? Passaporte(caminhada)
-                    : const TelaCarimbos(),
-                routes: [
-                  GoRoute(
-                    path: 'certificado',
-                    builder: (context, state) => caminhada != null
-                        ? Passaporte(caminhada)
-                        : const TelaCertificado(),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Rotas.perfil,
-                builder: (context, state) => TelaPerfil(
-                  perfil: sessao.perfil,
-                  caminhada: caminhada,
-                  sair: sessao.aberta ? clienteDaSessao.sair : null,
+                path: 'etapas',
+                builder: (_, _) => offline(
+                  Rotas.etapas,
+                  () => TelaEtapas(etapas: previa!.etapas),
                 ),
+                routes: [
+                  GoRoute(
+                    path: ':numero',
+                    redirect: (_, state) =>
+                        caminhada == null && etapaDeExemplo(state) == null
+                        ? Rotas.etapas
+                        : null,
+                    builder: (_, state) => caminhada != null
+                        ? TelaOffline(
+                            caminhada,
+                            Rotas.etapas,
+                            numero: numeroDaEtapa(state),
+                          )
+                        : TelaEtapa(
+                            detalhe: previa!.detalhe(etapaDeExemplo(state)!),
+                            totalDeEtapas: previa.etapas.length,
+                          ),
+                  ),
+                ],
               ),
             ],
+          ),
+          aba(
+            Rotas.mapa,
+            () => offline(Rotas.mapa, () => TelaMapa(momento: previa!.dia)),
+            filhas: [
+              GoRoute(
+                path: 'fora-da-rota',
+                builder: (_, _) => offline(Rotas.mapa, TelaForaDaRota.new),
+              ),
+            ],
+          ),
+          aba(
+            Rotas.carimbos,
+            () => passaporte(const TelaCarimbos()),
+            filhas: [
+              GoRoute(
+                path: 'certificado',
+                builder: (_, _) => passaporte(const TelaCertificado()),
+              ),
+            ],
+          ),
+          aba(
+            Rotas.perfil,
+            () => TelaPerfil(
+              perfil: sessao.perfil,
+              caminhada: caminhada,
+              sair: sessao.aberta ? clienteDaSessao.sair : null,
+            ),
           ),
         ],
       ),
     ],
   );
-}
-
-/// Etapa do endereço `/caminho/etapas/:numero`, ou null se não existe.
-Etapa? _etapaPeloNumero(GoRouterState state, List<Etapa> etapas) {
-  final numero = int.tryParse(state.pathParameters['numero'] ?? '');
-  for (final etapa in etapas) {
-    if (etapa.numero == numero) return etapa;
-  }
-  return null;
 }

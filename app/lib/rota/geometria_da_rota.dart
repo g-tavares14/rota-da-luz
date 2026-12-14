@@ -92,23 +92,106 @@ class GeometriaDaRota {
   /// Comprimento total da rota, em metros.
   double get comprimento => _acumulado.last;
 
+  // Só a busca global de rotas longas paga pelo índice, uma vez por GPX.
+  late final _Caixa _indice = _Caixa(_x, _y, 0, trechos - 1);
+
   /// Procura em todos os trechos. Serve para a primeira posição e para
   /// quando a pessoa reaparece longe; no resto do tempo, use um
   /// [CursorNaRota], que olha só os trechos perto do último.
-  PosicaoNaRota localizar(PontoGeo ponto) => procurar(ponto, 0, trechos - 1);
+  PosicaoNaRota localizar(PontoGeo ponto) {
+    if (trechos <= 128) return procurar(ponto, 0, trechos - 1);
+    final busca = _Busca(this, ponto, 0);
+    busca.visitar(_indice);
+    return busca.resultado(_acumulado);
+  }
 
   /// Procura só entre os trechos [primeiro] e [ultimo], inclusive.
   PosicaoNaRota procurar(PontoGeo ponto, int primeiro, int ultimo) {
-    final px = ponto.lon * _fatorLon;
-    final py = ponto.lat * _metrosPorGrau;
-    var menor = double.infinity;
-    var melhorTrecho = primeiro;
-    var melhorFracao = 0.0;
+    final busca = _Busca(this, ponto, primeiro);
+    busca.varrer(primeiro, ultimo);
+    return busca.resultado(_acumulado);
+  }
+}
+
+/// Retângulos de trechos contíguos na ordem do GPX. Construção linear:
+/// cada folha percorre seu intervalo e os pais apenas unem os limites.
+class _Caixa {
+  _Caixa(Float64List x, Float64List y, this.inicio, this.fim) {
+    if (fim - inicio < 32) {
+      for (var i = inicio; i <= fim + 1; i++) {
+        minX = math.min(minX, x[i]);
+        maxX = math.max(maxX, x[i]);
+        minY = math.min(minY, y[i]);
+        maxY = math.max(maxY, y[i]);
+      }
+      // Na projeção em metros de WGS84 (|x|, |y| < 21 milhões), a ponta
+      // a + 1 * (b - a) pode diferir de b por alguns nanômetros.
+      // A folga de 1 µm só evita podas; a projeção continua exata.
+      const folga = 1e-6;
+      minX -= folga;
+      maxX += folga;
+      minY -= folga;
+      maxY += folga;
+    } else {
+      final meio = (inicio + fim) >> 1;
+      final a = _Caixa(x, y, inicio, meio);
+      final b = _Caixa(x, y, meio + 1, fim);
+      esquerda = a;
+      direita = b;
+      minX = math.min(a.minX, b.minX);
+      maxX = math.max(a.maxX, b.maxX);
+      minY = math.min(a.minY, b.minY);
+      maxY = math.max(a.maxY, b.maxY);
+    }
+  }
+
+  final int inicio, fim;
+  _Caixa? esquerda, direita;
+  double minX = double.infinity, minY = double.infinity;
+  double maxX = double.negativeInfinity, maxY = double.negativeInfinity;
+
+  double distancia2(double px, double py) {
+    final dx = math.max(0.0, math.max(minX - px, px - maxX));
+    final dy = math.max(0.0, math.max(minY - py, py - maxY));
+    return dx * dx + dy * dy;
+  }
+}
+
+/// A mesma projeção para a janela linear e para as folhas do índice.
+class _Busca {
+  _Busca(GeometriaDaRota rota, PontoGeo ponto, this.melhorTrecho)
+    : x = rota._x,
+      y = rota._y,
+      px = ponto.lon * rota._fatorLon,
+      py = ponto.lat * GeometriaDaRota._metrosPorGrau;
+  final Float64List x, y;
+  final double px, py;
+  int melhorTrecho;
+  double menor = double.infinity, melhorFracao = 0.0;
+
+  void visitar(_Caixa caixa) {
+    final a = caixa.esquerda;
+    if (a == null) return varrer(caixa.inicio, caixa.fim);
+    final b = caixa.direita!;
+    final da = a.distancia2(px, py);
+    final db = b.distancia2(px, py);
+    // Visitar primeiro o lado mais promissor. Só descartar quem não pode
+    // nem empatar: em cruzamentos vence o primeiro trecho na ordem do GPX.
+    if (da <= db) {
+      if (da <= menor) visitar(a);
+      if (db <= menor) visitar(b);
+    } else {
+      if (db <= menor) visitar(b);
+      if (da <= menor) visitar(a);
+    }
+  }
+
+  void varrer(int primeiro, int ultimo) {
     for (var i = primeiro; i <= ultimo; i++) {
-      final ax = _x[i];
-      final ay = _y[i];
-      final dx = _x[i + 1] - ax;
-      final dy = _y[i + 1] - ay;
+      final ax = x[i];
+      final ay = y[i];
+      final dx = x[i + 1] - ax;
+      final dy = y[i + 1] - ay;
       final tamanho2 = dx * dx + dy * dy;
       final fracao = tamanho2 == 0
           ? 0.0
@@ -116,16 +199,19 @@ class GeometriaDaRota {
       final qx = ax + fracao * dx - px;
       final qy = ay + fracao * dy - py;
       final distancia2 = qx * qx + qy * qy;
-      if (distancia2 < menor) {
+      if (distancia2 < menor || (distancia2 == menor && i < melhorTrecho)) {
         menor = distancia2;
         melhorTrecho = i;
         melhorFracao = fracao;
       }
     }
-    final tamanho = _acumulado[melhorTrecho + 1] - _acumulado[melhorTrecho];
+  }
+
+  PosicaoNaRota resultado(Float64List acumulado) {
+    final tamanho = acumulado[melhorTrecho + 1] - acumulado[melhorTrecho];
     return PosicaoNaRota(
       trecho: melhorTrecho,
-      metrosFeitos: _acumulado[melhorTrecho] + melhorFracao * tamanho,
+      metrosFeitos: acumulado[melhorTrecho] + melhorFracao * tamanho,
       distanciaDaRota: math.sqrt(menor),
     );
   }

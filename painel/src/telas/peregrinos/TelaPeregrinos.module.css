@@ -50,29 +50,6 @@
   font-weight: 700;
 }
 
-.filtros {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.filtro {
-  height: 44px;
-  border: var(--borda);
-  border-radius: 22px;
-  background: var(--branco);
-  padding: 0 16px;
-  font-size: 16px;
-  font-weight: 800;
-}
-.filtro:hover {
-  background: var(--papel);
-}
-.filtro[aria-pressed="true"] {
-  background: var(--tinta);
-  color: var(--branco);
-}
-
 .lista {
   composes: cartao from global;
   overflow: hidden;
@@ -84,28 +61,6 @@
   overflow-x: auto;
 }
 
-.tabela {
-  width: 100%;
-  min-width: 860px;
-  border-collapse: collapse;
-  font-size: 16px;
-  text-align: left;
-}
-.tabela thead tr {
-  background: var(--papel);
-}
-.tabela th {
-  padding: 12px 16px;
-  border-bottom: var(--borda);
-  font-size: 15px;
-  font-weight: 800;
-}
-.tabela td {
-  padding: 12px 16px;
-}
-.tabela tbody tr + tr td {
-  border-top: 2px solid var(--cinza-menu);
-}
 .tabela td > strong {
   display: block;
   font-weight: 800;
@@ -196,4 +151,20 @@
   border-color: var(--cinza-menu);
   color: var(--grafite);
   cursor: not-allowed;
+}
+
+.filtros {
+  composes: opcoes from "../Previa.module.css";
+}
+
+.filtro {
+  composes: escolha from "../Previa.module.css";
+  padding: 0 16px;
+}
+
+.tabela {
+  composes: tabela from "../Previa.module.css";
+  --largura-tabela: 860px;
+  --espaco-cabecalho: 12px 16px;
+  --espaco-celula: 12px 16px;
 }
