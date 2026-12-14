@@ -89,7 +89,7 @@ app/lib/
 | `/sos`                  | Pedir ajuda e abrir o discador                      |
 | `/sos/enviado`          | Pedir ajuda enquanto o envio está pendente                       |
 | `/primeiros-socorros`   | Primeiros socorros, sem internet                   |
-| `/tudo-bem`             | "Tudo bem?" quando fica parado demais              |
+| `/tudo-bem`             | Prévia do "Tudo bem?"; a pergunta real aparece em Caminho |
 | `/carimbos/certificado` | Passaporte até a emissão do certificado            |
 | `/ler-qr`               | Ler QR ou digitar o código                         |
 | `/carimbo/<cidade>`     | "Você ganhou o carimbo", ex.: `/carimbo/paraibuna` |

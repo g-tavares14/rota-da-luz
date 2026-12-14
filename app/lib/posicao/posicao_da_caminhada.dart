@@ -42,8 +42,12 @@ class PosicaoDaCaminhada extends ChangeNotifier {
   Object? get caminhada => _caminhada;
   String? _adesao;
   bool get compartilhando => _adesao != null;
-  bool _emFoco = false, _gps = false;
-  bool get podeCompartilhar => _emFoco && _gps && _valida;
+  bool _emFoco = false;
+  // Ao retomar, null distingue uma verificação pendente de uma recusa.
+  bool? _gps;
+  bool get gpsNegado => _gps == false;
+  bool get podeUsarGps => _emFoco && _gps == true && _valida;
+  bool get podeCompartilhar => podeUsarGps;
   bool get _valida =>
       _caminhada != null &&
       _sessaoInicial == _sessao.geracao &&
@@ -98,7 +102,7 @@ class PosicaoDaCaminhada extends ChangeNotifier {
 
   void foco(bool ativo) {
     _emFoco = ativo;
-    _gps = false;
+    _gps = null;
     _repeticao?.cancel();
     if (_caminhada != null) notifyListeners();
   }
@@ -184,7 +188,7 @@ class PosicaoDaCaminhada extends ChangeNotifier {
 
   // Confere também antes de repetir pela rede: o sistema pode revogar o
   // acesso sem emitir uma nova leitura nem outro evento de ciclo de vida.
-  static Future<bool> _aindaPermitido() async {
+  static Future<bool> gpsPermitidoAgora() async {
     try {
       final permissao = await Geolocator.checkPermission();
       return (permissao == LocationPermission.always ||
@@ -220,7 +224,7 @@ class PosicaoDaCaminhada extends ChangeNotifier {
         },
         autorizado: autorizado,
         revalidar: () async {
-          final permitido = await _aindaPermitido();
+          final permitido = await gpsPermitidoAgora();
           if (!permitido && autorizado()) gps(false);
           enviadoEm = _agora();
           return permitido;

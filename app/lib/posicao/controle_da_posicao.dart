@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../inatividade/verificacao.dart';
 import 'posicao_da_caminhada.dart';
 
 /// Aviso na própria tela: o SOS e a navegação continuam disponíveis
 /// mesmo enquanto a pessoa lê ou decide não compartilhar.
 class ControleDaPosicao extends StatelessWidget {
-  const ControleDaPosicao(this.posicao, {super.key});
+  const ControleDaPosicao(this.posicao, this.verificacao, {super.key});
+
+  final VerificacaoLocal verificacao;
 
   final PosicaoDaCaminhada posicao;
 
@@ -75,6 +78,29 @@ class ControleDaPosicao extends StatelessWidget {
                 'Para compartilhar, permita a localização durante o uso.',
               ),
           ],
+          ListenableBuilder(
+            listenable: verificacao,
+            builder: (context, _) {
+              if (!verificacao.disponivel) {
+                return const Text(
+                  '“Tudo bem?” indisponível: o pacote não contém apoios oficiais.',
+                );
+              }
+              return SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Perguntar se estou bem nesta caminhada'),
+                subtitle: Text(
+                  verificacao.ativa && verificacao.aguardandoGps
+                      ? 'Verificação pausada: aguardando GPS'
+                      : 'Após 2 h parado longe de apoios, o app pergunta se está tudo bem. Sem resposta em 15 min, o aviso fica só no celular. Não aciona o SOS. Bloquear a tela ou sair do app interrompe a contagem.',
+                ),
+                value: verificacao.ativa,
+                onChanged: posicao.podeUsarGps || verificacao.ativa
+                    ? (ligar) => verificacao.escolher(caminhada, ligar)
+                    : null,
+              );
+            },
+          ),
           TextButton(
             onPressed: () => _parar(context, encerrar: true),
             child: const Text('Cheguei ou quero encerrar a caminhada'),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/perfil_api.dart';
 import '../api/verificacao_api.dart';
+import '../inatividade/abas.dart';
 import '../modelos/previa_da_caminhada.dart';
 import '../offline/caminhada.dart';
 import '../offline/telas.dart';
@@ -263,7 +264,12 @@ GoRouter criarRoteador({
       ),
       dialogo(Rotas.tudoBem, TelaTudoBem.new),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, casca) => CascaComAbas(casca: casca),
+        builder: (context, state, casca) {
+          final abas = CascaComAbas(casca: casca);
+          return caminhada == null
+              ? abas
+              : AbasDaCaminhada(caminhada.verificacao, abas);
+        },
         branches: [
           aba(
             Rotas.caminho,

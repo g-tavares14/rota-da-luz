@@ -1,21 +1,21 @@
 # “Tudo bem?” durante a caminhada
 
-**F6.7 · [#70](https://github.com/g-tavares14/rota-da-luz/issues/70) · Proposta para revisão.**
-Hoje, [a tela](../../app/lib/telas/sos/tela_tudo_bem.dart) é uma prévia:
-o relógio chega a zero, mas não há detecção de parada nem envio de SMS.
-Os prazos da prévia são hipóteses para teste, não garantias de segurança.
-Esta proposta não ativa o recurso. Veja os [fluxos](diagramas.md).
+**F6.7 · [#70](https://github.com/g-tavares14/rota-da-luz/issues/70) · Opção A aprovada em 2026-12-14.**
+A [pergunta real](../../app/lib/telas/sos/tela_tudo_bem.dart) aparece nas
+abas da caminhada. O link direto abre só uma prévia. Os prazos não são
+garantia de segurança: qualquer emergência deve usar o SOS manual.
+O recurso fica desligado até a adesão nesta caminhada. Veja os [fluxos](diagramas.md).
 
-## Decisão pendente: o que fazer sem resposta?
+## O que fazer sem resposta
 
-**A. Começar só no aparelho (recomendado).** Exibir uma vez “Você não
+**A. Avisar só no aparelho (aprovado).** Exibir uma vez “Você não
 respondeu. Este aviso ficou no celular. Ninguém foi avisado pelo app.”
 Manter as respostas e o [SOS manual](../sos/README.md) disponíveis. Funciona
 offline, sem criar ocorrência, abrir o editor de SMS ou enviar dados. Evita
 mobilizar o plantão por um descanso ou por um telefone deixado de lado.
-**O alerta a terceiros de #70 continua pendente.**
+**O alerta a terceiros de #70 não foi aprovado e não faz parte desta implementação.**
 
-**B. Avisar também o plantão.** Exigiria adesão adicional por caminhada,
+**B. Avisar também o plantão (não aprovado).** Exigiria adesão adicional por caminhada,
 sessão válida, internet e confirmação da API de que há equipe autenticada
 disponível naquele momento. Seria um pedido de verificação identificado como
 **inatividade**, não um SOS confirmado. Sem posição, vínculo com a posição

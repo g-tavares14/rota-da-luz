@@ -239,7 +239,7 @@ class TelaOffline extends StatelessWidget {
         SecaoDeAvisos(publicacoes, p, numero: atual?.numero),
       if (metros == null || app.situacao != 'GPS ativo') _gps(),
       if (!p.provisoria && app.sessao.cadastroCompleto)
-        ControleDaPosicao(app.posicao),
+        ControleDaPosicao(app.posicao, app.verificacao),
       FilledButton(
         onPressed: () => context.go(Rotas.mapa),
         child: const Text('Ver mapa'),
