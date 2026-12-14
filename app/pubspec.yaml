@@ -53,6 +53,7 @@ dependencies:
   native_geofence: ^1.5.1
   mobile_scanner: ^7.5.1
   cryptography: ^2.9.0
+  battery_plus: ^7.1.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

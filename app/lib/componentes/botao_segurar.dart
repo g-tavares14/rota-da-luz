@@ -14,11 +14,13 @@ class BotaoSegurar extends StatefulWidget {
   const BotaoSegurar({
     super.key,
     required this.aoCompletar,
+    this.aoAtivar,
     this.duracao = const Duration(seconds: 3),
     this.tamanho = 260,
   });
 
   final VoidCallback aoCompletar;
+  final VoidCallback? aoAtivar;
   final Duration duracao;
 
   /// Diâmetro total, com o anel pontilhado.
@@ -29,19 +31,39 @@ class BotaoSegurar extends StatefulWidget {
 }
 
 class _BotaoSegurarState extends State<BotaoSegurar>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) == false && _segurando) {
+      _progresso.reset();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _progresso.reset();
+  }
+
   late final AnimationController _progresso = AnimationController(
     vsync: this,
+    animationBehavior: AnimationBehavior.preserve,
     duration: widget.duracao,
-  )..addStatusListener(_aoMudarStatus);
+  )..addListener(_aoAvancar);
 
   bool get _segurando => _progresso.status == AnimationStatus.forward;
 
-  void _aoMudarStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) {
+  void _aoAvancar() {
+    if (_progresso.value >= 1 && _progresso.status != AnimationStatus.reverse) {
       HapticFeedback.heavyImpact();
       _progresso.value = 0;
-      widget.aoCompletar();
+      if (ModalRoute.of(context)?.isCurrent != false) widget.aoCompletar();
     }
   }
 
@@ -51,13 +73,14 @@ class _BotaoSegurarState extends State<BotaoSegurar>
   }
 
   void _soltar() {
-    if (_progresso.isCompleted) return;
+    if (!mounted || !_segurando) return;
     // Volta rápido, para mostrar que foi cancelado.
     _progresso.animateBack(0, duration: const Duration(milliseconds: 200));
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _progresso.dispose();
     super.dispose();
   }
@@ -73,10 +96,20 @@ class _BotaoSegurarState extends State<BotaoSegurar>
 
     return Semantics(
       button: true,
+      onTap: widget.aoAtivar,
       label: 'SOS. Segure por $segundos segundos para pedir ajuda',
       excludeSemantics: true,
       child: Listener(
         onPointerDown: (_) => _comecar(),
+        onPointerMove: (evento) {
+          if (mounted &&
+              _segurando &&
+              !(Offset.zero & Size.square(widget.tamanho)).contains(
+                evento.localPosition,
+              )) {
+            _soltar();
+          }
+        },
         onPointerUp: (_) => _soltar(),
         onPointerCancel: (_) => _soltar(),
         child: AnimatedBuilder(

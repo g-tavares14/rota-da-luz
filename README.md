@@ -114,10 +114,13 @@ A API deve ter uma rota importada. Para o mapa de fundo, configure
 Sem o arquivo, continuam disponíveis o traçado, os pontos, as etapas e os
 primeiros socorros. A atualização usa ETag e a retomada do mapa usa Range.
 
-O SOS abre o telefone com 193, 192 ou 190 e mostra a última posição
-disponível na sessão. A [API de SOS](api/README.md#sos-do-peregrino) já registra alertas e atualiza
-a posição. A integração do app, o atendimento no painel e a detecção de
-parada continuam pendentes. Os dados de exemplo da caminhada ficam em `app/test/app_de_teste.dart`.
+O [SOS](docs/sos/README.md) abre o discador com 193, 192 ou 190.
+Segurar o botão por 3 segundos aciona a [API de SOS](api/README.md#sos-do-peregrino)
+com sessão válida. Se não houver confirmação em até 5 segundos, o app oferece
+um SMS com a posição disponível e o link do mapa. O envio exige confirmação
+no celular. O atendimento no painel e a detecção de parada continuam pendentes.
+
+Os dados de exemplo da caminhada ficam em `app/test/app_de_teste.dart`.
 O app usa o pacote do aparelho por padrão.
 
 O passaporte usa os pontos do pacote local. Na rota provisória os selos

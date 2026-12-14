@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../componentes/numeros_de_emergencia.dart';
 import '../navegacao/rotas.dart';
+import '../sos/tela_pedir_ajuda.dart';
 import '../telas/sos/conteudo_primeiros_socorros.dart';
 import '../telas/sos/tela_primeiros_socorros.dart';
 import '../tema/tema.dart';
@@ -89,19 +90,7 @@ class TelaOffline extends StatelessWidget {
             assuntosDeSocorro,
       );
     }
-    if (rota == Rotas.sos) {
-      return _lista(context, 'Pedir ajuda', [
-        const Text(
-          'O envio de alertas à associação ainda não está disponível. Toque em um número para abrir o telefone.',
-        ),
-        const NumerosDeEmergencia(),
-        if (progresso?.gps case final ponto?)
-          SelectableText(
-            'Última posição nesta sessão\n${ponto.lat.toStringAsFixed(6)}, ${ponto.lon.toStringAsFixed(6)}',
-          ),
-        _link(context, 'Primeiros socorros', Rotas.primeirosSocorros),
-      ]);
-    }
+    if (rota == Rotas.sos) return TelaPedirAjuda(app.sos);
     if (rota == Rotas.permissoes) {
       return _lista(context, 'Localização', [
         const Text(
