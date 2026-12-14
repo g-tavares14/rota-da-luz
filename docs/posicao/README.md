@@ -33,7 +33,8 @@ envio de posição de caminhada em uma rota provisória.
    permanente nem iniciar outra fonte de GPS. Ao retornar, revalidar conta,
    modo, permissão e consentimento antes de usar uma leitura nova. Não
    transformar falta de sinal, ausência de atualização ou posição antiga em
-   pedido de socorro: a verificação de parada (#70) é outra entrega.
+   pedido de socorro: a [verificação de parada (#70)](../inatividade/README.md)
+   é outra entrega.
 
 ## Amostra, fila e contrato
 
