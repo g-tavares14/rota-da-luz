@@ -12,6 +12,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -22,13 +24,14 @@ const (
 	EnvProduction  = "production"
 )
 
-// Enviadores de SMS aceitos em SMS_PROVIDER. Por enquanto só existem os
-// falsos, de desenvolvimento.
+// Enviadores de SMS aceitos em SMS_PROVIDER.
 const (
 	// SMSConsole escreve o SMS no log da API.
 	SMSConsole = "console"
 	// SMSMailpit escreve no log e manda uma cópia para o Mailpit.
 	SMSMailpit = "mailpit"
+	// SMSZenvia envia códigos reais, só em produção.
+	SMSZenvia = "zenvia"
 )
 
 // Config guarda o que a API precisa para subir.
@@ -40,8 +43,11 @@ type Config struct {
 	// Conexão com o PostgreSQL, no formato postgres://...
 	DatabaseURL string
 
-	// SMSProvider escolhe o enviador de SMS: "console" ou "mailpit".
+	// SMSProvider escolhe o enviador dos códigos do app e do painel.
 	SMSProvider string
+	// Credencial e remetente da conta de SMS, só em produção.
+	ZenviaToken string
+	ZenviaFrom  string
 	// SMTP para os e-mails (o Mailpit no computador).
 	SMTPHost     string
 	SMTPPort     int
@@ -136,6 +142,8 @@ func LoadFrom(lookup func(string) string) (Config, error) {
 	}
 
 	if cfg.Env == EnvProduction {
+		cfg.ZenviaToken = lookup("ZENVIA_API_TOKEN")
+		cfg.ZenviaFrom = lookup("ZENVIA_FROM")
 		err = checkProduction(cfg)
 	} else {
 		err = fillDevelopmentDefaults(&cfg)
@@ -163,7 +171,7 @@ func fillDevelopmentDefaults(cfg *Config) error {
 		cfg.CPFKey = sha256.Sum256([]byte("rota-da-luz: chave dos CPFs só para desenvolvimento"))
 	}
 	if cfg.SMSProvider != SMSConsole && cfg.SMSProvider != SMSMailpit {
-		return fmt.Errorf("config: SMS_PROVIDER=%q, use %q ou %q", cfg.SMSProvider, SMSConsole, SMSMailpit)
+		return fmt.Errorf("config: em desenvolvimento, use SMS_PROVIDER=%s ou %s", SMSConsole, SMSMailpit)
 	}
 	return nil
 }
@@ -182,10 +190,24 @@ func checkProduction(cfg Config) error {
 	}
 	switch cfg.SMSProvider {
 	case SMSConsole, SMSMailpit:
-		return fmt.Errorf("config: SMS_PROVIDER=%q é só para desenvolvimento; ainda não há provedor de SMS para produção", cfg.SMSProvider)
+		return fmt.Errorf("config: SMS_PROVIDER=%q é só para desenvolvimento", cfg.SMSProvider)
+	case SMSZenvia:
+		return checkZenvia(cfg.ZenviaToken, cfg.ZenviaFrom)
 	default:
-		return fmt.Errorf("config: SMS_PROVIDER=%q desconhecido", cfg.SMSProvider)
+		return errors.New("config: em produção, use SMS_PROVIDER=zenvia")
 	}
+}
+
+// Não repetir a credencial nem o remetente nos erros de configuração.
+func checkZenvia(token, from string) error {
+	if token == "" || strings.ContainsFunc(token, func(r rune) bool { return r < '!' || r > '~' }) {
+		return errors.New("config: ZENVIA_API_TOKEN ausente ou inválido")
+	}
+	if from == "" || strings.TrimSpace(from) != from || strings.ContainsFunc(from, unicode.IsControl) ||
+		!utf8.ValidString(from) || utf8.RuneCountInString(from) > 64 {
+		return errors.New("config: ZENVIA_FROM precisa ser o identificador da conta de SMS, de 1 a 64 caracteres")
+	}
+	return nil
 }
 
 // checkDatabaseTLS exige, em produção, que a conexão com o banco use TLS e

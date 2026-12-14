@@ -106,7 +106,9 @@ e ponha o caminho em `ROUTE_TILES_FILE=data/mapa/rota-da-luz.pmtiles` no
 | `APP_ENV`          | (obrigatória)                                | `development` ou `production`                              |
 | `PORT`             | `8080`                                       | porta HTTP da API                                          |
 | `DATABASE_URL`     | (obrigatória)                                | conexão com o PostgreSQL, `postgres://...`                 |
-| `SMS_PROVIDER`     | `mailpit`                                    | SMS falso: `mailpit` (log + Mailpit) ou `console` (só log) |
+| `SMS_PROVIDER`     | `mailpit` só em desenvolvimento               | `mailpit` ou `console` no computador; `zenvia` em produção  |
+| `ZENVIA_API_TOKEN` | sem padrão                                   | token da API da Zenvia, só em produção (segredo)          |
+| `ZENVIA_FROM`      | sem padrão                                   | identificador da conta de SMS na Zenvia, só em produção  |
 | `SMTP_HOST`        | `localhost`                                  | servidor SMTP dos e-mails                                  |
 | `SMTP_PORT`        | `1025`                                       | porta do SMTP                                              |
 | `SMTP_USERNAME`    | vazio                                        | login do SMTP (vazio: sem login, como no Mailpit)          |
@@ -121,10 +123,24 @@ Em `production` a API não sobe com o SMS falso, sem uma `CODE_SECRET` de
 pelo menos 32 bytes nem sem a `CPF_KEY`, e exige TLS no SMTP e no banco: a
 `DATABASE_URL` precisa de `sslmode=verify-full`, a não ser que o banco esteja
 na mesma máquina (`localhost` ou socket Unix, como o proxy do provedor). A `CPF_KEY`
-não pode se perder: sem ela, os CPFs guardados não abrem mais. Ainda não
-existe provedor de SMS de verdade (a Zenvia entra depois), então por enquanto
-ela só roda em `development`. Sem `ROUTE_TILES_FILE`, a API sobe e avisa no
-log em `production`; com um arquivo que não é o mapa, não sobe.
+não pode se perder: sem ela, os CPFs guardados não abrem mais. Sem
+`ROUTE_TILES_FILE`, a API sobe e avisa no log em `production`; com um arquivo
+que não é o mapa, não sobe.
+
+### SMS de verificação
+
+Em desenvolvimento, `mailpit` e `console` simulam os códigos e a API recusa
+`zenvia`. Em produção, é obrigatório definir `SMS_PROVIDER=zenvia`,
+`ZENVIA_API_TOKEN` e `ZENVIA_FROM`. Guarde o token fora do repositório.
+A API confere o formato ao iniciar, sem fazer uma chamada paga. Só solicita
+um SMS para um código de entrada no app ou no painel, nunca para o SOS.
+O [aceite pela Zenvia](../docs/verificacao-por-codigo/README.md#42-sms-simulação-local-e-zenvia-em-produção)
+não comprova a entrega. Antes do [piloto](../docs/piloto.md), valide custos,
+orçamento e recebimento em um telefone autorizado.
+
+Para testar sem enviar SMS, defina `TEST_DATABASE_URL` para um banco de
+teste com PostGIS e rode `go test ./cmd/api -run '^TestZenviaLocal$' -count=1`.
+Apenas o transporte da Zenvia é simulado no fluxo de verificação.
 
 ## Testes e checagens
 
@@ -483,7 +499,7 @@ api/
                            hipotéticos) e o pacote offline (polyline6, JSON, gzip, ETag e cache)
     postgres/              pool pgx, migrações e as tabelas verifications, accounts, sessions, profiles e da rota
     email/                 envio por SMTP (go-mail)
-    sms/                   SMS falsos: no log e no Mailpit
+    sms/                   códigos via Zenvia ou simulação local
     httpapi/               rotas e servidor (desligamento gracioso)
   migrations/              migrações SQL do banco (goose), embutidas no binário
   data/rota-provisoria/    rota provisória: manifesto, GPX e o script que gerou o traçado
@@ -562,8 +578,8 @@ descreve as duas etapas de entrada, a duração, os limites e a saída.
 `GET /me` identifica o usuário. As escritas exigem JSON e o cabeçalho
 `Origin` igual a `PANEL_ORIGIN` (padrão local `http://localhost:5173`).
 No servidor, configure uma origem HTTPS explícita e publique o painel e
-a API sob a mesma origem. A produção segue bloqueada até haver um provedor
-de SMS real.
+a API sob a mesma origem. O login usa o mesmo
+[provedor de códigos](#sms-de-verificação) do app.
 
 - `GET /overview` separa carimbos oficiais, testes e decisões de revisão.
 - `GET /pilgrims?q=Ana&offset=0` busca por nome. A página tem 100 linhas
@@ -621,8 +637,8 @@ O simulador de console fica desativado para SOS para não expor localização
 nos logs. Sem provedor ou em caso de falha, o estado é `failed`. Sem contato
 cadastrado, é `no_contact`. Uma tentativa ainda em curso aparece como
 `pending`. O registro da ocorrência não confirma atendimento nem entrega
-de SMS. O provedor real, a tela do app e o atendimento no painel continuam
-pendentes.
+de SMS. O provedor de códigos não recebe avisos de emergência:
+o envio real ao contato pela API ainda não está habilitado.
 
 Para reproduzir o fluxo da API, configure `TEST_DATABASE_URL` em um banco
 de teste com PostGIS e rode `go test ./cmd/api -run '^TestSOSLocal$' -count=1`.

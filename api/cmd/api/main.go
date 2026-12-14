@@ -6,8 +6,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -121,10 +123,14 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	sender, err := newSMSSender(cfg, log, mailer)
+	if err != nil {
+		return err
+	}
 	repo := postgres.NewVerifications(db)
 	codes := verification.NewService(
 		repo,
-		newSMSSender(cfg, log, mailer),
+		sender,
 		mailer,
 		verification.NewHasher([]byte(cfg.CodeSecret)),
 		log,
@@ -168,13 +174,19 @@ func run(log *slog.Logger) error {
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
 }
 
-// newSMSSender escolhe o enviador de SMS. A config já recusou valores
-// desconhecidos e os falsos em produção.
-func newSMSSender(cfg config.Config, log *slog.Logger, mailer *email.SMTP) verification.SMSSender {
-	if cfg.SMSProvider == config.SMSMailpit {
-		return sms.NewMailpit(log, mailer)
+// newSMSSender usa a configuração já validada. Nunca recorrer ao log
+// como alternativa para um provedor desconhecido.
+func newSMSSender(cfg config.Config, log *slog.Logger, mailer *email.SMTP) (verification.SMSSender, error) {
+	switch cfg.SMSProvider {
+	case config.SMSMailpit:
+		return sms.NewMailpit(log, mailer), nil
+	case config.SMSConsole:
+		return sms.NewConsole(log), nil
+	case config.SMSZenvia:
+		return sms.NewZenvia(cfg.ZenviaToken, cfg.ZenviaFrom, http.DefaultTransport), nil
+	default:
+		return nil, errors.New("SMS_PROVIDER sem enviador")
 	}
-	return sms.NewConsole(log)
 }
 
 // openRouteMap abre o mapa offline de ROUTE_TILES_FILE. Sem a variável,

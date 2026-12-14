@@ -3,11 +3,12 @@
 ## O que falta comprovar
 
 - **SMS (#79).** Confirmar o custo com a faculdade e o
-  [orçamento](decisoes/0022-orcamento-de-sms.md) com a associação. Integrar
-  [Zenvia](decisoes/0011-envio-de-codigos.md) e confirmar que um telefone de
-  teste autorizado recebe o código e consegue entrar. Console e Mailpit não
-  servem: sem provedor real a [API](../api/README.md) recusa
-  `APP_ENV=production`. Não expor o ambiente de desenvolvimento.
+  [orçamento](decisoes/0022-orcamento-de-sms.md) com a associação. Depois
+  da autorização, configurar a [Zenvia](../api/README.md#sms-de-verificação)
+  e confirmar que um telefone de teste recebe o código e consegue entrar.
+  O aceite do provedor e o teste simulado não comprovam entrega. Não
+  registrar código, número nem credenciais. Não expor o ambiente de
+  desenvolvimento.
 - **Hospedagem (#80).** Definir com a faculdade onde rodar a API e o
   PostgreSQL/PostGIS. Em produção, conferir TLS, segredos, origem do painel e
   proxies conforme o [guia da API](../api/README.md). Testar de fora da rede

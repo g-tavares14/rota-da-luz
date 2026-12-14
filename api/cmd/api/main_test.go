@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -129,11 +130,18 @@ func TestNewSMSSender(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, ok := newSMSSender(config.Config{SMSProvider: config.SMSMailpit}, log, mailer).(sms.Mailpit); !ok {
-		t.Error("SMS_PROVIDER=mailpit deveria mandar os SMS para o Mailpit")
+	for _, tc := range []struct {
+		provider string
+		want     verification.SMSSender
+	}{{config.SMSMailpit, sms.Mailpit{}}, {config.SMSConsole, sms.Console{}}, {config.SMSZenvia, &sms.Zenvia{}}} {
+		cfg := config.Config{SMSProvider: tc.provider, ZenviaToken: "teste", ZenviaFrom: "teste"}
+		sender, err := newSMSSender(cfg, log, mailer)
+		if err != nil || reflect.TypeOf(sender) != reflect.TypeOf(tc.want) {
+			t.Errorf("SMS_PROVIDER=%s: %T, %v", tc.provider, sender, err)
+		}
 	}
-	if _, ok := newSMSSender(config.Config{SMSProvider: config.SMSConsole}, log, mailer).(sms.Console); !ok {
-		t.Error("SMS_PROVIDER=console deveria escrever os SMS no log")
+	if sender, err := newSMSSender(config.Config{}, log, mailer); err == nil || sender != nil {
+		t.Error("provedor desconhecido não pode cair no console")
 	}
 }
 
@@ -292,7 +300,7 @@ func setEnv(t *testing.T, env map[string]string) {
 	for _, name := range []string{
 		"APP_ENV", "PORT", "DATABASE_URL", "SMS_PROVIDER", "SMTP_HOST", "SMTP_PORT",
 		"SMTP_USERNAME", "SMTP_PASSWORD", "EMAIL_FROM", "CODE_SECRET", "CPF_KEY", "TRUSTED_PROXIES",
-		"ROUTE_TILES_FILE",
+		"ROUTE_TILES_FILE", "ZENVIA_API_TOKEN", "ZENVIA_FROM",
 	} {
 		t.Setenv(name, env[name])
 	}
