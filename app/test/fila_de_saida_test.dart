@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -18,7 +19,7 @@ import 'package:rota_da_luz/sessao/sessao.dart';
 final inicio = DateTime.utc(2027, 3, 10, 9);
 
 Credenciais credenciais({String conta = 'conta-a'}) => Credenciais(
-  tokenDeAcesso: 'rdl_at_1',
+  tokenDeAcesso: conta == 'conta-a' ? 'rdl_at_1' : 'rdl_at_2',
   acessoVenceEm: inicio.add(const Duration(hours: 1)),
   tokenDeRenovacao: 'rdl_rt_1',
   renovacaoVenceEm: inicio.add(const Duration(days: 90)),
@@ -61,7 +62,7 @@ void main() {
     late Sessao sessao;
     late DateTime agora;
     late List<http.Request> pedidos;
-    late http.Response Function(http.Request pedido) responder;
+    late FutureOr<http.Response> Function(http.Request pedido) responder;
     late List<Duration> esperas;
 
     setUp(() async {
@@ -118,6 +119,27 @@ void main() {
         expect(banco.contar(), 2);
       },
     );
+    test('carimbo continua pendente para a conta que o registrou', () async {
+      banco.carimbar('conta-a', dados, agora);
+      final resposta = Completer<http.Response>();
+      responder = (_) => resposta.future;
+      final fila = criarFila();
+      final envio = fila.enviar();
+      await pumpEventQueue();
+      await sessao.abrir(credenciais(conta: 'conta-b'));
+      resposta.complete(
+        json(401, {'error': 'unauthorized', 'message': 'Sessão encerrada.'}),
+      );
+      await envio;
+      expect(pedidos, hasLength(1));
+      expect(banco.passaporte('conta-a').values.single.estado, 'pending');
+      expect(banco.passaporte('conta-b'), isEmpty);
+      responder = aceitaTudo;
+      await sessao.abrir(credenciais());
+      await fila.enviar();
+      expect(banco.passaporte('conta-a').values.single.estado, 'sent');
+    });
+
     test('recusa e expiração permitem uma nova captura', () {
       banco.carimbar('conta-a', dados, agora);
       final item = banco

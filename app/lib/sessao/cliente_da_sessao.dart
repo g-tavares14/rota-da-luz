@@ -29,7 +29,7 @@ class ClienteDaSessao {
 
   /// A renovação que está em andamento. Vários pedidos que precisam de um
   /// par novo ao mesmo tempo esperam esta mesma.
-  Future<Credenciais>? _renovacao;
+  final _renovacoes = <int, Future<Credenciais>>{};
 
   /// Resposta para quem pede sem ninguém dentro, igual à da API.
   static const semSessao = ErroDaApi(
@@ -55,8 +55,14 @@ class ClienteDaSessao {
   Future<Json> get(String caminho) =>
       _comToken((token) => _api.get(caminho, token: token));
 
-  Future<Json> post(String caminho, {required Json corpo}) =>
-      _comToken((token) => _api.post(caminho, corpo: corpo, token: token));
+  Future<Json> post(
+    String caminho, {
+    required Json corpo,
+    bool Function()? autorizado,
+  }) => _comToken(
+    (token) => _api.post(caminho, corpo: corpo, token: token),
+    autorizado: autorizado,
+  );
 
   Future<Json> put(String caminho, {required Json corpo}) =>
       _comToken((token) => _api.put(caminho, corpo: corpo, token: token));
@@ -72,6 +78,7 @@ class ClienteDaSessao {
   /// (seção 3.6 da especificação da sessão). Não renova antes: com o token
   /// de acesso vencido, só apaga.
   Future<void> sair({Duration espera = const Duration(seconds: 5)}) async {
+    final geracao = _sessao.geracao;
     final credenciais = _sessao.credenciais;
     if (credenciais != null && credenciais.acessoVenceEm.isAfter(_agora())) {
       try {
@@ -84,10 +91,21 @@ class ClienteDaSessao {
         // Sinal fraco: a pessoa não espera a API para sair.
       }
     }
-    await _sessao.sair();
+    if (_sessao.geracao == geracao) await _sessao.sair();
   }
 
-  Future<Json> _comToken(Future<Json> Function(String token) pedido) async {
+  Future<Json> _comToken(
+    Future<Json> Function(String token) pedido, {
+    bool Function()? autorizado,
+  }) async {
+    final geracao = _sessao.geracao;
+    void conferir() {
+      if (_sessao.geracao != geracao || autorizado?.call() == false) {
+        throw semSessao;
+      }
+    }
+
+    conferir();
     final guardadas = _sessao.credenciais;
     if (guardadas == null) throw semSessao;
     var credenciais = guardadas;
@@ -95,7 +113,7 @@ class ClienteDaSessao {
     final agora = _agora();
     if (!credenciais.acessoVenceEm.isAfter(agora.add(folgaDaRenovacao))) {
       try {
-        credenciais = await _renovar(credenciais);
+        credenciais = await _renovar(credenciais, geracao);
       } on FalhaDaApi catch (falha) {
         // Sem rede agora, mas o token ainda vale: o pedido tenta com ele.
         if (!falha.passageira || !credenciais.acessoVenceEm.isAfter(agora)) {
@@ -104,30 +122,38 @@ class ClienteDaSessao {
       }
     }
 
+    conferir();
+    Json resposta;
     try {
-      return await pedido(credenciais.tokenDeAcesso);
+      resposta = await pedido(credenciais.tokenDeAcesso);
     } on ErroDaApi catch (erro) {
       if (erro.status != 401) rethrow;
       // O token não vale mais (o relógio do celular pode estar atrasado):
       // renova uma vez e repete. Outro 401 volta para quem pediu.
-      final novas = await _renovar(credenciais);
-      return pedido(novas.tokenDeAcesso);
+      conferir();
+      final novas = await _renovar(credenciais, geracao);
+      conferir();
+      resposta = await pedido(novas.tokenDeAcesso);
     }
+    if (_sessao.geracao != geracao) throw semSessao;
+    return resposta;
   }
 
   /// Um par novo no lugar de [usadas]. Se outro pedido já renovou depois
   /// que este pegou o token, usa o par que ele trouxe.
-  Future<Credenciais> _renovar(Credenciais usadas) {
+  Future<Credenciais> _renovar(Credenciais usadas, int geracao) {
     final atuais = _sessao.credenciais;
     if (atuais == null) return Future.error(semSessao);
     if (atuais.tokenDeAcesso != usadas.tokenDeAcesso) {
       return Future.value(atuais);
     }
-    return _renovacao ??= _pedirRenovacao(atuais)
-        .whenComplete(() => _renovacao = null);
+    return _renovacoes[geracao] ??= _pedirRenovacao(atuais, geracao)
+        .whenComplete(() {
+          _renovacoes.remove(geracao);
+        });
   }
 
-  Future<Credenciais> _pedirRenovacao(Credenciais atuais) async {
+  Future<Credenciais> _pedirRenovacao(Credenciais atuais, int geracao) async {
     final Json resposta;
     try {
       resposta = await _api.post(
@@ -137,11 +163,14 @@ class ClienteDaSessao {
     } on ErroDaApi catch (erro) {
       // session_expired, session_revoked ou invalid_refresh_token: a API
       // disse que a sessão acabou.
-      if (erro.status == 401) await _sessao.terminarPelaApi();
+      if (erro.status == 401 && _sessao.geracao == geracao) {
+        await _sessao.terminarPelaApi();
+      }
       rethrow;
     }
+    if (_sessao.geracao != geracao) throw semSessao;
     final novas = Credenciais.ler(resposta);
-    if (novas == null) {
+    if (novas == null || novas.contaId != atuais.contaId) {
       throw const SemResposta(MotivoSemResposta.respostaEstranha);
     }
     await _sessao.renovar(novas);
