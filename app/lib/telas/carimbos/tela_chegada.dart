@@ -9,23 +9,27 @@ import '../../dados/passaporte_exemplo.dart';
 import '../../navegacao/rotas.dart';
 import '../../tema/tema.dart';
 
-/// Situação de cada passo da liberação do certificado.
-enum SituacaoDoPasso { feito, andando, falta }
-
-/// "Você chegou a Aparecida!": fim da peregrinação e os passos até o
-/// certificado ser liberado.
-///
-/// Só visual: os passos e o envio (6 de 9) são de exemplo. O envio e a
-/// conferência de verdade vêm com a API.
-class TelaChegada extends StatelessWidget {
+/// Prévia da chegada. O roteador do app com serviços reais usa o Passaporte.
+class TelaChegada extends StatefulWidget {
   const TelaChegada({super.key});
+
+  @override
+  State<TelaChegada> createState() => _TelaChegadaState();
+}
+
+class _TelaChegadaState extends State<TelaChegada> {
+  var _pedido = PedidoDeExemplo.chegada;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final p = PaletaRota.of(context);
     final total = PassaporteExemplo.carimbos.length;
-    const enviados = 6;
+    final recebeu =
+        _pedido == PedidoDeExemplo.recebido ||
+        _pedido == PedidoDeExemplo.emRevisao;
+    final enviados = recebeu ? total : PassaporteExemplo.enviadosNaChegada;
+    final proximo = _pedido.proximo;
     final corTopo = p.textoSobreCartaoDestaque;
 
     return PassoComRodape(
@@ -49,7 +53,7 @@ class TelaChegada extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'ETAPA ${PassaporteExemplo.dias} CONCLUÍDA',
+                  'SIMULAÇÃO · ETAPA ${PassaporteExemplo.dias}',
                   style: tema.textTheme.labelMedium?.copyWith(
                     color: corTopo,
                     fontSize: 16,
@@ -58,8 +62,9 @@ class TelaChegada extends StatelessWidget {
                 const SizedBox(height: MedidasRota.espacoP),
                 Semantics(
                   header: true,
+                  liveRegion: true,
                   child: Text(
-                    'Você chegou a Aparecida!',
+                    _pedido.titulo,
                     style: tema.textTheme.displayMedium?.copyWith(
                       color: corTopo,
                     ),
@@ -78,49 +83,47 @@ class TelaChegada extends StatelessWidget {
         ),
       ),
       conteudo: [
-        Text(
-          'Liberando o seu certificado',
-          style: tema.textTheme.headlineSmall,
-        ),
+        CaixaDeAviso(icone: Icons.info_outline, texto: _pedido.aviso),
+        const SizedBox(height: MedidasRota.espacoG),
+        Text('Pedido de certificado', style: tema.textTheme.headlineSmall),
         const SizedBox(height: MedidasRota.espacoM),
         PassoDaLiberacao(
-          situacao: SituacaoDoPasso.feito,
+          situacao: EstadoDoItem.pronto,
           texto: '$total carimbos guardados no celular',
         ),
         PassoDaLiberacao(
-          situacao: SituacaoDoPasso.andando,
-          texto: 'Enviando para a associação · $enviados de $total',
+          situacao: recebeu ? EstadoDoItem.pronto : EstadoDoItem.pendente,
+          texto: 'Carimbos enviados · $enviados de $total',
           progresso: enviados / total,
         ),
-        const PassoDaLiberacao(
-          situacao: SituacaoDoPasso.falta,
+        PassoDaLiberacao(
+          situacao: recebeu ? EstadoDoItem.pronto : EstadoDoItem.pendente,
+          texto: 'Envio do pedido',
+        ),
+        PassoDaLiberacao(
+          situacao: _pedido == PedidoDeExemplo.emRevisao
+              ? EstadoDoItem.emAndamento
+              : EstadoDoItem.pendente,
           texto: 'Conferência da associação',
-        ),
-        const PassoDaLiberacao(
-          situacao: SituacaoDoPasso.falta,
-          texto: 'Certificado liberado',
-        ),
-        const SizedBox(height: MedidasRota.espacoP),
-        const CaixaDeAviso(
-          icone: Icons.verified_user_outlined,
-          texto:
-              'Leva alguns minutos. Se algo precisar de revisão, uma '
-              'pessoa da associação confere e avisamos aqui. Nada é '
-              'recusado automaticamente.',
         ),
       ],
       rodape: [
         FilledButton(
-          onPressed: () => context.go(Rotas.certificado),
-          child: const Text('Ver meu certificado'),
+          onPressed: () {
+            if (proximo == null) {
+              context.go(Rotas.certificado);
+            } else {
+              setState(() => _pedido = proximo);
+            }
+          },
+          child: Text(_pedido.acao, textAlign: TextAlign.center),
         ),
       ],
     );
   }
 }
 
-/// Uma linha da lista "Liberando o seu certificado": bolinha com a
-/// situação (✓ feito, ↑ enviando, tracejada falta) e o texto.
+/// Mostra o andamento do pedido com ícone, texto e legenda falada.
 class PassoDaLiberacao extends StatelessWidget {
   const PassoDaLiberacao({
     super.key,
@@ -129,7 +132,7 @@ class PassoDaLiberacao extends StatelessWidget {
     this.progresso,
   });
 
-  final SituacaoDoPasso situacao;
+  final EstadoDoItem situacao;
   final String texto;
 
   /// De 0 a 1. Mostra a barra embaixo do texto.
@@ -140,10 +143,10 @@ class PassoDaLiberacao extends StatelessWidget {
     final p = PaletaRota.of(context);
     final tema = Theme.of(context);
     final progresso = this.progresso;
-    final (icone, estado) = switch (situacao) {
-      SituacaoDoPasso.feito => (EstadoDoItem.pronto, 'feito'),
-      SituacaoDoPasso.andando => (EstadoDoItem.emAndamento, 'em andamento'),
-      SituacaoDoPasso.falta => (EstadoDoItem.pendente, 'ainda não'),
+    final estado = switch (situacao) {
+      EstadoDoItem.pronto => 'feito',
+      EstadoDoItem.emAndamento => 'em andamento',
+      EstadoDoItem.pendente => 'ainda não',
     };
 
     return Semantics(
@@ -154,7 +157,7 @@ class PassoDaLiberacao extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CirculoDeEstado(icone, envio: true),
+            CirculoDeEstado(situacao, iconeEmAndamento: Icons.schedule),
             const SizedBox(width: MedidasRota.espacoM - 2),
             Expanded(
               child: Padding(
@@ -165,7 +168,7 @@ class PassoDaLiberacao extends StatelessWidget {
                     Text(
                       texto,
                       style: tema.textTheme.titleMedium?.copyWith(
-                        fontWeight: situacao == SituacaoDoPasso.andando
+                        fontWeight: situacao == EstadoDoItem.emAndamento
                             ? TipografiaRota.extraNegrito
                             : TipografiaRota.negrito,
                       ),

@@ -175,11 +175,49 @@ abstract final class PassaporteExemplo {
   static const dias = 7;
   static final inicio = DateTime(2026, 11, 16);
   static final fim = DateTime(2026, 11, 22);
-  static const codigoDoCertificado = 'RDL-2026-04821';
+  static const codigoDoCertificado = 'EXEMPLO-001';
+  static const enviadosNaChegada = 6;
+}
 
-  /// Até a associação ter o nome e o site oficiais no app.
-  static const associacao = '[associação]';
-  static const siteDaAssociacao = '[site da associação]';
+/// Ensaio local da chegada: não usa a fila real, a conta ou o servidor.
+/// Cada estado descreve só o que já aconteceu naquele ponto da simulação.
+enum PedidoDeExemplo {
+  chegada(
+    'Você chegou a Aparecida!',
+    'Experimente pedir o certificado sem sinal. '
+        'Nada será salvo ou enviado nesta simulação.',
+    'Pedir sem sinal',
+  ),
+  guardado(
+    'Pedido guardado no celular',
+    'Quando o sinal voltar, os carimbos vão primeiro. '
+        'Não é preciso pedir de novo.',
+    'Simular volta do sinal',
+  ),
+  recebido(
+    'Pedido recebido',
+    'A associação recebeu o pedido. '
+        'O certificado ainda não foi liberado.',
+    'Simular revisão',
+  ),
+  emRevisao(
+    'Pedido em revisão',
+    'A associação vai conferir o código digitado em Roseira. '
+        'Nada é recusado automaticamente.',
+    'Ver modelo',
+  );
+
+  const PedidoDeExemplo(this.titulo, this.aviso, this.acao);
+  final String titulo;
+  final String aviso;
+  final String acao;
+
+  PedidoDeExemplo? get proximo => switch (this) {
+    chegada => guardado,
+    guardado => recebido,
+    recebido => emRevisao,
+    emRevisao => null,
+  };
 }
 
 int contarRecebidos(List<Carimbo> carimbos) =>

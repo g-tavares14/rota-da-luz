@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rota_da_luz/api/cliente_api.dart';
 import 'package:rota_da_luz/componentes/selo_de_carimbo.dart';
 import 'package:rota_da_luz/dados/passaporte_exemplo.dart';
 import 'package:rota_da_luz/navegacao/casca_com_abas.dart';
@@ -18,11 +20,14 @@ void main() {
     WidgetTester tester,
     String rota, {
     ThemeMode modo = ThemeMode.light,
+    ClienteApi? api,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(AppDeTeste(localInicial: rota, modoTema: modo));
+    await tester.pumpWidget(
+      AppDeTeste(localInicial: rota, modoTema: modo, api: api),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -53,7 +58,7 @@ void main() {
       expect(find.text('próximo'), findsOneWidget);
       expect(find.text('chegada'), findsOneWidget);
       expect(find.text('Carimbo não chegou? Ler QR'), findsOneWidget);
-      expect(find.text('Liberado ao chegar em Aparecida'), findsOneWidget);
+      expect(find.text('Ver modelo sem validade oficial'), findsOneWidget);
       expect(find.byType(BarraDeAbas), findsOneWidget);
     });
 
@@ -102,7 +107,7 @@ void main() {
     ) async {
       await abrir(tester, Rotas.carimbos);
 
-      await tocar(tester, find.text('Liberado ao chegar em Aparecida'));
+      await tocar(tester, find.text('Ver modelo sem validade oficial'));
       expect(find.byType(TelaCertificado), findsOneWidget);
       expect(find.byType(BarraDeAbas), findsOneWidget);
 
@@ -239,26 +244,71 @@ void main() {
     ) async {
       await abrir(tester, Rotas.chegada);
 
-      expect(find.text('ETAPA 7 CONCLUÍDA'), findsOneWidget);
+      expect(find.text('SIMULAÇÃO · ETAPA 7'), findsOneWidget);
       expect(find.text('Você chegou a Aparecida!'), findsOneWidget);
       expect(find.text('201 km em 7 dias · 9 de 9 carimbos'), findsOneWidget);
       expect(find.byType(PassoDaLiberacao), findsNWidgets(4));
-      expect(find.text('Enviando para a associação · 6 de 9'), findsOneWidget);
+      expect(find.text('Carimbos enviados · 6 de 9'), findsOneWidget);
       expect(
-        find.textContaining('Nada é recusado automaticamente.'),
+        find.textContaining('Nada será salvo ou enviado nesta simulação.'),
         findsOneWidget,
       );
       expect(find.byType(BarraDeAbas), findsNothing);
     });
 
-    testWidgets('Ver meu certificado abre o certificado na aba Carimbos', (
-      tester,
-    ) async {
-      await abrir(tester, Rotas.chegada);
+    testWidgets(
+      'pedido simulado distingue falta de sinal, recebimento e revisão',
+      (tester) async {
+        final api = ClienteApi(
+          clienteHttp: MockClient((_) async => fail('Prévia não usa rede.')),
+        );
+        addTearDown(api.fechar);
+        await abrir(tester, Rotas.chegada, api: api);
+        final botao = find.text('Pedir sem sinal');
+        await tester.tap(botao);
+        await tester.tap(botao);
+        await tester.pumpAndSettle();
+        expect(find.text('Pedido guardado no celular'), findsOneWidget);
+        expect(find.text('Carimbos enviados · 6 de 9'), findsOneWidget);
+        expect(
+          find.textContaining('Não é preciso pedir de novo.'),
+          findsOneWidget,
+        );
+        expect(botao, findsNothing);
 
-      await tocar(tester, find.text('Ver meu certificado'));
-      expect(find.byType(TelaCertificado), findsOneWidget);
-      expect(find.byType(BarraDeAbas), findsOneWidget);
+        await tocar(tester, find.text('Simular volta do sinal'));
+        expect(find.text('Pedido recebido'), findsOneWidget);
+        expect(find.text('Carimbos enviados · 9 de 9'), findsOneWidget);
+        expect(
+          find.textContaining('O certificado ainda não foi liberado.'),
+          findsOneWidget,
+        );
+        expect(find.byType(TelaCertificado), findsNothing);
+
+        await tocar(tester, find.text('Simular revisão'));
+        expect(find.text('Pedido em revisão'), findsOneWidget);
+        expect(find.byIcon(Icons.schedule), findsOneWidget);
+        expect(
+          find.textContaining('Nada é recusado automaticamente.'),
+          findsOneWidget,
+        );
+        expect(find.byType(TelaCertificado), findsNothing);
+
+        await tocar(tester, find.text('Ver modelo'));
+        expect(find.byType(TelaCertificado), findsOneWidget);
+        expect(find.text('Sem validade oficial'), findsOneWidget);
+        expect(find.byType(BarraDeAbas), findsOneWidget);
+      },
+    );
+
+    testWidgets('sair da prévia descarta o pedido de exemplo', (tester) async {
+      await abrir(tester, Rotas.chegada, modo: ThemeMode.dark);
+      await tocar(tester, find.text('Pedir sem sinal'));
+      expect(find.text('Pedido guardado no celular'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await abrir(tester, Rotas.chegada);
+      expect(find.text('Pedir sem sinal'), findsOneWidget);
+      expect(find.text('Pedido guardado no celular'), findsNothing);
     });
   });
 
@@ -266,7 +316,7 @@ void main() {
     testWidgets('mostra o certificado de exemplo', (tester) async {
       await abrir(tester, Rotas.certificado);
 
-      expect(find.text('Liberado em 22/11/2026'), findsOneWidget);
+      expect(find.text('Exemplo de 22/11/2026'), findsOneWidget);
       expect(find.text('Certificado de peregrinação'), findsOneWidget);
       expect(find.text('Ana Paula Ribeiro'), findsOneWidget);
       expect(
@@ -276,8 +326,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('RDL-2026-04821'), findsOneWidget);
-      expect(find.text('Emitido por [associação]'), findsOneWidget);
+      expect(find.text('EXEMPLO-001'), findsOneWidget);
+      expect(find.text('Sem validade oficial'), findsOneWidget);
     });
 
     testWidgets('PDF e compartilhar avisam que ainda não existem', (

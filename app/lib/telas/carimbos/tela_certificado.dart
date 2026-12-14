@@ -57,11 +57,11 @@ class TelaCertificado extends StatelessWidget {
                         ),
                         Row(
                           children: [
-                            const Icon(Icons.check_circle, size: 22),
+                            const Icon(Icons.info_outline, size: 22),
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
-                                'Liberado em '
+                                'Exemplo de '
                                 '${dataCompleta(PassaporteExemplo.fim)}',
                                 style: tema.textTheme.titleSmall,
                               ),
@@ -105,8 +105,8 @@ class TelaCertificado extends StatelessWidget {
                   const SizedBox(width: MedidasRota.espacoM - 4),
                   Expanded(
                     child: Text(
-                      'Qualquer pessoa pode conferir pelo código em '
-                      '${PassaporteExemplo.siteDaAssociacao}.',
+                      'O código e o QR são exemplos. Não servem para '
+                      'verificar um certificado.',
                       style: tema.textTheme.bodyLarge?.copyWith(
                         fontWeight: TipografiaRota.semiNegrito,
                       ),
@@ -208,7 +208,7 @@ class CartaoDoCertificado extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Código de verificação', style: detalhe),
+                          Text('Código de exemplo', style: detalhe),
                           Text(
                             PassaporteExemplo.codigoDoCertificado,
                             style: TipografiaRota.mono.copyWith(
@@ -216,10 +216,7 @@ class CartaoDoCertificado extends StatelessWidget {
                               fontSize: 17,
                             ),
                           ),
-                          Text(
-                            'Emitido por ${PassaporteExemplo.associacao}',
-                            style: detalhe,
-                          ),
+                          Text('Sem validade oficial', style: detalhe),
                         ],
                       ),
                     ),

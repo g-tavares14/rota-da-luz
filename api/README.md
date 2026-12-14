@@ -512,6 +512,22 @@ Defina `STAMP_PUBLIC_KEY` com a chave pública Ed25519 da associação em base64
 Sem chave, os carimbos GPS e a digitação continuam disponíveis. Os pedidos
 manuais aguardam revisão mesmo depois de aceitos pela fila.
 
+### Simulação local do certificado
+
+Dentro de `api/`, confira a [regra das nove cidades](../docs/certificado/README.md)
+só com cenários fictícios. Cada ponto começa com um GPS validado. Troque o
+cenário de uma ou mais cidades para ver quais passagens precisam de revisão:
+
+```bash
+go run ./cmd/preview-certificate -roseira=qr -aparecida=approved
+go run ./cmd/preview-certificate -roseira=manual -aparecida=missing
+go run ./cmd/preview-certificate -guararema=test -taubate=flagged -paraibuna=rejected
+```
+
+Só o primeiro exemplo fica apto para liberação automática. Em `approved` e
+`rejected`, a decisão é sobre um carimbo, não sobre o certificado. O simulador
+não se conecta ao banco nem à API, não cria pedidos e não emite documentos.
+
 ## Equipe da associação
 
 Inicie a API uma vez para aplicar as migrações. Em outro terminal Bash,

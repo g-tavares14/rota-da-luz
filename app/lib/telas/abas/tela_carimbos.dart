@@ -92,7 +92,7 @@ class TelaCarimbos extends StatelessWidget {
               CartaoDeLink(
                 icone: Icons.verified_user_outlined,
                 titulo: 'Certificado',
-                descricao: 'Liberado ao chegar em Aparecida',
+                descricao: 'Ver modelo sem validade oficial',
                 aoTocar: () => context.push(Rotas.certificado),
                 destaque: true,
               ),
