@@ -15,6 +15,7 @@ type routerOptions struct {
 	sos             *sosAPI
 	panel           *panelAPI
 	stamps          *stampEndpoint
+	certificates    *certificateAPI
 	trustedProxies  []netip.Prefix
 	maxInFlight     int
 	maxSendInFlight int

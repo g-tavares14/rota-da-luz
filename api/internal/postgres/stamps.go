@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"time"
 	"uuid"
 
@@ -12,21 +13,27 @@ import (
 )
 
 // Stamps grava o lote em uma transação por conta.
-type Stamps struct{ Pool *pgxpool.Pool }
+type Stamps struct {
+	Pool         *pgxpool.Pool
+	Certificates *Certificates
+}
 
 // Save serializa a revisão de lotes concorrentes da mesma conta.
 func (s Stamps) Save(ctx context.Context, account uuid.UUID, items []stamp.Item) ([]stamp.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	results := make([]stamp.Result, len(items))
+	var approved string
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		now, err := lockAccount(ctx, tx, account)
 		if err != nil {
 			return err
 		}
-		var stamps, positions []int
+		var stamps, positions, requests []int
 		for i, item := range items {
-			if item.Position != nil {
+			if item.Type == stamp.CertificateRequest {
+				requests = append(requests, i)
+			} else if item.Position != nil {
 				positions = append(positions, i)
 			} else {
 				stamps = append(stamps, i)
@@ -41,11 +48,31 @@ func (s Stamps) Save(ctx context.Context, account uuid.UUID, items []stamp.Item)
 				return err
 			}
 		}
+		if len(requests) > 0 {
+			if s.Certificates == nil {
+				return errors.New("certificados desligados")
+			}
+			if err := batch.save(ctx, insertCertificateRequests, requests, uuid.NewV7()); err != nil {
+				return err
+			}
+		}
+		if s.Certificates != nil && (len(stamps) > 0 || len(requests) > 0) {
+			approved, err = refreshCertificate(ctx, tx, account)
+			if err != nil {
+				return err
+			}
+		}
 		if len(positions) > 0 {
 			return batch.save(ctx, insertPositions, positions)
 		}
 		return nil
 	})
+	if err == nil && approved != "" {
+		// A confirmação é do lote, não do PDF. Uma falha aqui deixa o pedido
+		// aprovado para nova tentativa na consulta do titular.
+		id, _ := uuid.Parse(approved)
+		_ = s.Certificates.Issue(ctx, id)
+	}
 	return results, err
 }
 
@@ -63,12 +90,12 @@ type outboxBatch struct {
 	results []stamp.Result
 }
 
-func (b outboxBatch) save(ctx context.Context, query string, indices []int) error {
+func (b outboxBatch) save(ctx context.Context, query string, indices []int, extra ...any) error {
 	items := make([]stamp.Item, len(indices))
 	for i, index := range indices {
 		items[i] = b.items[index]
 	}
-	rows, err := b.tx.Query(ctx, query, b.account, items, b.now)
+	rows, err := b.tx.Query(ctx, query, append([]any{b.account, items, b.now}, extra...)...)
 	if err != nil {
 		return err
 	}

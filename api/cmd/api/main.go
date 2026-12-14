@@ -94,7 +94,12 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer db.Close()
-	routerOpts = append(routerOpts, httpapi.WithStamps(postgres.Stamps{Pool: db}, key))
+	stamps := postgres.Stamps{Pool: db}
+	if lab := cfg.Certificates; lab != nil {
+		stamps.Certificates = postgres.NewCertificates(db, lab.Issuer, lab.BaseURL, lab.FontDir)
+		routerOpts = append(routerOpts, httpapi.WithCertificates(stamps.Certificates))
+	}
+	routerOpts = append(routerOpts, httpapi.WithStamps(stamps, key))
 	log.Info("conectado ao banco")
 
 	if err := postgres.Migrate(ctx, db, migrations.FS, log); err != nil {
@@ -171,6 +176,9 @@ func run(log *slog.Logger) error {
 		log,
 		routerOpts...,
 	)
+	if cfg.Certificates != nil {
+		return httpapi.Run(ctx, "127.0.0.1:"+cfg.Port, router, log)
+	}
 	return httpapi.Run(ctx, ":"+cfg.Port, router, log)
 }
 

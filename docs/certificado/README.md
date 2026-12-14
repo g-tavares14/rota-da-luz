@@ -2,6 +2,7 @@
 
 **F7.1 · [#73](https://github.com/g-tavares14/rota-da-luz/issues/73) · Proposta para revisão.**
 [Diagramas do pedido, da emissão e da conferência](diagramas.md).
+[Ensaio de ponta a ponta, separado da emissão oficial](ensaio.md).
 
 O peregrino pode pedir o certificado ao chegar a Aparecida, mesmo sem
 sinal. **Guardar o pedido, receber o pedido e emitir o certificado são

@@ -25,6 +25,7 @@ type Item struct {
 
 // Evidence não contém a posição do peregrino.
 type Evidence struct {
+	Route       string   `json:"route,omitempty"`
 	Point       string   `json:"point"`
 	Version     int32    `json:"version"`
 	Provisional *bool    `json:"provisional"`
@@ -100,6 +101,9 @@ func Decode(raw json.RawMessage, key ed25519.PublicKey) (Item, Result) {
 	if _, ok := incident.ParseID(header.ID); !ok {
 		return Item{}, r
 	}
+	if header.Type == CertificateRequest {
+		return decodeCertificate(raw, r)
+	}
 	if header.Type == "position" {
 		return decodePosition(raw, r)
 	}
@@ -156,4 +160,29 @@ func decodePosition(raw json.RawMessage, rejected Result) (Item, Result) {
 		return Item{}, rejected
 	}
 	return Item{ID: body.ID, Type: body.Type, RecordedAt: body.RecordedAt, Position: &p}, Result{ID: body.ID}
+}
+
+// CertificateRequest é exclusivo do laboratório e do endpoint de saída.
+const CertificateRequest = "certificate_request"
+
+func decodeCertificate(raw json.RawMessage, rejected Result) (Item, Result) {
+	var body struct {
+		ID         string    `json:"id"`
+		Type       string    `json:"type"`
+		RecordedAt time.Time `json:"recorded_at"`
+		Data       struct {
+			Route   string `json:"route"`
+			Version int32  `json:"version"`
+		} `json:"data"`
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	if d.Decode(&body) != nil || body.Data.Route != "rota-da-luz" || body.Data.Version < 1 {
+		return Item{}, rejected
+	}
+	if !incident.ValidTime(body.RecordedAt) {
+		rejected.Error = "invalid_recorded_at"
+		return Item{}, rejected
+	}
+	return Item{ID: body.ID, Type: body.Type, RecordedAt: body.RecordedAt, Data: Evidence{Route: body.Data.Route, Version: body.Data.Version}}, Result{ID: body.ID}
 }
