@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/perfil_api.dart';
 import '../api/verificacao_api.dart';
+import '../certificado/tela.dart';
 import '../inatividade/abas.dart';
 import '../modelos/previa_da_caminhada.dart';
 import '../offline/caminhada.dart';
@@ -132,6 +133,10 @@ GoRouter criarRoteador({
   Widget passaporte(Widget exemplo) =>
       caminhada == null ? exemplo : Passaporte(caminhada);
 
+  Widget certificado(Widget exemplo) => caminhada != null && caminhada.ensaio
+      ? TelaDoPedido(caminhada)
+      : passaporte(exemplo);
+
   GoRoute dialogo(String path, Widget Function() tela) => GoRoute(
     path: path,
     parentNavigatorKey: chaveRaiz,
@@ -249,7 +254,7 @@ GoRouter criarRoteador({
       GoRoute(
         path: Rotas.chegada,
         parentNavigatorKey: chaveRaiz,
-        builder: (_, _) => passaporte(const TelaChegada()),
+        builder: (_, _) => certificado(const TelaChegada()),
       ),
       GoRoute(
         path: Rotas.alertaEnviado,
@@ -323,7 +328,7 @@ GoRouter criarRoteador({
             filhas: [
               GoRoute(
                 path: 'certificado',
-                builder: (_, _) => passaporte(const TelaCertificado()),
+                builder: (_, _) => certificado(const TelaCertificado()),
               ),
             ],
           ),
