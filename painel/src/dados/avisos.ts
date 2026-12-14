@@ -1,20 +1,5 @@
 /** Avisos de exemplo (os do canvas de design). */
-import type { NomeDoIcone } from "../componentes/Icone";
-
-export type TipoDeAviso = "clima" | "trecho" | "desvio" | "geral";
-
-export const tiposDeAviso: {
-  id: TipoDeAviso;
-  rotulo: string;
-  icone: NomeDoIcone;
-  /** Cor do ícone no app: laranja para risco, branco para o resto. */
-  risco: boolean;
-}[] = [
-  { id: "clima", rotulo: "Clima", icone: "raio", risco: true },
-  { id: "trecho", rotulo: "Trecho fechado", icone: "alerta", risco: true },
-  { id: "desvio", rotulo: "Desvio", icone: "desvio", risco: false },
-  { id: "geral", rotulo: "Geral", icone: "megafone", risco: false },
-];
+import type { TipoDeAviso } from "../telas/avisos/tipos";
 
 export const LIMITE_DO_SMS = 160;
 
@@ -25,7 +10,7 @@ export const validades = [
 ];
 
 export const rascunhoInicial = {
-  tipo: "clima" as TipoDeAviso,
+  tipo: "weather" as TipoDeAviso,
   etapas: [5, 6],
   titulo: "Tempestade à tarde",
   mensagem:

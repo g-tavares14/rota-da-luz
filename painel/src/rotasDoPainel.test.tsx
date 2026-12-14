@@ -7,11 +7,18 @@ import { semOcorrencias } from "./testes/semOcorrencias";
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("não troca áreas indisponíveis do painel autenticado pelas prévias", async () => {
+it("navega entre ocorrências e avisos reais sem usar as prévias", async () => {
   const api = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(
       Response.json({ user: { id: "teste", name: "Equipe atual" } }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        route_version: 1,
+        stages: [{ number: 3, start_town: "A", end_town: "B" }],
+        notices: [],
+      }),
     );
   vi.stubGlobal("fetch", semOcorrencias(api));
   const usuario = userEvent.setup();
@@ -31,13 +38,13 @@ it("não troca áreas indisponíveis do painel autenticado pelas prévias", asyn
   expect(screen.queryByRole("link", { name: /Ligar/ })).not.toBeInTheDocument();
 
   await usuario.click(menu.getByRole("link", { name: "Avisos" }));
-  expect(
-    screen.getByText("Publicação de avisos ainda indisponível."),
-  ).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: "Publicar aviso" }),
-  ).not.toBeInTheDocument();
-  expect(api).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText("Nenhum aviso ativo.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Publicar aviso" })).toBeDisabled();
+  expect(screen.queryByText(/Tempestade à tarde|SMS/)).not.toBeInTheDocument();
+  expect(api.mock.calls.map(([url]) => url)).toEqual([
+    "/v1/panel/me",
+    "/v1/panel/notices",
+  ]);
 });
 
 it("uma rota desconhecida leva ao resumo real e uma sessão vencida volta ao login", async () => {

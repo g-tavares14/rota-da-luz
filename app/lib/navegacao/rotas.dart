@@ -269,7 +269,10 @@ GoRouter criarRoteador({
             Rotas.caminho,
             () => offline(Rotas.caminho, () => TelaCaminho(previa: previa!)),
             filhas: [
-              GoRoute(path: 'avisos', builder: (_, _) => TelaAvisos()),
+              GoRoute(
+                path: 'avisos',
+                builder: (_, _) => offline(Rotas.avisos, TelaAvisos.new),
+              ),
               GoRoute(
                 path: 'etapas',
                 builder: (_, _) => offline(

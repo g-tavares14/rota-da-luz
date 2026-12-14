@@ -6,10 +6,10 @@ import {
   avisosAtivos,
   LIMITE_DO_SMS,
   rascunhoInicial,
-  tiposDeAviso,
   validades,
   type AvisoAtivo,
 } from "../../dados/avisos";
+import { tiposDeAviso } from "./tipos";
 import { etapas } from "../../dados/visaoGeral";
 import { descreverEtapas, etapasNoResumo } from "./etapas";
 import comum from "../Previa.module.css";

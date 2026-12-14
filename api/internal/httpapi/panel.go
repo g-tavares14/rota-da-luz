@@ -46,6 +46,7 @@ func WithPanel(store postgres.Panel, codes Codes, hasher verification.Hasher, or
 func (p *panelAPI) register(m *http.ServeMux, fast *concurrencyLimiter) {
 	p.dataRoutes(m, fast)
 	p.incidentRoutes(m, fast)
+	p.noticeRoutes(m, fast)
 	// Limita a memória usada em paralelo pelo Argon2id.
 	login := newLimiter(4, p.log)
 	m.HandleFunc("POST /v1/panel/login", p.originCheck(login.wrap(p.login)))

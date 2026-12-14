@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { expirou, mensagem, pedir, type Usuario } from "./api";
 import { CascaDoPainel } from "./componentes/CascaDoPainel";
-import { CabecalhoDaPagina } from "./componentes/CabecalhoDaPagina";
+import { Avisos } from "./telas/avisos/Avisos";
 import { Plantao, AlertaDePlantao } from "./telas/ocorrencia/Plantao";
 import { Ocorrencias } from "./telas/ocorrencia/Ocorrencias";
 import { Rotas } from "./navegacao";
@@ -15,12 +15,7 @@ const paginas = rotasDoPainel({
   [Rotas.pontos]: <Pontos />,
   [Rotas.peregrinos]: <Peregrinos />,
   [Rotas.certificados]: <Revisoes />,
-  [Rotas.avisos]: (
-    <CabecalhoDaPagina
-      titulo="Avisos"
-      resumo="Publicação de avisos ainda indisponível."
-    />
-  ),
+  [Rotas.avisos]: <Avisos />,
   [Rotas.ocorrencia]: <Ocorrencias />,
 });
 

@@ -254,3 +254,47 @@
   --espaco-texto: 12px 14px;
   --tamanho-texto: 17px;
 }
+
+.tipos {
+  composes: opcoes from "../Previa.module.css";
+}
+.tipos .tipo {
+  padding-inline: 10px;
+}
+.trechos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: 8px;
+}
+.chamada {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+.trecho {
+  composes: etapa;
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.trecho input {
+  flex: none;
+}
+.texto {
+  white-space: pre-wrap;
+}
+.formulario [aria-invalid="true"] {
+  box-shadow: inset 0 0 0 3px var(--laranja);
+}
+.formulario input[type="datetime-local"] {
+  padding-inline: 8px;
+  font-size: 16px;
+  min-width: 0;
+  width: 100%;
+}
+.formulario :disabled,
+.ativos button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
