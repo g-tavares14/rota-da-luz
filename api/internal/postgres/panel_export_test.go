@@ -36,7 +36,7 @@ func TestPilgrimExportSnapshot(t *testing.T) {
 	}
 	stop := errors.New("leitor encerrou")
 	n = 0
-	err = panel.ExportPilgrims(ctx, "novo", func(p PilgrimExport) error { n++; return stop })
+	err = panel.ExportPilgrims(ctx, "novo", func(_ PilgrimExport) error { n++; return stop })
 	if !errors.Is(err, stop) || n != 1 {
 		t.Fatalf("parada: %d linhas, erro %v", n, err)
 	}
